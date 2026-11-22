@@ -5,7 +5,8 @@ A single-page wardrobe catalogue with outfits, shopping gaps and an AI stylist. 
 offline copy you open by double-clicking `index.html`.
 
 - **Closet**: every garment with a cut-out photo, colours, formality, warmth, seasons and occasions.
-  Claude describes new photos for you.
+  Add an item with several photos (front, label, details); Claude describes it, picks the main
+  photo and crops it.
 - **Outfits**: build them from your closet, from a photo of yourself, or ask the stylist for three
   ideas for an occasion and temperature.
 - **Gaps**: pieces worth buying, suggestions for what to retire, orphans and unworn items.
@@ -37,8 +38,10 @@ never get committed by accident.
    `index.html` as an artifact with `config.js` as a supporting file, with these capabilities:
    `db` (the catalogue), `assets` (photos), `sample` (Claude for tagging and the stylist, with
    images), `user`, and optionally `mcp` with Google Drive (for the offline sync button).
-3. **Add clothes.** Open the artifact and use **+ Add photos**: one garment per photo, on a plain
-   background. Claude fills in the details; you approve them.
+3. **Add clothes.** Open the artifact and use **+ Add item**: pick all the photos of one garment
+   (the whole front on a plain background, plus the care label and any details). Claude reads them
+   together, fills in the details, picks the main photo and crops it. The item lands in
+   **Needs review**; you check it, adjust the crop if needed, and approve it.
 4. **Offline copy (optional).** Keep this folder in Google Drive, set the Drive folder in the app's
    offline settings (ask Claude), and press **Sync offline copy to PC**. It writes `data.js` and new
    photos next to `index.html`, which you can then open without internet.

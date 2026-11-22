@@ -211,6 +211,20 @@ details.dd[open] > summary::after{transform:translateY(1px) rotate(-135deg)}
 .sugg-sw{display:flex;gap:6px;flex-wrap:wrap}
 .sugg-sw button{width:28px;height:28px;border-radius:8px;border:1px solid var(--line);cursor:pointer;padding:0}
 .hero.pick{cursor:crosshair;box-shadow:0 0 0 2px var(--accent)}
+/* item photos: main marker, add-item picker, crop editor */
+.mini .t{position:relative}
+.mini .t.on{box-shadow:inset 0 0 0 2px var(--accent)}
+.mini .t .lab{position:absolute;left:4px;right:4px;bottom:4px;font:600 10px/1.5 Geist,system-ui,sans-serif;text-align:center;border-radius:6px;background:var(--accent);color:#fff}
+.mini .t .x{position:absolute;top:3px;right:3px;width:22px;height:22px;border-radius:50%;border:0;padding:0;background:rgba(0,0,0,.62);color:#fff;font-size:14px;line-height:22px;cursor:pointer}
+.crop-wrap{display:grid;place-items:center;background:var(--studio);border-radius:18px;box-shadow:inset 0 0 0 1px var(--tile-edge);padding:14px}
+.crop-stage{position:relative;display:inline-block;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+.crop-stage img{display:block;max-width:100%;max-height:min(62vh,520px);pointer-events:none}
+.crop-box{position:absolute;box-shadow:0 0 0 9999px rgba(0,0,0,.45);outline:2px solid #fff;cursor:move}
+.crop-box i{position:absolute;width:24px;height:24px;background:#fff;border-radius:50%;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+.crop-box i[data-h=nw]{left:-12px;top:-12px;cursor:nwse-resize}
+.crop-box i[data-h=ne]{right:-12px;top:-12px;cursor:nesw-resize}
+.crop-box i[data-h=sw]{left:-12px;bottom:-12px;cursor:nesw-resize}
+.crop-box i[data-h=se]{right:-12px;bottom:-12px;cursor:nwse-resize}
 .det .chip{display:inline-flex;align-items:center;gap:6px}
 .det .chip button{border:0;background:none;color:inherit;cursor:pointer;padding:0;font-size:13px;line-height:1}
 .diff{display:grid;gap:6px}
@@ -372,7 +386,7 @@ table.kv td:first-child{color:var(--muted);width:45%}
         <div class="bar-end">
           <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" id="q" placeholder="Search name, brand, material" aria-label="Search closet"></label>
           <button type="button" class="btn w hidden" id="approve-all">Approve all</button>
-          <label class="w btn primary" id="add-btn" for="file-items">+ Add photos</label>
+          <button type="button" class="w btn primary" id="add-btn">+ Add item</button>
           <input type="file" id="file-items" accept="image/*" multiple class="hidden">
         </div>
       </div>
@@ -383,15 +397,14 @@ table.kv td:first-child{color:var(--muted);width:45%}
         <details class="dd" id="dd-season"><summary class="chip">Season</summary><div class="dd-panel glass"><div class="chips" id="f-season" role="group" aria-label="Season"></div></div></details>
         <span class="count" id="closet-count"></span>
       </div>
-      <label class="w small muted row" id="autotag-row"><input type="checkbox" id="autotag" checked> Let Claude describe new photos (name, colours, formality, seasons)</label>
       <div id="closet-grid" class="grid shop"></div>
       <div id="closet-empty" class="empty hidden">
         <h3>Start the catalogue</h3>
         <ol>
-          <li>One garment per photo, flat on a plain bed sheet or on a hanger against a plain wall. Daylight, no flash, phone straight above.</li>
-          <li>Add a second photo of the care label (brand, size, material) when you have it.</li>
-          <li>Main route: put the photos in the Drive folder <b id="drive-inbox">wardrobe manager/inbox</b> (phone: Drive app, Upload) and tell Claude "process the inbox". You get clean cut-outs, filled-in details and the offline copy updated.</li>
-          <li>Quick add on the go: tap <b>+ Add photos</b>. Claude fills in the details, but these photos stay in the app only.</li>
+          <li>Shoot the garment flat on a plain bed sheet or on a hanger against a plain wall. Daylight, no flash, phone straight above.</li>
+          <li>One item, several photos: the whole front, plus the care label (brand, size, material) and any detail worth keeping.</li>
+          <li>Tap <b>+ Add item</b> and pick that garment's photos. Claude reads them all, fills in the details, picks the main photo and crops it. You check it and approve.</li>
+          <li>Many items at once: drop all the photos in the Drive folder <b id="drive-inbox">wardrobe manager/inbox</b> (phone: Drive app, Upload) and tell Claude "process the inbox". Claude sorts them into items and shows you the grouping before logging them.</li>
         </ol>
       </div>
     </section>
@@ -558,7 +571,9 @@ function errMsg(e){
 function itemById(id){return S.items.find(i=>i.id===id);}
 function outfitUse(){const m={};for(const o of S.outfits)for(const id of arr(o.itemIds))m[id]=(m[id]||0)+1;return m;}
 function lastWorn(x){const w=arr(x.wears).slice().sort();return w[w.length-1]||"";}
-function picId(i){const c=[i&&i.cutoutId].concat(arr(i&&i.photoIds)).filter(Boolean);return (OFF?c.find(id=>OFF.photos&&OFF.photos[id]):c[0])||"";}
+/* a crop only counts while it was cut from the current main photo */
+function cropOf(i){return i&&i.cropId&&i.crop&&i.crop.src===arr(i.photoIds)[0]?i.cropId:"";}
+function picId(i){const c=[i&&i.cutoutId,cropOf(i)].concat(arr(i&&i.photoIds)).filter(Boolean);return (OFF?c.find(id=>OFF.photos&&OFF.photos[id]):c[0])||"";}
 function cdots(i){const c=arr(i&&i.colors).filter(x=>x&&hexOk(x.hex)).slice(0,2);return c.length?'<span class="cdots" title="'+esc(c.map(x=>x.name).join(" / "))+'">'+c.map(x=>'<i style="background:'+x.hex+'"></i>').join("")+'</span>':'<span class="cdots"></span>';}
 const NAMED=[["white","#f4f4f0"],["off-white","#ecebe4"],["ecru","#e9e2d1"],["cream","#e8e0cc"],["oatmeal","#d8d0bf"],["beige","#cdbfa6"],["sand","#c9b48f"],["stone","#c5beb1"],["khaki","#b3a48a"],["camel","#b08a5a"],["tan","#a88a6c"],["taupe","#9c8b7e"],["brown","#6b4a3a"],["dark brown","#3e2f28"],["chocolate","#4a3326"],["rust","#a5502f"],["terracotta","#c06a4a"],["burgundy","#5e2a2c"],["wine","#6d2d3d"],["red","#b81c22"],["pink","#e2a6a0"],["dusty pink","#d49b8c"],["orange","#d67b3a"],["mustard","#c9a03a"],["yellow","#e3c84a"],["olive","#6f7458"],["dark olive","#4a4d38"],["khaki green","#7b7a55"],["sage","#9aa597"],["green","#4f7a55"],["forest green","#2f4a35"],["teal","#2f6f6f"],["light blue","#bfcfe0"],["sky blue","#8fb3d9"],["blue","#4a6fa5"],["denim blue","#5b7393"],["navy","#1f2a44"],["midnight","#161c2c"],["lilac","#b9a8c9"],["purple","#5a3a6a"],["light grey","#c4c4c2"],["grey","#8f8f8c"],["grey melange","#a9a6a3"],["charcoal","#3b3d3c"],["black","#1b1b1d"]];
 function hexRgb(h){h=h.replace("#","");return [parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16)];}
@@ -714,24 +729,51 @@ async function uploadImage(file){
   if(!S.assets)throw new Error("Photo uploads aren't available in this view. Open the page on claude.ai while signed in.");
   const b=await downscale(file,1600);const a=await S.assets.upload(b);return {id:a.id,blob:b};
 }
-async function addItemPhotos(files){
+/* ---------- add item: several photos of ONE garment → one draft item ---------- */
+const canDescribe=()=>!!(S.sample&&S.canImg);
+function openAddItem(files){
   if(!S.db){toast("Sign in to claude.ai to add items.");return;}
-  const list=[...files];let done=0;
-  for(const f of list){
-    note("Uploading "+(done+1)+" of "+list.length+"…");
-    try{
-      const up=await uploadImage(f);
-      const ref=S.db.collection("items").doc();
-      const now=Date.now();
-      await ref.set({name:"New item",category:"top",status:"draft",photoIds:[up.id],colors:[],seasons:[],occasions:[],tags:[],wears:[],createdAt:now,updatedAt:now});
-      if($("autotag").checked&&S.sample&&S.canImg){note("Claude is describing "+(done+1)+" of "+list.length+"…");await autotag(ref.id,up.blob,true);}
-      done++;
-    }catch(e){toast(errMsg(e));break;}
-  }
-  note(done?done+" photo"+(done>1?"s":"")+" added. Open each to check the details, then set it to In rotation.":"");
-  if(done){S.filters.status="draft";$("f-status").value="draft";renderCloset();}
+  const list=[...files].filter(f=>f&&/^image\//.test(f.type||"image/"));
+  const urls=new Map();const url=f=>{if(!urls.has(f))urls.set(f,URL.createObjectURL(f));return urls.get(f);};
+  const freeUrls=()=>{urls.forEach(u=>URL.revokeObjectURL(u));urls.clear();};
+  const html='<p class="small muted" style="margin:0">All photos of one garment: the whole front, the care label, details. '+
+    (canDescribe()?"Claude reads them together, fills in the details, picks the main photo and crops it.":"Claude isn't available in this view, so the item is saved with these photos and you fill in the details.")+'</p>'+
+    '<div class="mini" id="ai-list"></div>'+
+    '<div class="row w"><button type="button" class="btn primary" id="ai-go">Log item</button>'+
+    '<label class="btn" for="ai-more">Add more photos</label><input type="file" id="ai-more" accept="image/*" multiple class="hidden">'+
+    '<button type="button" class="btn" id="ai-cancel">Cancel</button><span class="small muted" id="ai-prog"></span></div>';
+  openSheet("New item",html,root=>{
+    const listEl=root.querySelector("#ai-list"),go=root.querySelector("#ai-go");
+    const draw=()=>{
+      listEl.innerHTML=list.map((f,k)=>'<span class="t"><img src="'+url(f)+'" alt="Photo '+(k+1)+'"><button type="button" class="x" data-rm="'+k+'" aria-label="Remove photo '+(k+1)+'">×</button></span>').join("")||'<span class="small muted">No photos yet.</span>';
+      go.disabled=!list.length;go.textContent=list.length>1?"Log item ("+list.length+" photos)":"Log item";
+    };draw();
+    listEl.addEventListener("click",e=>{const b=e.target.closest("[data-rm]");if(!b)return;const f=list.splice(Number(b.dataset.rm),1)[0];if(f&&urls.has(f)){URL.revokeObjectURL(urls.get(f));urls.delete(f);}draw();});
+    root.querySelector("#ai-more").addEventListener("change",e=>{list.push(...[...e.target.files]);e.target.value="";draw();});
+    root.querySelector("#ai-cancel").addEventListener("click",()=>{freeUrls();closeSheet();});
+    go.addEventListener("click",async()=>{
+      go.disabled=true;root.querySelectorAll("button,input").forEach(x=>x.disabled=true);
+      const prog=root.querySelector("#ai-prog");
+      const id=await logItem(list,msg=>{prog.textContent=msg;});
+      freeUrls();
+      if(id){S.filters.status="draft";renderCloset();setTimeout(()=>openItem(id),300);}
+      else{root.querySelectorAll("button,input").forEach(x=>x.disabled=false);draw();}
+    });
+  });
 }
-const TAG_PROMPT=`You are cataloguing ${STYLE==="menswear"?"a man's":STYLE==="womenswear"?"a woman's":"a"} wardrobe from a photo. The photo shows ONE garment, pair of shoes or accessory (maybe on a hanger, bed or floor, or a care label). Ignore the background.
+async function logItem(files,say){
+  const ups=[];
+  try{for(const f of files){say("Uploading "+(ups.length+1)+" of "+files.length+"…");ups.push(await uploadImage(f));}}
+  catch(e){toast(errMsg(e));if(!ups.length)return null;}
+  const ref=S.db.collection("items").doc(),now=Date.now();
+  try{await ref.set({name:"New item",category:"top",status:"draft",photoIds:ups.map(u=>u.id),colors:[],seasons:[],occasions:[],tags:[],wears:[],createdAt:now,updatedAt:now});}
+  catch(e){toast(errMsg(e));return null;}
+  if(canDescribe()){say("Claude is looking at the photos…");await describeItem(ref.id,ups,{crop:true,quiet:true});}
+  say("");return ref.id;
+}
+const CROP_KEYS=` "main": 0-based index of the photo that best shows the WHOLE garment from the front (never a label or close-up),
+ "crop": {"left","top","right","bottom"} edges of a box around the whole garment in the main photo, each a fraction 0-1 of that photo's width or height, measured from its top-left corner; include every part of the garment (sleeves, laces, hems) with a small margin`;
+const tagPrompt=(n,withCrop)=>`You are cataloguing ${STYLE==="menswear"?"a man's":STYLE==="womenswear"?"a woman's":"a"} wardrobe. ${n>1?"The "+n+" photos (numbered 0 to "+(n-1)+" in the order given) all show the SAME single garment, pair of shoes or accessory: e.g. front, back, a care label, a close-up. Combine them: read brand, size and material from any label.":"The photo shows ONE garment, pair of shoes or accessory (maybe on a hanger, bed or floor, or a care label)."} Ignore the background.
 Return JSON only, no prose, with exactly these keys:
 {"name": short shop-style name, e.g. "Navy merino crew-neck sweater",
  "category": one of ["top","layer","outerwear","bottom","shoes"] (layer = overshirt, cardigan, blazer, zip knit worn over a top),
@@ -745,7 +787,7 @@ Return JSON only, no prose, with exactly these keys:
  "warmth": integer 1-5 (1 summer-light, 5 winter-heavy),
  "seasons": subset of ["spring","summer","autumn","winter"],
  "occasions": subset of ${JSON.stringify(OCC)},
- "notes": one short line on fit, condition or how to style it}`;
+ "notes": one short line on fit, condition or how to style it${withCrop?",\n"+CROP_KEYS:""}}`;
 function cleanTag(v){
   if(!v||typeof v!=="object")throw new Error("Claude returned nothing usable.");
   const int=(x,d)=>{x=Math.round(Number(x));return x>=1&&x<=5?x:d;};
@@ -765,16 +807,57 @@ function cleanTag(v){
   if(v.size)out.size=String(v.size).slice(0,20);
   return out;
 }
-async function autotag(id,b,quiet){
+/* Claude's box comes back as edges in 0-1; pad it a little and clamp. null = no useful crop (covers nearly all of the photo). */
+function cleanBox(c,pad){
+  if(!c||typeof c!=="object")return null;
+  const n=v=>{v=Number(v);return isFinite(v)?Math.max(0,Math.min(1,v>1.5?v/100:v)):NaN;};
+  let l=n(c.left),t=n(c.top),r=n(c.right),b=n(c.bottom);
+  if([l,t,r,b].some(isNaN)||r-l<0.08||b-t<0.08)return null;
+  pad=pad||0;l=Math.max(0,l-pad);t=Math.max(0,t-pad);r=Math.min(1,r+pad);b=Math.min(1,b+pad);
+  if(r-l>0.96&&b-t>0.96)return null;
+  return {x:l,y:t,w:r-l,h:b-t};
+}
+async function loadBitmap(b){
+  if(window.createImageBitmap){try{return await createImageBitmap(b);}catch(e){}}
+  return await new Promise((res,rej)=>{const u=URL.createObjectURL(b),im=new Image();im.onload=()=>{URL.revokeObjectURL(u);res(im);};im.onerror=()=>{URL.revokeObjectURL(u);rej(new Error("Couldn't read the photo."));};im.src=u;});
+}
+async function cropBlob(b,box){
+  const im=await loadBitmap(b),W=im.width||im.naturalWidth,H=im.height||im.naturalHeight;
+  const sx=Math.round(box.x*W),sy=Math.round(box.y*H),sw=Math.max(1,Math.round(box.w*W)),sh=Math.max(1,Math.round(box.h*H));
+  const c=document.createElement("canvas");c.width=sw;c.height=sh;c.getContext("2d").drawImage(im,sx,sy,sw,sh,0,0,sw,sh);
+  return await new Promise((res,rej)=>c.toBlob(o=>o?res(o):rej(new Error("Couldn't crop the photo.")),"image/jpeg",0.9));
+}
+/* crop the item's main photo (photoIds[0]) to box and store it as cropId; box null = use the whole photo */
+async function saveCrop(id,box,src,srcBlob){
+  if(!src){const i=itemById(id);src=i?arr(i.photoIds)[0]:null;}if(!src)throw new Error("This item has no photo.");
+  if(!box){await S.db.collection("items").doc(id).update({cropId:null,crop:null,updatedAt:Date.now()});return;}
+  const b=await cropBlob(srcBlob||await fetchBlob(src),box);
+  const a=await S.assets.upload(b);
+  const r=v=>Math.round(v*10000)/10000;
+  await S.db.collection("items").doc(id).update({cropId:a.id,crop:{src,x:r(box.x),y:r(box.y),w:r(box.w),h:r(box.h)},updatedAt:Date.now()});
+}
+/* ups = [{id, blob}] in photoIds order. opts.crop: also pick the main photo and crop it. */
+async function describeItem(id,ups,opts){
+  opts=opts||{};
+  const use=ups.slice(0,S.imgMax||ups.length);
   try{
-    const v=await S.sample.json(TAG_PROMPT,{images:[b],modelTier:"default"});
+    const v=await S.sample.json(tagPrompt(use.length,!!opts.crop),{images:use.map(u=>u.blob),modelTier:"default"});
     const data=cleanTag(v);data.updatedAt=Date.now();data.taggedBy="claude";
+    if(opts.crop){
+      let m=Math.round(Number(v.main));if(!(m>=0&&m<use.length))m=0;
+      const ids=ups.map(u=>u.id);ids.unshift(ids.splice(m,1)[0]);
+      data.photoIds=ids;data.cropId=null;data.crop=null;
+    }
     await S.db.collection("items").doc(id).update(data);
-    if(!quiet)toast("Details filled in. Check them before saving.");
+    if(opts.crop&&S.assets){
+      const main=ups.find(u=>u.id===data.photoIds[0]),box=cleanBox(v.crop,0.03);
+      if(box&&main){try{await saveCrop(id,box,main.id,main.blob);}catch(e){toast("Details saved, but the crop failed: "+errMsg(e));}}
+    }
+    if(!opts.quiet)toast("Details filled in. Check them before saving.");
     return true;
   }catch(e){
-    if(e&&e.code==="not_granted"){S.sample=null;$("autotag-row").classList.add("hidden");}
-    toast(e&&e.code==="rate_limited"?"Claude is busy. The photo is saved; describe it later from its page.":"Couldn't describe that photo: "+errMsg(e));
+    if(e&&e.code==="not_granted")S.sample=null;
+    toast(e&&e.code==="rate_limited"?"Claude is busy. The photos are saved; press Describe again on the item later.":"Couldn't describe the item: "+errMsg(e));
     return false;
   }
 }
@@ -799,7 +882,10 @@ function openItem(id){
   const wears=arr(i.wears).length,price=Number(i.price)||0;
   const cpw=price&&wears?(price/wears).toFixed(2)+" "+CUR+" per wear":price?"not worn yet":"add a price to see cost per wear";
   const html='<div class="hero">'+pic(i)+'</div>'+
-  ((photos.length>1||i.cutoutId)?'<div class="mini">'+(i.cutoutId?'<span class="t"><img src="'+blob(i.cutoutId)+'" alt="Clean cut-out"></span>':"")+photos.map(p=>'<span class="t"><img src="'+blob(p)+'" alt="Photo"></span>').join("")+'</div>':"")+
+  ((photos.length>1||i.cutoutId)?'<div class="mini" id="i-photos">'+(i.cutoutId?'<span class="t"><img src="'+blob(i.cutoutId)+'" alt="Clean cut-out"></span>':"")+
+    photos.map((p,k)=>k===0?'<span class="t on"><img src="'+blob(p)+'" alt="Main photo"><span class="lab">Main</span></span>':
+      (OFF?'<span class="t"><img src="'+blob(p)+'" alt="Photo"></span>':'<button type="button" class="t" data-main="'+esc(p)+'" title="Make this the main photo"><img src="'+blob(p)+'" alt="Photo '+(k+1)+'. Make it the main photo"></button>')).join("")+'</div>'+
+    (!OFF&&photos.length>1?'<span class="small muted">Tap a photo to make it the main one.</span>':""):"")+
   '<div class="row"><button class="btn w" id="i-wore" type="button">Wore it today</button><span class="small muted">Worn '+wears+'× · last '+esc(lastWorn(i)||"never")+' · '+esc(cpw)+'</span></div>'+
   (i.suggest&&i.suggest.type==="retire"&&(i.status||"active")!=="retired"?'<div class="sugg"><b>Consider retiring</b><span class="small">'+esc(i.suggest.why||"")+'</span><div class="row w"><button class="btn small" type="button" data-dec="retire" data-id="'+esc(i.id)+'">Retire</button><button class="btn small" type="button" data-dec="keep" data-id="'+esc(i.id)+'">Keep for now</button></div></div>':"")+
   ((i.status||"active")==="retired"?'<div class="sugg"><b>Retired</b><span class="small">'+esc(i.retiredWhy||"Still logged; restore it any time.")+'</span><div class="row w"><button class="btn small" type="button" data-dec="restore" data-id="'+esc(i.id)+'">Restore to rotation</button></div></div>':"")+
@@ -829,13 +915,14 @@ function openItem(id){
     '<label class="f full"><span>Notes</span><textarea id="i-notes">'+esc(i.notes)+'</textarea></label>'+
     '<div class="full row w"><button class="btn primary" type="submit">'+(i.status==="draft"?"Approve":"Save")+'</button>'+
       (i.status==="draft"?'<button class="btn" type="button" id="i-keep">Save, keep in review</button>':"")+
-      ((S.sample&&S.canImg&&photos.length)?'<button class="btn" type="button" id="i-tag">Describe with Claude</button>':"")+
+      ((S.assets&&photos.length)?'<button class="btn" type="button" id="i-crop">Crop main photo</button>':"")+
+      ((canDescribe()&&photos.length)?'<button class="btn" type="button" id="i-tag">Describe again</button>':"")+
       (S.sample?'<button class="btn" type="button" id="i-fix">Fix with Claude</button>':"")+
-      '<label class="btn" for="i-addphoto">Add photo</label><input type="file" id="i-addphoto" accept="image/*" class="hidden">'+
+      '<label class="btn" for="i-addphoto">Add photos</label><input type="file" id="i-addphoto" accept="image/*" multiple class="hidden">'+
       '<button class="btn danger" type="button" id="i-del">Delete</button></div>'+
   '</form>'+
   (use.length?'<div><span class="tagline">In '+use.length+' outfit'+(use.length>1?"s":"")+'</span><div class="mini" style="margin-top:6px">'+use.map(o=>'<button type="button" class="t" data-outfit="'+esc(o.id)+'">'+boardThumb(o)+'</button>').join("")+'</div></div>':'<p class="small muted" style="margin:0">Not in any outfit yet.</p>')+
-  (i.taggedBy==="claude"&&i.status==="draft"?'<p class="small muted" style="margin:0">Filled in by Claude from the photo. Check it, then press Approve to move it into rotation.</p>':"");
+  (i.taggedBy==="claude"&&i.status==="draft"?'<p class="small muted" style="margin:0">Filled in by Claude from the photos. Check the details and the crop, then press Approve to move it into rotation.</p>':"");
   openSheet(i.name||"Item",html,root=>{
     if(OFF)root.querySelectorAll("#i-form input,#i-form select,#i-form textarea").forEach(e=>e.disabled=true);
     const r=root.querySelector("#i-form-r"),w=root.querySelector("#i-warm");
@@ -889,14 +976,71 @@ function openItem(id){
       try{await S.db.collection("items").doc(id).update({wears:arr(i.wears).concat(d),updatedAt:Date.now()});toast("Logged.");closeSheet();}catch(err){toast(errMsg(err));}
     });
     const tg=root.querySelector("#i-tag");
-    if(tg)tg.addEventListener("click",async()=>{tg.disabled=true;tg.textContent="Describing…";try{const b=await fetchBlob(photos[0]);if(await autotag(id,b))setTimeout(()=>openItem(id),400);}catch(err){toast(errMsg(err));}tg.disabled=false;tg.textContent="Describe with Claude";});
-    root.querySelector("#i-addphoto").addEventListener("change",async e=>{const f=e.target.files[0];if(!f)return;try{const up=await uploadImage(f);await S.db.collection("items").doc(id).update({photoIds:photos.concat(up.id),updatedAt:Date.now()});toast("Photo added.");setTimeout(()=>openItem(id),400);}catch(err){toast(errMsg(err));}});
+    /* re-describe from all photos; keeps the main photo and crop as they are */
+    if(tg)tg.addEventListener("click",async()=>{tg.disabled=true;tg.textContent="Describing…";
+      try{const ups=[];for(const p of photos.slice(0,S.imgMax||photos.length))ups.push({id:p,blob:await fetchBlob(p)});if(await describeItem(id,ups))setTimeout(()=>openItem(id),400);}catch(err){toast(errMsg(err));}
+      tg.disabled=false;tg.textContent="Describe again";});
+    const cb=root.querySelector("#i-crop");if(cb)cb.addEventListener("click",()=>openCrop(id));
+    const ph=root.querySelector("#i-photos");
+    if(ph)ph.addEventListener("click",async e=>{const b=e.target.closest("[data-main]");if(!b||OFF)return;
+      const ids=photos.filter(p=>p!==b.dataset.main);ids.unshift(b.dataset.main);
+      try{await S.db.collection("items").doc(id).update({photoIds:ids,updatedAt:Date.now()});toast("Main photo changed. Crop it if it needs it.");setTimeout(()=>openItem(id),300);}catch(err){toast(errMsg(err));}});
+    root.querySelector("#i-addphoto").addEventListener("change",async e=>{const fs=[...e.target.files];e.target.value="";if(!fs.length)return;
+      try{const add=[];for(const f of fs){note("Uploading "+(add.length+1)+" of "+fs.length+"…");add.push((await uploadImage(f)).id);}note("");
+        await S.db.collection("items").doc(id).update({photoIds:photos.concat(add),updatedAt:Date.now()});toast(add.length>1?add.length+" photos added.":"Photo added.");setTimeout(()=>openItem(id),400);}catch(err){note("");toast(errMsg(err));}});
     const del=root.querySelector("#i-del");
     del.addEventListener("click",async()=>{
       if(del.dataset.armed!=="1"){del.dataset.armed="1";del.textContent="Tap again to delete";setTimeout(()=>{del.dataset.armed="";del.textContent="Delete";},4000);return;}
       try{await S.db.collection("items").doc(id).delete();toast("Deleted. Tip: Retired keeps the history.");closeSheet();}catch(err){toast(errMsg(err));}
     });
     root.querySelectorAll("[data-outfit]").forEach(b=>b.addEventListener("click",()=>openOutfit(b.dataset.outfit)));
+  });
+}
+
+/* ---------- crop the main photo: drag the box or its corners, or drag outside it to draw a new one ---------- */
+const CROP_PROMPT=`The photo shows one garment, pair of shoes or accessory. Return JSON only: {"crop": {"left","top","right","bottom"}}: the edges of a box around the WHOLE item, each a fraction 0-1 of the photo's width or height measured from the top-left corner. Include every part of it (sleeves, laces, hems) with a small margin.`;
+function openCrop(id){
+  const i=itemById(id),src=i?arr(i.photoIds)[0]:null;if(!src||!S.assets)return;
+  const c=cropOf(i)?i.crop:null;let box=c?{x:c.x,y:c.y,w:c.w,h:c.h}:{x:0,y:0,w:1,h:1};
+  const html='<div class="crop-wrap"><div class="crop-stage" id="cr-stage"><img id="cr-img" src="'+blob(src)+'" alt="Main photo"><div class="crop-box" id="cr-box"><i data-h="nw"></i><i data-h="ne"></i><i data-h="sw"></i><i data-h="se"></i></div></div></div>'+
+    '<p class="small muted" style="margin:0">Drag the box or its corners. Drag outside it to draw a new box.</p>'+
+    '<div class="row w"><button type="button" class="btn primary" id="cr-save">Save crop</button>'+
+    (canDescribe()?'<button type="button" class="btn" id="cr-auto">Let Claude crop</button>':"")+
+    '<button type="button" class="btn" id="cr-full">Use whole photo</button><button type="button" class="btn" id="cr-back">Back</button><span class="small muted" id="cr-prog"></span></div>';
+  openSheet("Crop main photo",html,root=>{
+    const stage=root.querySelector("#cr-stage"),bx=root.querySelector("#cr-box"),prog=root.querySelector("#cr-prog");
+    const MIN=0.05,cl=(v,a,b)=>Math.max(a,Math.min(b,v));
+    const draw=()=>{bx.style.left=box.x*100+"%";bx.style.top=box.y*100+"%";bx.style.width=box.w*100+"%";bx.style.height=box.h*100+"%";};draw();
+    let drag=null;
+    const pt=e=>{const r=stage.getBoundingClientRect();return {x:cl((e.clientX-r.left)/r.width,0,1),y:cl((e.clientY-r.top)/r.height,0,1)};};
+    stage.addEventListener("pointerdown",e=>{
+      const p=pt(e),h=e.target.dataset&&e.target.dataset.h;
+      if(h)drag={mode:h,start:p,b:Object.assign({},box)};
+      else if(e.target===bx)drag={mode:"move",start:p,b:Object.assign({},box)};
+      else{const prev=box;box={x:p.x,y:p.y,w:0,h:0};drag={mode:"se",start:p,b:Object.assign({},box),prev};}
+      stage.setPointerCapture(e.pointerId);e.preventDefault();
+    });
+    stage.addEventListener("pointermove",e=>{if(!drag)return;const p=pt(e),b=drag.b,dx=p.x-drag.start.x,dy=p.y-drag.start.y;
+      if(drag.mode==="move"){box.x=cl(b.x+dx,0,1-b.w);box.y=cl(b.y+dy,0,1-b.h);}
+      else{let l=b.x,t=b.y,r=b.x+b.w,btm=b.y+b.h;
+        if(drag.mode.includes("w"))l=cl(l+dx,0,r-MIN);if(drag.mode.includes("e"))r=cl(r+dx,l+MIN,1);
+        if(drag.mode.includes("n"))t=cl(t+dy,0,btm-MIN);if(drag.mode.includes("s"))btm=cl(btm+dy,t+MIN,1);
+        box={x:l,y:t,w:r-l,h:btm-t};}
+      draw();});
+    const end=()=>{if(drag&&drag.prev&&(box.w<MIN||box.h<MIN)){box=drag.prev;draw();}drag=null;};stage.addEventListener("pointerup",end);stage.addEventListener("pointercancel",end);
+    const busy=on=>root.querySelectorAll("button").forEach(x=>x.disabled=on);
+    const done=msg=>{toast(msg);setTimeout(()=>openItem(id),300);};
+    root.querySelector("#cr-back").addEventListener("click",()=>openItem(id));
+    root.querySelector("#cr-save").addEventListener("click",async()=>{busy(true);prog.textContent="Saving…";
+      const full=box.w>0.98&&box.h>0.98;
+      try{await saveCrop(id,full?null:box,src);done(full?"Using the whole photo.":"Crop saved.");}catch(err){toast(errMsg(err));busy(false);prog.textContent="";}});
+    root.querySelector("#cr-full").addEventListener("click",()=>{box={x:0,y:0,w:1,h:1};draw();});
+    const au=root.querySelector("#cr-auto");
+    if(au)au.addEventListener("click",async()=>{busy(true);prog.textContent="Claude is cropping…";
+      try{const v=await S.sample.json(CROP_PROMPT,{images:[await fetchBlob(src)],modelTier:"default"});const b=cleanBox(v&&v.crop,0.03);
+        if(b){box=b;draw();prog.textContent="Check the box, then Save crop.";}else prog.textContent="Claude says the whole photo is fine.";}
+      catch(err){prog.textContent="";toast(err&&err.code==="rate_limited"?"Claude is busy. Try again in a moment.":errMsg(err));}
+      busy(false);});
   });
 }
 
@@ -1286,7 +1430,7 @@ $("sync-off").addEventListener("click",async()=>{
     const folder=cfg.folderId,photos=Object.assign({},cfg.photos||{});
     if(!folder)throw {message:"no Drive folder is set up yet (ask Claude)"};
     const ids=new Set();
-    S.items.forEach(i=>{arr(i.photoIds).forEach(x=>ids.add(x));if(i.cutoutId)ids.add(i.cutoutId);});
+    S.items.forEach(i=>{arr(i.photoIds).forEach(x=>ids.add(x));if(i.cutoutId)ids.add(i.cutoutId);if(cropOf(i))ids.add(i.cropId);});
     S.outfits.forEach(o=>outfitImages(o).forEach(x=>ids.add(x.id)));
     arr(S.profile&&S.profile.refPhotoIds).forEach(x=>ids.add(x));
     const missing=[...ids].filter(x=>x&&!photos[x]);let skipped=0,added=0;
@@ -1334,7 +1478,8 @@ document.addEventListener("click",e=>{
   const it=e.target.closest(".grid [data-item], #orphans [data-item], #unworn [data-item]");if(it){openItem(it.dataset.item);return;}
   const ou=e.target.closest(".grid [data-outfit]");if(ou){openOutfit(ou.dataset.outfit);}
 });
-$("file-items").addEventListener("change",e=>{const f=e.target.files;if(f&&f.length)addItemPhotos(f).finally(()=>{e.target.value="";});});
+$("add-btn").addEventListener("click",()=>{if(!S.db){toast("Sign in to claude.ai to add items.");return;}$("file-items").click();});
+$("file-items").addEventListener("change",e=>{const f=[...e.target.files];e.target.value="";if(f.length)openAddItem(f);});
 
 
 /* ---------- one-time: seed detail tags from what's already catalogued ---------- */
@@ -1396,8 +1541,7 @@ async function init(){
   db.doc("meta/profile").onSnapshot(snap=>{S.profile=snap.exists?snap.data():null;S.ready.profile=true;renderProfile();renderCleanup();maybeSeedDetails();},()=>{});
   db.doc("meta/offline").onSnapshot(snap=>renderSyncState(snap.exists?snap.data():null),()=>{});
   C.use("assets").then(a=>{S.assets=a;if(!a){$("add-btn").classList.add("hidden");$("me-btn").classList.add("hidden");}}).catch(()=>{});
-  C.use("sample").then(async s=>{S.sample=s;if(s){try{const l=await s.limits();S.canImg=!!(l&&l.images);}catch(e){S.canImg=false;}}
-    if(!s||!S.canImg)$("autotag-row").classList.add("hidden");}).catch(()=>{$("autotag-row").classList.add("hidden");});
+  C.use("sample").then(async s=>{S.sample=s;if(s){try{const l=await s.limits();S.canImg=!!(l&&l.images);S.imgMax=S.canImg?Number(l.images.maxCount)||0:0;}catch(e){S.canImg=false;}}}).catch(()=>{});
 }
 init();
 })();
