@@ -129,6 +129,8 @@ main{padding:24px 0 72px}
 input[type=search],input[type=text],input[type=number],input[type=month],select,textarea{background:var(--chip);border:1px solid var(--line);border-radius:var(--r-ctl);padding:9px 12px;width:100%;color:var(--ink)}
 input::placeholder,textarea::placeholder{color:var(--muted);opacity:1}
 select{width:auto}
+/* the native option list is painted by the OS on an opaque sheet: give it solid theme colours, not the translucent field fill */
+select option,select optgroup{background-color:var(--solid);color:var(--ink)}
 .form select{width:100%}
 textarea{min-height:84px;resize:vertical}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;background:color-mix(in oklch,var(--ink) 7%,transparent);border-radius:999px;padding:9px 17px;cursor:pointer;font-weight:500;white-space:nowrap;color:var(--ink);transition:background-color .15s,transform .15s var(--ease)}
@@ -204,8 +206,12 @@ details.dd[open] > summary::after{transform:translateY(1px) rotate(-135deg)}
 .shop .card:focus-visible .ph{box-shadow:0 0 0 2px var(--accent)}
 .shop .card .meta{padding:10px 4px 0;gap:3px}
 .shop .card .name{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.sub{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--muted);font:600 13px/1.2 var(--display);letter-spacing:.06em;text-transform:uppercase}
+.sub{display:flex;align-items:center;gap:7px;color:var(--muted);font:600 13px/1.2 var(--display);letter-spacing:.06em;text-transform:uppercase}
 .cdots{display:inline-flex;gap:4px;align-items:center;flex:0 0 auto}
+.cdots:empty{display:none}
+/* id number, top-right of a tile */
+.card{position:relative}
+.idtag{position:absolute;top:10px;right:11px;z-index:1;font:600 12px/1 var(--display);letter-spacing:.06em;color:var(--muted);font-variant-numeric:tabular-nums;pointer-events:none}
 .cdots i{width:10px;height:10px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.18)}
 .tagline{font:600 13px/1.2 var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .badge{position:absolute;top:10px;left:10px;font:600 12px/1 var(--display);letter-spacing:.06em;text-transform:uppercase;padding:5px 8px;border-radius:999px;background:var(--solid);color:var(--ink)}
@@ -308,6 +314,8 @@ table.kv td:first-child{color:var(--muted);width:45%}
 .sheet.on{transform:none;visibility:visible;transition:transform .42s var(--ease-sheet)}
 .sheet .sh{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px 14px 6px 22px}
 .sheet .sh h2{margin:0;font:700 24px/1.1 var(--display);letter-spacing:.04em;text-transform:uppercase}
+.sh-t{display:grid;gap:3px;min-width:0}
+.sheet-id{font:600 13px/1 var(--display);letter-spacing:.07em;color:var(--muted);font-variant-numeric:tabular-nums}
 .sheet .sb{overflow:auto;padding:10px 24px 28px;display:grid;grid-auto-rows:max-content;gap:20px;align-content:start;overscroll-behavior:contain}
 .form{display:grid;grid-template-columns:1fr 1fr;gap:20px 16px}
 .form .full{grid-column:1/-1}
@@ -405,12 +413,13 @@ table.kv td:first-child{color:var(--muted);width:45%}
     <div class="head-end">
       <p class="summary" id="stats"><span id="sub"></span><span><b id="st-items">–</b> in rotation</span><span><b id="st-outfits">–</b> outfits</span><span id="st-worn-w" hidden><b id="st-worn">–</b> need review</span><span><b id="st-gaps">–</b> open gaps</span></p>
       <div class="head-actions" data-v="closet">
-        <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" id="q" placeholder="Search name, brand, material" aria-label="Search closet"></label>
+        <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" id="q" placeholder="Search name, brand or #id" aria-label="Search closet by name, brand, material or id number"></label>
         <button type="button" class="btn w hidden" id="approve-all">Approve all</button>
         <button type="button" class="w btn primary" id="add-btn">+ Add item</button>
         <input type="file" id="file-items" accept="image/*" multiple class="hidden">
       </div>
       <div class="head-actions" data-v="outfits" hidden>
+        <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" id="oq" placeholder="Search outfits or #id" aria-label="Search outfits by name, piece or id number"></label>
         <button class="w btn" id="ask-stylist" type="button">Ask the stylist</button>
         <label class="w btn" for="new-from-photo">+ From my photo</label><input type="file" id="new-from-photo" accept="image/*" class="hidden">
         <button class="w btn primary" id="new-outfit" type="button">+ New outfit</button>
@@ -536,7 +545,7 @@ table.kv td:first-child{color:var(--muted);width:45%}
 
 <div class="scrim" id="scrim"></div>
 <aside class="sheet" id="sheet" aria-hidden="true">
-  <div class="sh"><h2 id="sheet-title"></h2><button class="ib" id="sheet-close" type="button" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="sh"><div class="sh-t"><span class="sheet-id" id="sheet-id" hidden></span><h2 id="sheet-title"></h2></div><button class="ib" id="sheet-close" type="button" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <div class="sb" id="sheet-body"></div>
 </aside>
 <div class="toast" id="toast" role="status"></div>
@@ -622,6 +631,13 @@ function swatch(i){const h=arr(i&&i.colors).map(c=>c&&c.hex).find(hexOk)||"#9aa3
 function pic(i){const id=picId(i);return id?'<img src="'+blob(id)+'" alt="'+esc(i.name||"")+'" loading="lazy">':swatch(i);}
 function dots(n){n=Math.max(0,Math.min(5,Number(n)||0));let s='<span class="dots" title="'+esc(FORM[n]||"")+'">';for(let k=1;k<=5;k++)s+='<i class="'+(k<=n?"f":"")+'"></i>';return s+"</span>";}
 function active(){return S.items.filter(i=>(i.status||"active")==="active");}
+/* ids people use: items and outfits carry `num` (matches the items/NNN-slug folders); older outfits only have it in their id (o017) */
+function numOf(x){const n=Number(x&&x.num);if(n>0)return n;const m=/^[io](\d+)$/.exec(String((x&&x.id)||""));return m?Number(m[1]):0;}
+function idLabel(x){const n=numOf(x);return n?"#"+String(n).padStart(3,"0"):"";}
+function nextNum(list){return list.reduce((m,x)=>Math.max(m,numOf(x)),0)+1;}
+/* a search of just a number ("12", "012", "#12") means that id */
+function numQuery(q){const m=/^#?0*(\d+)$/.exec(String(q||"").trim());return m?Number(m[1]):null;}
+const idTag=x=>{const l=idLabel(x);return l?'<span class="idtag">'+l+'</span>':"";};
 
 /* ---------- header ---------- */
 function renderStats(){
@@ -705,15 +721,18 @@ function buildFilters(){
   chipRow($("f-cat"),CATS,"All",()=>S.filters.cat==="all"?"":S.filters.cat,v=>{S.filters.cat=v||"all";renderCloset();});
   menuRow($("f-occ"),OCC.map(v=>[v,cap(v)]),"Any occasion",()=>S.filters.occ,v=>{S.filters.occ=v;renderCloset();});
   menuRow($("f-season"),SEASONS.map(v=>[v,cap(v)]),"Any season",()=>S.filters.season,v=>{S.filters.season=v;renderCloset();});
-  S.ofilters={occ:"",season:"",sort:"rating"};
+  S.ofilters={occ:"",season:"",sort:"rating",q:""};
   menuRow($("o-occ"),OCC.map(v=>[v,cap(v)]),"Any occasion",()=>S.ofilters.occ,v=>{S.ofilters.occ=v;renderOutfits();});
   menuRow($("o-season"),SEASONS.map(v=>[v,cap(v)]),"Any season",()=>S.ofilters.season,v=>{S.ofilters.season=v;renderOutfits();});
   menuRow($("o-sort"),SORTS,null,()=>S.ofilters.sort,v=>{S.ofilters.sort=v;renderOutfits();});
   $("f-status").addEventListener("click",e=>{const b=e.target.closest("[data-st]");if(!b)return;S.filters.status=b.dataset.st;renderCloset();});
   $("q").addEventListener("input",e=>{S.filters.q=e.target.value.trim().toLowerCase();renderCloset();});
+  $("oq").addEventListener("input",e=>{S.ofilters.q=e.target.value.trim().toLowerCase();renderOutfits();});
 }
 function filteredItems(){
-  const f=S.filters;
+  const f=S.filters,n=numQuery(f.q);
+  /* an id search finds that item whatever tab or filter is on */
+  if(n!=null)return S.items.filter(i=>numOf(i)===n);
   return S.items.filter(i=>{
     const st=i.status||"active";
     if(f.status!=="all"&&st!==f.status)return false;
@@ -734,7 +753,7 @@ function renderCloset(){
     const st=i.status||"active";
     const badge=st==="draft"?'<span class="badge draft">Review</span>':st==="wishlist"?'<span class="badge wish">Wishlist</span>':st==="retired"?'<span class="badge retired">Retired</span>':(i.suggest&&i.suggest.type==="retire")?'<span class="badge draft">Retire?</span>':"";
     const sub=i.subcategory||i.category||"";
-    return '<button type="button" class="card" data-item="'+esc(i.id)+'"><div class="ph">'+badge+pic(i)+'</div><div class="meta"><span class="name">'+esc(i.name||"Untitled")+'</span><span class="sub"><span>'+esc(sub)+'</span>'+cdots(i)+'</span></div></button>';
+    return '<button type="button" class="card" data-item="'+esc(i.id)+'"><div class="ph">'+badge+idTag(i)+pic(i)+'</div><div class="meta"><span class="name">'+esc(i.name||"Untitled")+'</span><span class="sub">'+cdots(i)+'<span>'+esc(sub)+'</span></span></div></button>';
   }).join("");
   ddLabel("dd-occ",S.filters.occ,"Occasion");ddLabel("dd-season",S.filters.season,"Season");
   $("closet-empty").classList.toggle("hidden",!(S.ready.items&&S.items.length===0));
@@ -810,7 +829,7 @@ async function logItem(files,say){
   try{for(const f of files){say("Uploading "+(ups.length+1)+" of "+files.length+"…");ups.push(await uploadImage(f));}}
   catch(e){toast(errMsg(e));if(!ups.length)return null;}
   const ref=S.db.collection("items").doc(),now=Date.now();
-  try{await ref.set({name:"New item",category:"top",status:"draft",photoIds:ups.map(u=>u.id),colors:[],seasons:[],occasions:[],tags:[],wears:[],createdAt:now,updatedAt:now});}
+  try{await ref.set({name:"New item",num:nextNum(S.items),category:"top",status:"draft",photoIds:ups.map(u=>u.id),colors:[],seasons:[],occasions:[],tags:[],wears:[],createdAt:now,updatedAt:now});}
   catch(e){toast(errMsg(e));return null;}
   if(canDescribe()){say("Claude is looking at the photos…");await describeItem(ref.id,ups,{crop:true,quiet:true});}
   say("");return ref.id;
@@ -908,8 +927,9 @@ async function describeItem(id,ups,opts){
 async function fetchBlob(id){const r=await fetch(blob(id));if(!r.ok)throw new Error("Couldn't load the photo.");return r.blob();}
 
 /* ---------- sheet ---------- */
-function openSheet(title,html,mount){
+function openSheet(title,html,mount,tag){
   $("sheet-title").textContent=title;$("sheet-body").innerHTML=html;
+  const sid=$("sheet-id");sid.textContent=tag||"";sid.hidden=!tag;
   $("scrim").classList.add("on");$("sheet").classList.add("on");$("sheet").setAttribute("aria-hidden","false");
   $("sheet-body").scrollTop=0;if(mount)mount($("sheet-body"));
 }
@@ -1038,7 +1058,7 @@ function openItem(id){
       try{await S.db.collection("items").doc(id).delete();toast("Deleted. Tip: Retired keeps the history.");closeSheet();}catch(err){toast(errMsg(err));}
     });
     root.querySelectorAll("[data-outfit]").forEach(b=>b.addEventListener("click",()=>openOutfit(b.dataset.outfit)));
-  });
+  },idLabel(i));
 }
 
 /* ---------- crop the main photo: drag the box or its corners, or drag outside it to draw a new one ---------- */
@@ -1103,12 +1123,14 @@ function boardHtml(o,big){
 function boardThumb(o){const r=coverOf(o);if(r)return '<img src="'+blob(r)+'" alt="">';const i=arr(o.itemIds).map(itemById).filter(Boolean).sort((a,b)=>(SLOT[a.category]??9)-(SLOT[b.category]??9))[0];return i?pic(i):"";}
 function stars(n){n=Number(n)||0;return n?"★".repeat(n)+"☆".repeat(5-n):"unrated";}
 function renderOutfits(){
-  const of=S.ofilters||{},occ=of.occ,sea=of.season,sort=of.sort||"rating";
-  let list=S.outfits.filter(o=>(!occ||arr(o.occasions).includes(occ))&&(!sea||arr(o.seasons).includes(sea)));
+  const of=S.ofilters||{},occ=of.occ,sea=of.season,sort=of.sort||"rating",q=of.q||"",n=numQuery(q);
+  const hay=o=>[o.name,o.notes,arr(o.occasions).join(" "),arr(o.itemIds).map(itemById).filter(Boolean).map(i=>i.name).join(" ")].join(" ").toLowerCase();
+  let list=n!=null?S.outfits.filter(o=>numOf(o)===n):
+    S.outfits.filter(o=>(!occ||arr(o.occasions).includes(occ))&&(!sea||arr(o.seasons).includes(sea))&&(!q||hay(o).includes(q)));
   if(sort==="rating")list.sort((a,b)=>(b.rating||0)-(a.rating||0)||(b.createdAt||0)-(a.createdAt||0));
   if(sort==="recent")list.sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
   if(sort==="worn")list.sort((a,b)=>String(lastWorn(a)).localeCompare(String(lastWorn(b))));
-  $("outfit-grid").innerHTML=list.map(o=>'<button type="button" class="card" data-outfit="'+esc(o.id)+'">'+boardHtml(o)+'<div class="meta"><span class="name">'+esc(o.name||"Outfit")+'</span><span class="tagline">'+esc(arr(o.occasions).join(" · ")||"no occasion")+'</span><span class="count">'+stars(o.rating)+' · worn '+arr(o.wears).length+'×</span></div></button>').join("");
+  $("outfit-grid").innerHTML=list.map(o=>'<button type="button" class="card" data-outfit="'+esc(o.id)+'">'+idTag(o)+boardHtml(o)+'<div class="meta"><span class="name">'+esc(o.name||"Outfit")+'</span><span class="tagline">'+esc(arr(o.occasions).join(" · ")||"no occasion")+'</span><span class="count">'+stars(o.rating)+' · worn '+arr(o.wears).length+'×</span></div></button>').join("");
   ddLabel("dd-oocc",occ,"Occasion");ddLabel("dd-oseason",sea,"Season");
   ddLabel("dd-osort",sort,(SORTS.find(s=>s[0]===sort)||SORTS[0])[1],true);
   $("outfit-count").textContent=S.ready.outfits&&S.outfits.length?list.length+" shown":"";
@@ -1169,7 +1191,7 @@ Return JSON only: {"itemIds":["id"],"missing":["short description"],"name":"2-5 
         notes:root.querySelector("#o-notes").value.trim(),formality:form,updatedAt:Date.now()};
       try{
         if(o)await S.db.collection("outfits").doc(o.id).update(data);
-        else{data.createdAt=Date.now();data.wears=[];data.renderIds=[];data.images=pimgs;data.cover=base.cover||(pimgs[0]?pimgs[0].id:"board");data.source=preset&&preset._fromPhoto?"photo":preset?"stylist":"manual";await S.db.collection("outfits").doc().set(data);}
+        else{data.num=nextNum(S.outfits);data.createdAt=Date.now();data.wears=[];data.renderIds=[];data.images=pimgs;data.cover=base.cover||(pimgs[0]?pimgs[0].id:"board");data.source=preset&&preset._fromPhoto?"photo":preset?"stylist":"manual";await S.db.collection("outfits").doc().set(data);}
         toast("Outfit saved.");closeSheet();location.hash="#outfits";
       }catch(err){toast(errMsg(err));}
     });
@@ -1222,7 +1244,7 @@ function openOutfit(id){
     const del=root.querySelector("#o-del");
     del.addEventListener("click",async()=>{if(del.dataset.armed!=="1"){del.dataset.armed="1";del.textContent="Tap again to delete";setTimeout(()=>{del.dataset.armed="";del.textContent="Delete";},4000);return;}
       try{await S.db.collection("outfits").doc(id).delete();toast("Outfit deleted.");closeSheet();}catch(err){toast(errMsg(err));}});
-  });
+  },idLabel(o));
 }
 
 
@@ -1287,8 +1309,9 @@ Return JSON only: {"item":{only the fields that should change},"summary":"one se
               for(const b of root.querySelectorAll("[data-oc]:checked")){const o=oc[Number(b.dataset.oc)];
                 if(o.action==="remove")await S.db.collection("outfits").doc(o.id).delete();
                 else{const d={updatedAt:now};if(o.itemIds&&o.itemIds.length>=2)d.itemIds=o.itemIds;if(o.name)d.name=String(o.name).slice(0,60);if(o.notes)d.notes=String(o.notes).slice(0,400);await S.db.collection("outfits").doc(o.id).update(d);}}
+              let nn=nextNum(S.outfits);
               for(const b of root.querySelectorAll("[data-no]:checked")){const o=no[Number(b.dataset.no)];const its=o.itemIds.map(itemById).filter(Boolean);
-                await S.db.collection("outfits").doc().set({name:String(o.name||"Outfit").slice(0,60),itemIds:o.itemIds,occasions:arr(o.occasions).filter(x=>OCC.includes(x)),seasons:arr(o.seasons).filter(x=>SEASONS.includes(x)),rating:0,status:"idea",notes:String(o.notes||"").slice(0,400),formality:its.length?Math.round(its.reduce((a,x)=>a+(Number(x.formality)||2),0)/its.length):2,createdAt:now,updatedAt:now,wears:[],images:[],cover:"board",source:"fix"});}
+                await S.db.collection("outfits").doc().set({num:nn++,name:String(o.name||"Outfit").slice(0,60),itemIds:o.itemIds,occasions:arr(o.occasions).filter(x=>OCC.includes(x)),seasons:arr(o.seasons).filter(x=>SEASONS.includes(x)),rating:0,status:"idea",notes:String(o.notes||"").slice(0,400),formality:its.length?Math.round(its.reduce((a,x)=>a+(Number(x.formality)||2),0)/its.length):2,createdAt:now,updatedAt:now,wears:[],images:[],cover:"board",source:"fix"});}
               toast("Applied.");closeSheet();setTimeout(()=>openItem(id),300);
             }catch(err){toast(errMsg(err));}
           });
@@ -1546,7 +1569,16 @@ async function maybeSeedDetails(){
     for(const i of S.items){if(Array.isArray(i.details))continue;const d=guessDetails(i);await S.db.collection("items").doc(i.id).update({details:d});}
   }catch(e){S._seeding=false;}
 }
-function renderAll(){paintField();renderStats();renderCloset();renderOutfits();renderGaps();renderProfile();maybeSeedDetails();}
+/* ---------- once per visit: give every item and outfit a number (from its o017-style id, else the next free one) ---------- */
+async function maybeSeedNums(){
+  if(OFF||!S.db||S._numbering||!S.ready.items||!S.ready.outfits)return;S._numbering=true;
+  try{for(const [col,list] of [["items",S.items],["outfits",S.outfits]]){
+    let next=nextNum(list);
+    const miss=list.filter(x=>!(Number(x.num)>0)).sort((a,b)=>numOf(a)-numOf(b)||(a.createdAt||0)-(b.createdAt||0));
+    for(const x of miss)await S.db.collection(col).doc(x.id).update({num:numOf(x)||next++});
+  }}catch(e){/* view-only access: ids still show where the doc id has one */}
+}
+function renderAll(){paintField();renderStats();renderCloset();renderOutfits();renderGaps();renderProfile();maybeSeedDetails();maybeSeedNums();}
 
 /* ---------- data ---------- */
 function applyConfig(){
