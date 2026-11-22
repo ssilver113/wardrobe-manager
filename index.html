@@ -325,6 +325,12 @@ table.kv td:first-child{color:var(--muted);width:45%}
 .sheet .sh{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px 14px 6px 22px}
 .sheet .sh h2{margin:0;font:700 24px/1.1 var(--display);letter-spacing:.04em;text-transform:uppercase}
 .sh-t{display:grid;gap:3px;min-width:0}
+/* prev / next through the list the sheet was opened from */
+.sh-act{display:flex;align-items:center;gap:6px;flex:none}
+.sh-nav{display:flex;align-items:center;gap:2px;margin-right:6px}
+.sh-nav .ib:disabled{opacity:.35;cursor:default;background:color-mix(in oklch,var(--ink) 6%,transparent)}
+.nav-pos{min-width:52px;text-align:center;font:600 13px/1 var(--display);letter-spacing:.07em;color:var(--muted);font-variant-numeric:tabular-nums}
+.sheet .hero,.sheet .board{touch-action:pan-y}
 .sheet-id{font:600 13px/1 var(--display);letter-spacing:.07em;color:var(--muted);font-variant-numeric:tabular-nums}
 .sheet .sb{overflow:auto;padding:10px 24px 28px;display:grid;grid-auto-rows:max-content;gap:20px;align-content:start;overscroll-behavior:contain}
 .form{display:grid;grid-template-columns:1fr 1fr;gap:20px 16px}
@@ -570,7 +576,7 @@ table.kv td:first-child{color:var(--muted);width:45%}
 
 <div class="scrim" id="scrim"></div>
 <aside class="sheet" id="sheet" aria-hidden="true">
-  <div class="sh"><div class="sh-t"><span class="sheet-id" id="sheet-id" hidden></span><h2 id="sheet-title"></h2></div><button class="ib" id="sheet-close" type="button" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="sh"><div class="sh-t"><span class="sheet-id" id="sheet-id" hidden></span><h2 id="sheet-title"></h2></div><div class="sh-act"><div class="sh-nav" id="sheet-nav" hidden><button class="ib" id="nav-prev" type="button" aria-label="Previous" title="Previous (←)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button><span class="nav-pos" id="nav-pos" aria-live="polite"></span><button class="ib" id="nav-next" type="button" aria-label="Next" title="Next (→)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></div><button class="ib" id="sheet-close" type="button" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div></div>
   <div class="sb" id="sheet-body"></div>
 </aside>
 <div class="toast" id="toast" role="status"></div>
@@ -956,17 +962,52 @@ function openSheet(title,html,mount,tag){
   $("sheet-title").textContent=title;$("sheet-body").innerHTML=html;
   const sid=$("sheet-id");sid.textContent=tag||"";sid.hidden=!tag;
   $("scrim").classList.add("on");$("sheet").classList.add("on");$("sheet").setAttribute("aria-hidden","false");
+  $("sheet-nav").hidden=true;S.sheetDirty=null;
   $("sheet-body").scrollTop=0;if(mount)mount($("sheet-body"));
 }
 function closeSheet(){$("scrim").classList.remove("on");$("sheet").classList.remove("on");$("sheet").setAttribute("aria-hidden","true");S.sheetFor=null;}
 $("scrim").addEventListener("click",closeSheet);$("sheet-close").addEventListener("click",closeSheet);
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeSheet();});
 
+/* ---------- prev / next: step through the list an item or outfit was opened from (the filtered grid, an outfit's pieces, a Profile list) ---------- */
+/* ids shown alongside the clicked thumbnail, in the order they're shown */
+function navFrom(el,attr){const box=el&&el.parentElement&&el.parentElement.closest(".grid,.mini,#cr-list,#ret-list,#orphans,#unworn");
+  return box?[...new Set([...box.querySelectorAll("[data-"+attr+"]")].map(b=>b.getAttribute("data-"+attr)))]:null;}
+/* a list passed in replaces the current one; a re-open without one (after a crop, re-describe, photo change) keeps it if it still fits */
+function setNav(type,id,ids){if(ids)S.nav={type,ids};else if(!(S.nav&&S.nav.type===type&&S.nav.ids.includes(id)))S.nav=null;}
+function navIds(){if(!S.nav)return [];const ok=S.nav.type==="item"?itemById:(x=>S.outfits.find(o=>o.id===x));return S.nav.ids.filter(ok);}
+function drawNav(type,id){
+  const ids=S.nav&&S.nav.type===type?navIds():[],k=ids.indexOf(id),el=$("sheet-nav");
+  el.hidden=k<0||ids.length<2;if(el.hidden)return;
+  $("nav-prev").disabled=k===0;$("nav-next").disabled=k===ids.length-1;$("nav-pos").textContent=(k+1)+" / "+ids.length;
+}
+let navArm=0,navArmT;
+function navStep(d){
+  const sf=S.sheetFor;if(!sf||$("sheet-nav").hidden||!S.nav||S.nav.type!==sf.type)return;
+  const ids=navIds(),k=ids.indexOf(sf.id),to=k<0?null:ids[k+d];if(!to)return;
+  /* unsaved edits: the first press warns, a second press the same way within 4 s discards them */
+  if(S.sheetDirty&&S.sheetDirty()&&navArm!==d){navArm=d;clearTimeout(navArmT);navArmT=setTimeout(()=>{navArm=0;},4000);toast("Unsaved changes. Press again to discard them.");return;}
+  navArm=0;clearTimeout(navArmT);(sf.type==="item"?openItem:openOutfit)(to);
+}
+$("nav-prev").addEventListener("click",()=>navStep(-1));$("nav-next").addEventListener("click",()=>navStep(1));
+document.addEventListener("keydown",e=>{
+  if((e.key!=="ArrowLeft"&&e.key!=="ArrowRight")||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;
+  if(!$("sheet").classList.contains("on")||$("sheet-nav").hidden||document.querySelector("details.dd[open]"))return;
+  /* leave arrows to fields that use them (text, sliders, selects) */
+  if(e.target.closest&&e.target.closest('textarea,select,[contenteditable],input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=file])'))return;
+  e.preventDefault();navStep(e.key==="ArrowLeft"?-1:1);
+});
+/* phone: swipe sideways on the photo */
+let navSw=null;
+$("sheet-body").addEventListener("touchstart",e=>{const t=e.touches[0];navSw=e.touches.length===1&&e.target.closest(".hero,.board")?{x:t.clientX,y:t.clientY}:null;},{passive:true});
+$("sheet-body").addEventListener("touchend",e=>{if(!navSw)return;const t=e.changedTouches[0],dx=t.clientX-navSw.x,dy=t.clientY-navSw.y;navSw=null;
+  if(Math.abs(dx)>50&&Math.abs(dx)>1.5*Math.abs(dy))navStep(dx<0?1:-1);},{passive:true});
+
 /* ---------- item detail ---------- */
 function optList(list,val,labels){return list.map((v,k)=>'<option value="'+esc(v)+'"'+(v===val?" selected":"")+'>'+esc(labels?labels[k]:v)+'</option>').join("");}
 function checkChips(name,list,sel){return '<div class="chips">'+list.map(v=>'<label class="chip"><input type="checkbox" name="'+name+'" value="'+esc(v)+'"'+(arr(sel).includes(v)?" checked":"")+'>'+ic(v)+esc(v)+'</label>').join("")+'</div>';}
-function openItem(id){
-  const i=itemById(id);if(!i)return;S.sheetFor={type:"item",id};
+function openItem(id,navIds){
+  const i=itemById(id);if(!i)return;setNav("item",id,navIds);S.sheetFor={type:"item",id};
   const photos=arr(i.photoIds),use=S.outfits.filter(o=>arr(o.itemIds).includes(id));
   const wears=arr(i.wears).length,price=Number(i.price)||0;
   const cpw=price&&wears?(price/wears).toFixed(2)+" "+CUR+" per wear":price?"not worn yet":"add a price to see cost per wear";
@@ -1082,8 +1123,10 @@ function openItem(id){
       if(del.dataset.armed!=="1"){del.dataset.armed="1";del.textContent="Tap again to delete";setTimeout(()=>{del.dataset.armed="";del.textContent="Delete";},4000);return;}
       try{await S.db.collection("items").doc(id).delete();toast("Deleted. Tip: Retired keeps the history.");closeSheet();}catch(err){toast(errMsg(err));}
     });
-    root.querySelectorAll("[data-outfit]").forEach(b=>b.addEventListener("click",()=>openOutfit(b.dataset.outfit)));
+    root.querySelectorAll("[data-outfit]").forEach(b=>b.addEventListener("click",()=>openOutfit(b.dataset.outfit,navFrom(b,"outfit"))));
+    if(!OFF){const fm=root.querySelector("#i-form"),snap=()=>JSON.stringify([[...fm.elements].map(x=>x.type==="checkbox"?x.checked:x.value),[...det]]),s0=snap();S.sheetDirty=()=>snap()!==s0;}
   },idLabel(i));
+  drawNav("item",id);
 }
 
 /* ---------- crop the main photo: drag the box or its corners, or drag outside it to draw a new one ---------- */
@@ -1222,8 +1265,8 @@ Return JSON only: {"itemIds":["id"],"missing":["short description"],"name":"2-5 
     });
   });
 }
-function openOutfit(id){
-  const o=S.outfits.find(x=>x.id===id);if(!o)return;
+function openOutfit(id,navIds){
+  const o=S.outfits.find(x=>x.id===id);if(!o)return;setNav("outfit",id,navIds);S.sheetFor={type:"outfit",id};
   const items=arr(o.itemIds).map(itemById).filter(Boolean).sort((a,b)=>(SLOT[a.category]??9)-(SLOT[b.category]??9)),imgs=outfitImages(o),cov=coverOf(o);
   const html=(cov?'<div class="hero"><img src="'+blob(cov)+'" alt="'+esc(o.name)+' on you"></div>':"")+
     boardHtml(o,true)+
@@ -1240,7 +1283,7 @@ function openOutfit(id){
     '<button class="btn danger w" id="o-del" type="button">Delete</button></div>'+
     '<p class="small muted" style="margin:0">Renders show the look, not the fit; your own photos show both.</p>';
   openSheet(o.name||"Outfit",html,root=>{
-    root.querySelectorAll("[data-item]").forEach(b=>b.addEventListener("click",()=>openItem(b.dataset.item)));
+    root.querySelectorAll("[data-item]").forEach(b=>b.addEventListener("click",()=>openItem(b.dataset.item,navFrom(b,"item"))));
     root.querySelector("#o-edit").addEventListener("click",()=>editOutfit(id));
     root.querySelector("#o-wore").addEventListener("click",async()=>{
       const d=today();if(arr(o.wears).includes(d)){toast("Already logged for today.");return;}
@@ -1270,6 +1313,7 @@ function openOutfit(id){
     del.addEventListener("click",async()=>{if(del.dataset.armed!=="1"){del.dataset.armed="1";del.textContent="Tap again to delete";setTimeout(()=>{del.dataset.armed="";del.textContent="Delete";},4000);return;}
       try{await S.db.collection("outfits").doc(id).delete();toast("Outfit deleted.");closeSheet();}catch(err){toast(errMsg(err));}});
   },idLabel(o));
+  drawNav("outfit",id);
 }
 
 
@@ -1399,7 +1443,7 @@ async function decide(id,dec){
   else if(dec==="keep")data={suggest:null,keptAt:now,keptWhy:(i.suggest&&i.suggest.why)||"",updatedAt:now};
   else if(dec==="restore")data={status:"active",suggest:null,restoredAt:now,updatedAt:now};
   else return;
-  try{await S.db.collection("items").doc(id).update(data);toast(dec==="retire"?"Retired: still in the log under Retired.":dec==="keep"?"Kept. It won't be suggested again unless something changes.":"Back in rotation.");if(S.sheetFor&&S.sheetFor.id===id)closeSheet();}catch(err){toast(errMsg(err));}
+  try{await S.db.collection("items").doc(id).update(data);toast(dec==="retire"?"Retired: still in the log under Retired.":dec==="keep"?"Kept. It won't be suggested again unless something changes.":"Back in rotation.");if(S.sheetFor&&S.sheetFor.type==="item"&&S.sheetFor.id===id)closeSheet();}catch(err){toast(errMsg(err));}
 }
 document.addEventListener("click",e=>{const b=e.target.closest("[data-dec]");if(!b||OFF)return;e.preventDefault();e.stopPropagation();decide(b.dataset.id,b.dataset.dec);},true);
 function renderCleanup(){
@@ -1412,7 +1456,7 @@ function renderCleanup(){
   const last=S.profile&&S.profile.lastReanalysis;
   $("ra-summary").textContent=last&&last.summary?"Last re-analysis "+localIso(new Date(last.at)).slice(0,10)+": "+last.summary:"";
 }
-document.addEventListener("click",e=>{const it=e.target.closest("#cr-list [data-item], #ret-list [data-item]");if(it){openItem(it.dataset.item);}});
+document.addEventListener("click",e=>{const it=e.target.closest("#cr-list [data-item], #ret-list [data-item]");if(it){openItem(it.dataset.item,navFrom(it,"item"));}});
 $("reanalyze").addEventListener("click",async()=>{
   const btn=$("reanalyze");
   if(!S.db){toast("Your wardrobe hasn't loaded yet.");return;}
@@ -1571,8 +1615,8 @@ function route(){
 }
 window.addEventListener("hashchange",route);
 document.addEventListener("click",e=>{
-  const it=e.target.closest(".grid [data-item], #orphans [data-item], #unworn [data-item]");if(it){openItem(it.dataset.item);return;}
-  const ou=e.target.closest(".grid [data-outfit]");if(ou){openOutfit(ou.dataset.outfit);}
+  const it=e.target.closest(".grid [data-item], #orphans [data-item], #unworn [data-item]");if(it){openItem(it.dataset.item,navFrom(it,"item"));return;}
+  const ou=e.target.closest(".grid [data-outfit]");if(ou){openOutfit(ou.dataset.outfit,navFrom(ou,"outfit"));}
 });
 $("add-btn").addEventListener("click",()=>{if(!S.db){toast("Sign in to claude.ai to add items.");return;}$("file-items").click();});
 $("file-items").addEventListener("change",e=>{const f=[...e.target.files];e.target.value="";if(f.length)openAddItem(f);});
