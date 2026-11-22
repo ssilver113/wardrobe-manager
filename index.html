@@ -136,7 +136,7 @@ main{padding:24px 0 72px}
 .search:focus-within{box-shadow:inset 0 0 0 1.5px var(--accent)}
 .search svg{width:16px;height:16px;flex:0 0 16px}
 .search input{border:0!important;background:none!important;padding:9px 0!important;outline:none;box-shadow:none;color:var(--ink);min-width:0;flex:1}
-input[type=search],input[type=text],input[type=number],input[type=month],select,textarea{background:var(--chip);border:1px solid var(--line);border-radius:var(--r-ctl);padding:9px 12px;width:100%;color:var(--ink)}
+input[type=search],input[type=text],input[type=url],input[type=number],input[type=month],select,textarea{background:var(--chip);border:1px solid var(--line);border-radius:var(--r-ctl);padding:9px 12px;width:100%;color:var(--ink)}
 input::placeholder,textarea::placeholder{color:var(--muted);opacity:1}
 select{width:auto}
 /* the native option list is painted by the OS on an opaque sheet: give it solid theme colours, not the translucent field fill */
@@ -638,7 +638,11 @@ function outfitUse(){const m={};for(const o of S.outfits)for(const id of arr(o.i
 function lastWorn(x){const w=arr(x.wears).slice().sort();return w[w.length-1]||"";}
 /* a crop only counts while it was cut from the current main photo */
 function cropOf(i){return i&&i.cropId&&i.crop&&i.crop.src===arr(i.photoIds)[0]?i.cropId:"";}
-function picId(i){const c=[i&&i.cutoutId,cropOf(i)].concat(arr(i&&i.photoIds)).filter(Boolean);return (OFF?c.find(id=>OFF.photos&&OFF.photos[id]):c[0])||"";}
+/* shop reference: source {url, store, sku, colorway} from the product page; refIds = the shop's own photos.
+   Refs are reference only: they show only when the item has none of your photos, and feed renders. */
+function shopOf(i){const s=i&&i.source;return s&&urlOk(s.url)?s:null;}
+function storeOf(u){try{return new URL(u).hostname.replace(/^www\d?\./,"");}catch(e){return "";}}
+function picId(i){const c=[i&&i.cutoutId,cropOf(i)].concat(arr(i&&i.photoIds),arr(i&&i.refIds)).filter(Boolean);return (OFF?c.find(id=>OFF.photos&&OFF.photos[id]):c[0])||"";}
 function cdots(i){const c=arr(i&&i.colors).filter(x=>x&&hexOk(x.hex)).slice(0,2);return c.length?'<span class="cdots" title="'+esc(c.map(x=>x.name).join(" / "))+'">'+c.map(x=>'<i style="background:'+x.hex+'"></i>').join("")+'</span>':'<span class="cdots"></span>';}
 const NAMED=[["white","#f4f4f0"],["off-white","#ecebe4"],["ecru","#e9e2d1"],["cream","#e8e0cc"],["oatmeal","#d8d0bf"],["beige","#cdbfa6"],["sand","#c9b48f"],["stone","#c5beb1"],["khaki","#b3a48a"],["camel","#b08a5a"],["tan","#a88a6c"],["taupe","#9c8b7e"],["brown","#6b4a3a"],["dark brown","#3e2f28"],["chocolate","#4a3326"],["rust","#a5502f"],["terracotta","#c06a4a"],["burgundy","#5e2a2c"],["wine","#6d2d3d"],["red","#b81c22"],["pink","#e2a6a0"],["dusty pink","#d49b8c"],["orange","#d67b3a"],["mustard","#c9a03a"],["yellow","#e3c84a"],["olive","#6f7458"],["dark olive","#4a4d38"],["khaki green","#7b7a55"],["sage","#9aa597"],["green","#4f7a55"],["forest green","#2f4a35"],["teal","#2f6f6f"],["light blue","#bfcfe0"],["sky blue","#8fb3d9"],["blue","#4a6fa5"],["denim blue","#5b7393"],["navy","#1f2a44"],["midnight","#161c2c"],["lilac","#b9a8c9"],["purple","#5a3a6a"],["light grey","#c4c4c2"],["grey","#8f8f8c"],["grey melange","#a9a6a3"],["charcoal","#3b3d3c"],["black","#1b1b1d"]];
 function hexRgb(h){h=h.replace("#","");return [parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16)];}
@@ -770,7 +774,7 @@ function filteredItems(){
     if(f.cat!=="all"&&i.category!==f.cat)return false;
     if(f.occ&&!arr(i.occasions).includes(f.occ))return false;
     if(f.season&&!arr(i.seasons).includes(f.season))return false;
-    if(f.q){const hay=[i.name,i.brand,i.subcategory,i.material,arr(i.colors).map(c=>c&&c.name).join(" "),arr(i.tags).join(" "),arr(i.details).join(" ")].join(" ").toLowerCase();if(!hay.includes(f.q))return false;}
+    if(f.q){const hay=[i.name,i.brand,i.subcategory,i.material,arr(i.colors).map(c=>c&&c.name).join(" "),arr(i.tags).join(" "),arr(i.details).join(" "),shopOf(i)?shopOf(i).store||storeOf(shopOf(i).url):""].join(" ").toLowerCase();if(!hay.includes(f.q))return false;}
     return true;
   }).sort((a,b)=>(SLOT[a.category]??9)-(SLOT[b.category]??9)||String(a.name||"").localeCompare(String(b.name||"")));
 }
@@ -1008,7 +1012,7 @@ function optList(list,val,labels){return list.map((v,k)=>'<option value="'+esc(v
 function checkChips(name,list,sel){return '<div class="chips">'+list.map(v=>'<label class="chip"><input type="checkbox" name="'+name+'" value="'+esc(v)+'"'+(arr(sel).includes(v)?" checked":"")+'>'+ic(v)+esc(v)+'</label>').join("")+'</div>';}
 function openItem(id,navIds){
   const i=itemById(id);if(!i)return;setNav("item",id,navIds);S.sheetFor={type:"item",id};
-  const photos=arr(i.photoIds),use=S.outfits.filter(o=>arr(o.itemIds).includes(id));
+  const photos=arr(i.photoIds),refs=arr(i.refIds),shop=shopOf(i),use=S.outfits.filter(o=>arr(o.itemIds).includes(id));
   const wears=arr(i.wears).length,price=Number(i.price)||0;
   const cpw=price&&wears?(price/wears).toFixed(2)+" "+CUR+" per wear":price?"not worn yet":"add a price to see cost per wear";
   const html='<div class="hero">'+pic(i)+'</div>'+
@@ -1016,6 +1020,8 @@ function openItem(id,navIds){
     photos.map((p,k)=>k===0?'<span class="t on"><img src="'+blob(p)+'" alt="Main photo"><span class="lab">Main</span></span>':
       (OFF?'<span class="t"><img src="'+blob(p)+'" alt="Photo"></span>':'<button type="button" class="t" data-main="'+esc(p)+'" title="Make this the main photo"><img src="'+blob(p)+'" alt="Photo '+(k+1)+'. Make it the main photo"></button>')).join("")+'</div>'+
     (!OFF&&photos.length>1?'<span class="small muted">Tap a photo to make it the main one.</span>':""):"")+
+  (refs.length?'<div><span class="tagline">From the shop</span><div class="mini" style="margin-top:6px">'+refs.map((p,k)=>'<a class="t" href="'+blob(p)+'" target="_blank" rel="noopener" title="Open full size"><img src="'+blob(p)+'" alt="Shop photo '+(k+1)+'"></a>').join("")+'</div>'+
+    '<span class="small muted">'+(photos.length?"Reference for renders; your own photos stay the main image.":"Shown until you add your own photos.")+'</span></div>':"")+
   '<div class="row"><button class="btn w" id="i-wore" type="button">Wore it today</button><span class="small muted">Worn '+wears+'× · last '+esc(lastWorn(i)||"never")+' · '+esc(cpw)+'</span></div>'+
   (i.suggest&&i.suggest.type==="retire"&&(i.status||"active")!=="retired"?'<div class="sugg"><b>Consider retiring</b><span class="small">'+esc(i.suggest.why||"")+'</span><div class="row w"><button class="btn small" type="button" data-dec="retire" data-id="'+esc(i.id)+'">Retire</button><button class="btn small" type="button" data-dec="keep" data-id="'+esc(i.id)+'">Keep for now</button></div></div>':"")+
   ((i.status||"active")==="retired"?'<div class="sugg"><b>Retired</b><span class="small">'+esc(i.retiredWhy||"Still logged; restore it any time.")+'</span><div class="row w"><button class="btn small" type="button" data-dec="restore" data-id="'+esc(i.id)+'">Restore to rotation</button></div></div>':"")+
@@ -1038,9 +1044,11 @@ function openItem(id,navIds){
     '<hr class="fsep full">'+'<div class="f full"><span class="tagline">Seasons</span>'+checkChips("i-season",SEASONS,i.seasons)+'</div>'+
     '<div class="f full"><span class="tagline">Occasions</span>'+checkChips("i-occ",OCC,i.occasions)+'</div>'+
     '<hr class="fsep full">'+'<label class="f"><span>Status</span><select id="i-status">'+optList(["active","draft","wishlist","retired"],i.status||"active",["In rotation","Needs review","Wishlist","Retired"])+'</select></label>'+
-    '<label class="f"><span>Price '+esc(CUR)+'</span><input type="number" id="i-price" min="0" step="0.01" value="'+esc(i.price??"")+'"></label>'+
+    '<label class="f"><span>Price paid '+esc(CUR)+'</span><input type="number" id="i-price" min="0" step="0.01" value="'+esc(i.price??"")+'"></label>'+
     '<label class="f"><span>Bought</span><input type="month" id="i-bought" value="'+esc(i.purchased||"")+'"></label>'+
     '<label class="f"><span>Fit</span><input type="text" id="i-fit" value="'+esc(i.fit)+'" placeholder="slim, true to size"></label>'+
+    '<label class="f full"><span>Shop link'+(shop?' · <a href="'+esc(shop.url)+'" target="_blank" rel="noopener noreferrer">open '+esc(shop.store||storeOf(shop.url))+' ↗</a>':"")+'</span><input type="url" id="i-url" value="'+esc(shop?shop.url:"")+'" placeholder="https://… product page">'+
+      (shop&&(shop.sku||shop.colorway)?'<small class="small muted">'+esc([shop.colorway,shop.sku&&"Item "+shop.sku].filter(Boolean).join(" · "))+'</small>':"")+'</label>'+
     '<hr class="fsep full">'+'<div class="f full"><span class="tagline">Details</span><div class="chips det" id="i-det">'+arr(i.details).map(d=>'<span class="chip" data-d="'+esc(d)+'">'+esc(d)+'<button type="button" class="w" aria-label="Remove '+esc(d)+'">×</button></span>').join("")+'</div><input type="text" class="w" id="i-det-add" data-noenter="1" placeholder="Add a detail and press Enter (e.g. ribbed, camp collar)" style="margin-top:6px"></div>'+
     '<label class="f full"><span>Notes</span><textarea id="i-notes">'+esc(i.notes)+'</textarea></label>'+
     '<div class="full row w factions"><button class="btn primary" type="submit">'+(i.status==="draft"?"Approve":"Save")+'</button>'+
@@ -1052,7 +1060,7 @@ function openItem(id,navIds){
       '<button class="btn danger" type="button" id="i-del">Delete</button></div>'+
   '</form>'+
   (use.length?'<div><span class="tagline">In '+use.length+' outfit'+(use.length>1?"s":"")+'</span><div class="mini" style="margin-top:6px">'+use.map(o=>'<button type="button" class="t" data-outfit="'+esc(o.id)+'">'+boardThumb(o)+'</button>').join("")+'</div></div>':'<p class="small muted" style="margin:0">Not in any outfit yet.</p>')+
-  (i.taggedBy==="claude"&&i.status==="draft"?'<p class="small muted" style="margin:0">Filled in by Claude from the photos. Check the details and the crop, then press Approve to move it into rotation.</p>':"");
+  (i.taggedBy==="claude"&&i.status==="draft"?'<p class="small muted" style="margin:0">'+(photos.length?"Filled in by Claude from the photos"+(shop?" and the shop page":"")+". Check the details and the crop, then press Approve to move it into rotation.":"Filled in by Claude from the shop page. Check the details, add your own photos when you have it, then press Approve.")+'</p>':"");
   openSheet(i.name||"Item",html,root=>{
     if(OFF)root.querySelectorAll("#i-form input,#i-form select,#i-form textarea").forEach(e=>e.disabled=true);
     const r=root.querySelector("#i-form-r"),w=root.querySelector("#i-warm");
@@ -1098,6 +1106,8 @@ function openItem(id,navIds){
         status:root.querySelector("#i-status").value,fit:root.querySelector("#i-fit").value.trim(),
         purchased:root.querySelector("#i-bought").value,notes:root.querySelector("#i-notes").value.trim(),updatedAt:Date.now()};
       const p=root.querySelector("#i-price").value;data.price=p===""?null:Number(p);
+      const u=root.querySelector("#i-url").value.trim();
+      if(!u)data.source=null;else if(!shop||u!==shop.url){if(!urlOk(u)){toast("The shop link should start with https://");return;}data.source={url:u,store:storeOf(u)};}
       const approving=i.status==="draft"&&data.status==="draft"&&!keepDraft;if(approving)data.status="active";keepDraft=false;
       try{await S.db.collection("items").doc(id).update(data);toast(approving?"Approved: now in rotation.":"Saved.");closeSheet();}catch(err){toast(errMsg(err));}
     });
@@ -1336,7 +1346,7 @@ function openFix(id){
         const rethink=root.querySelector("#f-out-ok").checked;
         const inv=active().concat(S.items.filter(x=>x.status==="draft")).map(x=>({id:x.id,n:x.name,c:x.category,col:arr(x.colors).map(c=>c&&c.name).join("/"),f:x.formality,s:x.seasons}));
         const outs=use.map(o=>({id:o.id,name:o.name,occasions:o.occasions,seasons:o.seasons,notes:o.notes,items:arr(o.itemIds).map(k=>{const x=itemById(k);return x?{id:k,n:x.name,col:arr(x.colors).map(c=>c&&c.name).join("/")}:{id:k};})}));
-        let img=null;const pid=arr(i.photoIds)[0]||i.cutoutId;if(S.canImg&&pid){try{img=await fetchBlob(pid);}catch(_){}}
+        let img=null;const pid=arr(i.photoIds)[0]||i.cutoutId||arr(i.refIds)[0];if(S.canImg&&pid){try{img=await fetchBlob(pid);}catch(_){}}
         const prompt=`You maintain ${who}'s wardrobe catalogue. ${Who} is correcting one item. Their description is the truth: photos are often dim or colour-shifted, so where their words and the photo disagree, follow them and use the photo only for what they didn't mention.
 Item now: ${JSON.stringify(cur)}
 Correction from ${who}: ${JSON.stringify(txt)}
@@ -1567,7 +1577,7 @@ $("sync-off").addEventListener("click",async()=>{
     const folder=cfg.folderId,photos=Object.assign({},cfg.photos||{});
     if(!folder)throw {message:"no Drive folder is set up yet (ask Claude)"};
     const ids=new Set();
-    S.items.forEach(i=>{arr(i.photoIds).forEach(x=>ids.add(x));if(i.cutoutId)ids.add(i.cutoutId);if(cropOf(i))ids.add(i.cropId);});
+    S.items.forEach(i=>{arr(i.photoIds).concat(arr(i.refIds)).forEach(x=>ids.add(x));if(i.cutoutId)ids.add(i.cutoutId);if(cropOf(i))ids.add(i.cropId);});
     S.outfits.forEach(o=>outfitImages(o).forEach(x=>ids.add(x.id)));
     arr(S.profile&&S.profile.refPhotoIds).forEach(x=>ids.add(x));
     const missing=[...ids].filter(x=>x&&!photos[x]);let skipped=0,added=0;
