@@ -502,8 +502,8 @@ table.kv td:first-child{color:var(--muted);width:45%}
     <section class="view" id="v-gaps">
       <div class="panel">
         <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:6px"><h2 style="margin:0">Consider retiring <span class="count" id="cr-count"></span></h2>
-          <button class="btn w" type="button" id="reanalyze">Re-analyze wardrobe</button></div>
-        <p class="muted small" style="margin:0 0 10px">Suggestions only. <b>Retire</b> moves an item to Retired (still logged, restorable); <b>Keep for now</b> clears the suggestion and remembers you chose to keep it. Re-analyze looks at everything again and proposes retirements, new gaps and gaps your clothes already cover.</p>
+          <button class="btn w" type="button" id="reanalyze" title="Claude looks at the whole wardrobe again and proposes retirements, new gaps, and gaps your clothes already cover. Nothing changes until you accept a suggestion.">Re-analyze wardrobe</button></div>
+        <p class="muted small" style="margin:0 0 10px">Suggestions only: nothing is retired until you choose.</p>
         <div id="cr-list" style="display:grid;gap:8px"></div>
         <p class="small muted" id="ra-summary" style="margin:8px 0 0"></p>
         <details style="margin-top:10px"><summary class="small">Retired items <span id="ret-count"></span></summary><div id="ret-list" class="mini" style="margin-top:8px"></div></details>
@@ -682,6 +682,7 @@ function sampleAt(img,ev){
 function swatch(i){const h=arr(i&&i.colors).map(c=>c&&c.hex).find(hexOk)||"#9aa3ad";return '<span class="swatch" style="background:'+h+'"></span>';}
 function pic(i){const id=picId(i);return id?'<img src="'+blob(id)+'" alt="'+esc(i.name||"")+'" loading="lazy">':swatch(i);}
 function dots(n){n=Math.max(0,Math.min(5,Number(n)||0));let s='<span class="dots" title="'+esc(FORM[n]||"")+'">';for(let k=1;k<=5;k++)s+='<i class="'+(k<=n?"f":"")+'"></i>';return s+"</span>";}
+const TIP={retire:"Move to Retired: out of rotation and outfit ideas, still listed under Retired and All with its history. Restore any time.",keep:"Clear this suggestion and remember you chose to keep it"};
 function active(){return S.items.filter(i=>(i.status||"active")==="active");}
 /* ids people use: items and outfits carry `num` (matches the items/NNN-slug folders); older outfits only have it in their id (o017) */
 function numOf(x){const n=Number(x&&x.num);if(n>0)return n;const m=/^[io](\d+)$/.exec(String((x&&x.id)||""));return m?Number(m[1]):0;}
@@ -1040,7 +1041,7 @@ function openItem(id,navIds){
   (refs.length?'<div><span class="tagline">From the shop</span><div class="mini" style="margin-top:6px">'+refs.map((p,k)=>'<a class="t" href="'+blob(p)+'" target="_blank" rel="noopener" title="Open full size"><img src="'+blob(p)+'" alt="Shop photo '+(k+1)+'"></a>').join("")+'</div>'+
     '<span class="small muted">'+(photos.length?"Reference for renders; your own photos stay the main image.":"Shown until you add your own photos.")+'</span></div>':"")+
   '<div class="row"><button class="btn w" id="i-wore" type="button">Wore it today</button><span class="small muted">Worn '+wears+'× · last '+esc(lastWorn(i)||"never")+' · '+esc(cpw)+'</span></div>'+
-  (i.suggest&&i.suggest.type==="retire"&&(i.status||"active")!=="retired"?'<div class="sugg"><b>Consider retiring</b><span class="small">'+esc(i.suggest.why||"")+'</span><div class="row w"><button class="btn small" type="button" data-dec="retire" data-id="'+esc(i.id)+'">Retire</button><button class="btn small" type="button" data-dec="keep" data-id="'+esc(i.id)+'">Keep for now</button></div></div>':"")+
+  (i.suggest&&i.suggest.type==="retire"&&(i.status||"active")!=="retired"?'<div class="sugg"><b>Consider retiring</b><span class="small">'+esc(i.suggest.why||"")+'</span><div class="row w"><button class="btn small" type="button" data-dec="retire" data-id="'+esc(i.id)+'" title="'+TIP.retire+'">Retire</button><button class="btn small" type="button" data-dec="keep" data-id="'+esc(i.id)+'" title="'+TIP.keep+'">Keep for now</button></div></div>':"")+
   ((i.status||"active")==="retired"?'<div class="sugg"><b>Retired</b><span class="small">'+esc(i.retiredWhy||"Still logged; restore it any time.")+'</span></div>':"")+
   '<form class="form" id="i-form">'+
     '<label class="f full"><span>Name</span><input type="text" id="i-name" value="'+esc(i.name)+'"></label>'+
@@ -1069,14 +1070,14 @@ function openItem(id,navIds){
     '<hr class="fsep full">'+'<div class="f full"><span class="tagline">Details</span><div class="chips det" id="i-det">'+arr(i.details).map(d=>'<span class="chip" data-d="'+esc(d)+'">'+esc(d)+'<button type="button" class="w" aria-label="Remove '+esc(d)+'">×</button></span>').join("")+'</div><input type="text" class="w" id="i-det-add" data-noenter="1" placeholder="Add a detail and press Enter (e.g. ribbed, camp collar)" style="margin-top:6px"></div>'+
     '<label class="f full"><span>Notes</span><textarea id="i-notes">'+esc(i.notes)+'</textarea></label>'+
     '<div class="full row w factions"><button class="btn primary" type="submit">'+(i.status==="draft"?"Approve":"Save")+'</button>'+
-      (i.status==="draft"?'<button class="btn" type="button" id="i-keep">Save, keep in review</button>':"")+
-      ((S.assets&&photos.length)?'<button class="btn" type="button" id="i-crop">Crop main photo</button>':"")+
-      ((canDescribe()&&photos.length)?'<button class="btn" type="button" id="i-tag">Describe again</button>':"")+
-      (S.sample?'<button class="btn" type="button" id="i-fix">Fix with Claude</button>':"")+
-      '<label class="btn" for="i-addphoto">Add photos</label><input type="file" id="i-addphoto" accept="image/*" multiple class="hidden">'+
-      (i.status==="retired"?'<button class="btn" type="button" data-dec="restore" data-id="'+esc(i.id)+'">Restore to rotation</button>':
-        i.status==="wishlist"?"":'<button class="btn" type="button" data-dec="retire" data-id="'+esc(i.id)+'">Retire</button>')+
-      '<button class="btn danger" type="button" id="i-del">Delete</button></div>'+
+      (i.status==="draft"?'<button class="btn" type="button" id="i-keep" title="Save your edits but leave it in Needs review">Save, keep in review</button>':"")+
+      ((S.assets&&photos.length)?'<button class="btn" type="button" id="i-crop" title="Set the crop used for the card image">Crop main photo</button>':"")+
+      ((canDescribe()&&photos.length)?'<button class="btn" type="button" id="i-tag" title="Claude reads all the photos again and refills the name, colours, material and other details, replacing the current ones. Photos and crop stay as they are.">Describe again</button>':"")+
+      (S.sample?'<button class="btn" type="button" id="i-fix" title="Tell Claude what is wrong (for example the real colour) and review its proposed fix, optionally for the outfits that use it too">Fix with Claude</button>':"")+
+      '<label class="btn" for="i-addphoto" title="Add more photos of this piece: back, care label, details">Add photos</label><input type="file" id="i-addphoto" accept="image/*" multiple class="hidden">'+
+      (i.status==="retired"?'<button class="btn" type="button" data-dec="restore" data-id="'+esc(i.id)+'" title="Move it back from Retired into your closet">Restore to rotation</button>':
+        i.status==="wishlist"?"":'<button class="btn" type="button" data-dec="retire" data-id="'+esc(i.id)+'" title="'+TIP.retire+'">Retire</button>')+
+      '<button class="btn danger" type="button" id="i-del" title="Remove this item from the app, along with any outfit that uses it. Press twice to confirm; Undo appears right after.">Delete</button></div>'+
   '</form>'+
   (use.length?'<div><span class="tagline">In '+use.length+' outfit'+(use.length>1?"s":"")+'</span><div class="mini" style="margin-top:6px">'+use.map(o=>'<button type="button" class="t" data-outfit="'+esc(o.id)+'">'+boardThumb(o)+'</button>').join("")+'</div></div>':'<p class="small muted" style="margin:0">Not in any outfit yet.</p>')+
   (i.taggedBy==="claude"&&i.status==="draft"?'<p class="small muted" style="margin:0">'+(photos.length?"Filled in by Claude from the photos"+(shop?" and the shop page":"")+". Check the details and the crop, then press Approve to move it into rotation.":"Filled in by Claude from the shop page. Check the details, add your own photos when you have it, then press Approve.")+'</p>':"");
@@ -1306,10 +1307,10 @@ function openOutfit(id,navIds){
     '<div class="row"><span class="tagline">'+esc(arr(o.occasions).join(" · ")||"no occasion")+'</span><span class="small muted">'+[stars(o.rating),FORM[o.formality]||"","worn "+arr(o.wears).length+"\u00d7","last "+(lastWorn(o)||"never")].filter(Boolean).map(esc).join(" \u00b7 ")+'</span></div>'+
     (o.notes?'<p class="small" style="margin:0">'+esc(o.notes)+'</p>':"")+
     '<div class="mini">'+items.map(i=>'<button type="button" class="t" data-item="'+esc(i.id)+'" title="'+esc(i.name)+'">'+pic(i)+'</button>').join("")+'</div>'+
-    '<div class="row"><button class="btn w" id="o-wore" type="button">Wore it today</button><button class="btn w" id="o-edit" type="button">Edit</button>'+
-    '<label class="btn w" for="o-photo">Add my photo</label><input type="file" id="o-photo" accept="image/*" multiple class="hidden">'+
-    '<label class="btn w" for="o-render">Add Gemini render</label><input type="file" id="o-render" accept="image/*" multiple class="hidden">'+
-    '<button class="btn danger w" id="o-del" type="button">Delete</button></div>'+
+    '<div class="row"><button class="btn w" id="o-wore" type="button" title="Log a wear for today on the outfit and on each of its pieces">Wore it today</button><button class="btn w" id="o-edit" type="button" title="Change the pieces, name and details">Edit</button>'+
+    '<label class="btn w" for="o-photo" title="Upload a photo of you wearing this outfit. Shows both the look and the fit.">Add my photo</label><input type="file" id="o-photo" accept="image/*" multiple class="hidden">'+
+    '<label class="btn w" for="o-render" title="Upload an on-body image of you in this outfit that you generated in Gemini. It is labelled as a render: good for judging the look, not the fit.">Add Gemini render</label><input type="file" id="o-render" accept="image/*" multiple class="hidden">'+
+    '<button class="btn danger w" id="o-del" type="button" title="Remove this outfit from the app. Its pieces stay in your closet. Press twice to confirm; Undo appears right after.">Delete</button></div>'+
     '<p class="small muted" style="margin:0">Renders show the look, not the fit; your own photos show both.</p>';
   openSheet(o.name||"Outfit",html,root=>{
     root.querySelectorAll("[data-item]").forEach(b=>b.addEventListener("click",()=>openItem(b.dataset.item,navFrom(b,"item"))));
@@ -1478,7 +1479,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-dec]");if(
 function renderCleanup(){
   const sug=S.items.filter(i=>i.suggest&&i.suggest.type==="retire"&&(i.status||"active")!=="retired");
   $("cr-count").textContent=sug.length?"("+sug.length+")":"";
-  $("cr-list").innerHTML=sug.length?sug.map(i=>'<div class="gap p2"><div class="row" style="gap:10px;align-items:flex-start"><button type="button" class="t" data-item="'+esc(i.id)+'" style="flex:0 0 64px;width:64px">'+pic(i)+'</button><div style="display:grid;gap:4px;flex:1"><b>'+esc(i.name)+(i.num?' <span class="small muted">#'+esc(i.num)+'</span>':"")+'</b><span class="small">'+esc(i.suggest.why||"")+'</span><div class="row w"><button class="btn small" type="button" data-dec="retire" data-id="'+esc(i.id)+'">Retire</button><button class="btn small" type="button" data-dec="keep" data-id="'+esc(i.id)+'">Keep for now</button></div></div></div></div>').join(""):'<p class="small muted" style="margin:0">Nothing suggested right now.</p>';
+  $("cr-list").innerHTML=sug.length?sug.map(i=>'<div class="gap p2"><div class="row" style="gap:10px;align-items:flex-start"><button type="button" class="t" data-item="'+esc(i.id)+'" style="flex:0 0 64px;width:64px">'+pic(i)+'</button><div style="display:grid;gap:4px;flex:1"><b>'+esc(i.name)+(i.num?' <span class="small muted">#'+esc(i.num)+'</span>':"")+'</b><span class="small">'+esc(i.suggest.why||"")+'</span><div class="row w"><button class="btn small" type="button" data-dec="retire" data-id="'+esc(i.id)+'" title="'+TIP.retire+'">Retire</button><button class="btn small" type="button" data-dec="keep" data-id="'+esc(i.id)+'" title="'+TIP.keep+'">Keep for now</button></div></div></div></div>').join(""):'<p class="small muted" style="margin:0">Nothing suggested right now.</p>';
   const ret=S.items.filter(i=>i.status==="retired");
   $("ret-count").textContent="("+ret.length+")";
   $("ret-list").innerHTML=ret.length?ret.map(i=>'<button type="button" class="t" data-item="'+esc(i.id)+'" title="'+esc(i.name)+'">'+pic(i)+'</button>').join(""):'<span class="small muted">None.</span>';
@@ -1531,8 +1532,8 @@ function renderGaps(){
     const links=arr(g.links).filter(l=>l&&urlOk(l.url)).map(l=>'<a href="'+esc(l.url)+'" target="_blank" rel="noopener noreferrer">'+esc(l.label||"Link")+(l.price?" · "+esc(l.price):"")+'</a>').join("");
     return '<div class="gap p'+pri(g)+'"'+(st!=="open"&&st!=="suggested"?' style="opacity:.6"':"")+'><div class="h"><b>'+esc(g.name)+'</b><span class="small muted">'+(g.unlocks?esc(g.unlocks)+" new outfits · ":"")+(g.budget?"≤ "+esc(g.budget)+" "+esc(CUR)+" · ":"")+esc(st)+'</span></div>'+
       (g.why?'<span class="small">'+esc(g.why)+'</span>':"")+(links?'<div class="links">'+links+'</div>':"")+
-      (g.suggestCover&&st==="open"?'<div class="sugg"><span class="small"><b>You may already have this:</b> '+esc(g.suggestCover.why||"")+'</span><div class="mini">'+arr(g.suggestCover.itemIds).map(itemById).filter(Boolean).map(i=>'<span class="t" title="'+esc(i.name)+'">'+pic(i)+'</span>').join("")+'</div><div class="row w"><button class="btn small" data-gap="'+esc(g.id)+'" data-st="covered" type="button">Yes, close it</button><button class="btn small" data-gap="'+esc(g.id)+'" data-st="open" data-clear="1" type="button">No, still need it</button></div></div>':"")+
-      '<div class="row w">'+(st==="suggested"?'<button class="btn small" data-gap="'+esc(g.id)+'" data-st="open" type="button">Add to gaps</button><button class="btn small" data-gap="'+esc(g.id)+'" data-st="dropped" type="button">Dismiss</button>':st==="open"?'<button class="btn small" data-gap="'+esc(g.id)+'" data-st="bought" type="button">Bought it</button><button class="btn small" data-gap="'+esc(g.id)+'" data-st="dropped" type="button">Not needed</button>':'<button class="btn small" data-gap="'+esc(g.id)+'" data-st="open" type="button">Reopen</button>')+'</div></div>';
+      (g.suggestCover&&st==="open"?'<div class="sugg"><span class="small"><b>You may already have this:</b> '+esc(g.suggestCover.why||"")+'</span><div class="mini">'+arr(g.suggestCover.itemIds).map(itemById).filter(Boolean).map(i=>'<span class="t" title="'+esc(i.name)+'">'+pic(i)+'</span>').join("")+'</div><div class="row w"><button class="btn small" data-gap="'+esc(g.id)+'" data-st="covered" type="button" title="A piece you own already does this job: close the gap">Yes, close it</button><button class="btn small" data-gap="'+esc(g.id)+'" data-st="open" data-clear="1" type="button" title="Keep the gap open and drop this suggestion">No, still need it</button></div></div>':"")+
+      '<div class="row w">'+(st==="suggested"?'<button class="btn small" data-gap="'+esc(g.id)+'" data-st="open" type="button" title="Accept Claude&#39;s suggestion into your shopping gaps">Add to gaps</button><button class="btn small" data-gap="'+esc(g.id)+'" data-st="dropped" type="button" title="Throw this suggestion away">Dismiss</button>':st==="open"?'<button class="btn small" data-gap="'+esc(g.id)+'" data-st="bought" type="button" title="Close the gap as bought. Add the new piece to your closet separately.">Bought it</button><button class="btn small" data-gap="'+esc(g.id)+'" data-st="dropped" type="button" title="Close the gap without buying anything">Not needed</button>':'<button class="btn small" data-gap="'+esc(g.id)+'" data-st="open" type="button" title="Put it back on the open list">Reopen</button>')+'</div></div>';
   }).join(""):'<p class="small muted" style="margin:0">None yet. Once the closet has most of your clothes, ask Claude in chat for a gap analysis.</p>';
   const use=outfitUse();
   const orph=active().filter(i=>(use[i.id]||0)<2);
