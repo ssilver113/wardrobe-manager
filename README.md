@@ -1,0 +1,50 @@
+# Wardrobe manager
+
+A single-page wardrobe catalogue with outfits, shopping gaps and an AI stylist. It runs as a
+[Claude artifact](https://claude.ai) (live, editable, with Claude built in) and as a read-only
+offline copy you open by double-clicking `index.html`.
+
+- **Closet**: every garment with a cut-out photo, colours, formality, warmth, seasons and occasions.
+  Claude describes new photos for you.
+- **Outfits**: build them from your closet, from a photo of yourself, or ask the stylist for three
+  ideas for an occasion and temperature.
+- **Gaps**: pieces worth buying, suggestions for what to retire, orphans and unworn items.
+- **Profile**: sizes, measurements, fit notes, style brief and colour palette.
+
+## What is in this repo, and what is not
+
+The repo holds only the app. Everything personal is git-ignored and stays on your machine
+(and in your artifact's private storage):
+
+| File / folder | In git? | What it is |
+| --- | --- | --- |
+| `index.html` | yes | The app. |
+| `config.example.js` | yes | Template for your personal details. |
+| `tools/build_offline.py` | yes | Turns a JSON export into `data.js`. |
+| `config.js` | **no** | Your details: name, about, goals, sizes, occasions. |
+| `data.js` | **no** | Your catalogue for the offline copy. |
+| `items/`, `me/`, `synced/`, `inbox/` | **no** | Your photos. |
+
+`.gitignore` is an allowlist: it ignores everything except the files above, so new personal files
+never get committed by accident.
+
+## Set it up for yourself
+
+1. **Fill in your details.** Copy `config.example.js` to `config.js` and fill in the fields. Every
+   field is optional; empty ones fall back to neutral wording. The stylist prompts use them, so the
+   more specific your `about`, `goals` and `keepRules`, the better the suggestions.
+2. **Publish the artifact.** In Claude (claude.ai or Claude Code), ask Claude to publish
+   `index.html` as an artifact with `config.js` as a supporting file, with these capabilities:
+   `db` (the catalogue), `assets` (photos), `sample` (Claude for tagging and the stylist, with
+   images), `user`, and optionally `mcp` with Google Drive (for the offline sync button).
+3. **Add clothes.** Open the artifact and use **+ Add photos**: one garment per photo, on a plain
+   background. Claude fills in the details; you approve them.
+4. **Offline copy (optional).** Keep this folder in Google Drive, set the Drive folder in the app's
+   offline settings (ask Claude), and press **Sync offline copy to PC**. It writes `data.js` and new
+   photos next to `index.html`, which you can then open without internet.
+
+## Working on the app
+
+Edit `index.html`, check it offline (it reads `config.js` and `data.js` if they exist), then
+republish the artifact from the same file. Your data lives in the artifact's database, so
+republishing the page does not touch it.
