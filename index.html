@@ -105,12 +105,22 @@ nav.tabs a[aria-current="page"]{color:var(--ink);background:color-mix(in oklch,v
 
 /* page head: no boxes, just type on the field */
 .wrap{max-width:1180px;margin:0 auto;padding:0 24px}
-/* title left; who/where + counts on the right, the view's own actions under them */
-.head{padding:34px 0 0;display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:18px 40px}
-.head h1{margin:0;font:700 48px/.9 var(--display);letter-spacing:.03em;text-transform:uppercase;text-wrap:balance}
-.head-end{display:grid;justify-items:end;gap:14px;margin-left:auto;min-width:0}
-.head-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end}
-.summary{margin:0;color:var(--muted);font-size:14px;font-variant-numeric:tabular-nums;display:flex;flex-wrap:wrap;justify-content:flex-end;row-gap:2px}
+/* page head, two columns. Row 1: title | summary, both on the top edge.
+   Row 2: the view's search + actions (and Outfits' filters) | Closet's status tabs. */
+/* row gaps: title to actions 18px (14 + the title's 4px margin), actions to filters 14px on both views */
+.head{padding:34px 0 0;display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:40px;row-gap:14px;align-items:start}
+.head h1{grid-column:1;grid-row:1;margin:0 0 4px;font:700 48px/.9 var(--display);letter-spacing:.03em;text-transform:uppercase;text-wrap:balance}
+/* right block: summary with Closet's status tabs straight under it; on Closet it spans both rows so the tabs don't wait for row 2 */
+.head-meta{grid-column:2;grid-row:1;display:grid;justify-items:end;gap:12px;min-width:0}
+.head[data-v="closet"] .head-meta{grid-row:1 / span 2}
+.summary{margin:0;padding-top:2px;color:var(--muted);font-size:14px;font-variant-numeric:tabular-nums;display:flex;flex-wrap:wrap;justify-content:flex-end;row-gap:2px}
+.head-left{grid-column:1;grid-row:2;display:grid;gap:14px;min-width:0}
+.head-left.wide{grid-column:1/-1}
+.head-right{min-width:0;max-width:100%}
+.head-below{grid-column:1/-1;grid-row:3;min-width:0}
+.head-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.head-actions .search{flex:0 1 300px;min-width:180px}
+.head .filters{margin:0}
 .summary b{color:var(--ink);font-weight:600}
 .summary > span:not(:first-child)::before{content:"·";margin:0 8px;opacity:.55}
 .note{margin:16px 0 0;padding:8px 14px;border-radius:var(--r-sm);background:var(--chip);box-shadow:inset 0 0 0 1px var(--tile-edge);color:var(--ink);font-size:13px;width:fit-content;max-width:100%}
@@ -345,6 +355,15 @@ table.kv td:first-child{color:var(--muted);width:45%}
 .small{font-size:13px}
 .hidden{display:none!important}
 
+/* below this the two head columns would collide: stack them in reading order (title, summary, actions, tabs) */
+@media (max-width:1080px){
+  .head{grid-template-columns:minmax(0,1fr);row-gap:14px}
+  /* unwrap the right block so its pieces can take their reading-order places */
+  .head-meta{display:contents}
+  .head h1,.summary,.head-left,.head-left.wide,.head-right,.head-below{grid-column:1;grid-row:auto;justify-self:stretch}
+  .head h1{order:1}.summary{order:2}.head-left{order:3}.head-right{order:4}.head-below{order:5}
+  .summary{justify-content:flex-start;padding-top:0}
+}
 /* tablet: icons-free tabs get tighter */
 @media (max-width:900px){
   nav.tabs a{padding:8px 10px}
@@ -366,11 +385,9 @@ table.kv td:first-child{color:var(--muted);width:45%}
   .summary{font-size:13px}
   main{padding-top:18px}
   .bar{gap:10px}
-  .head{flex-direction:column;align-items:stretch;gap:12px}
-  .head-end{justify-items:stretch;margin-left:0}
-  .summary,.head-actions{justify-content:flex-start}
+  .head{row-gap:12px}
   .head-actions .search{flex:1 1 100%;width:auto;min-width:0}
-  .head-actions[data-v="closet"] .search{flex:1 1 0}
+  .head-left:not(.wide) .search{flex:1 1 0}
   .filters{gap:8px;margin-bottom:18px}
   .filters > .chips{flex:1 1 100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:2px 16px}
   .filters > .chips::-webkit-scrollbar{display:none}
@@ -408,31 +425,25 @@ table.kv td:first-child{color:var(--muted);width:45%}
   <button class="ib" id="theme-btn" type="button" aria-label="Theme"></button>
 </header>
 <div class="wrap">
+  <!-- two columns: title then the view's actions on the left; summary then (Closet) status tabs on the right.
+       Below 1080px they stack in reading order. Each view shows only its own [data-v] slots. -->
   <div class="head">
     <h1 id="view-title">Closet</h1>
-    <div class="head-end">
+    <div class="head-meta">
       <p class="summary" id="stats"><span id="sub"></span><span><b id="st-items">–</b> in rotation</span><span><b id="st-outfits">–</b> outfits</span><span id="st-worn-w" hidden><b id="st-worn">–</b> need review</span><span><b id="st-gaps">–</b> open gaps</span></p>
-      <div class="head-actions" data-v="closet">
+      <div class="head-right" data-v="closet">
+        <div class="seg" id="f-status" role="tablist" aria-label="Status"></div>
+      </div>
+    </div>
+    <div class="head-left" data-v="closet">
+      <div class="head-actions">
         <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" id="q" placeholder="Search name, brand or #id" aria-label="Search closet by name, brand, material or id number"></label>
         <button type="button" class="btn w hidden" id="approve-all">Approve all</button>
         <button type="button" class="w btn primary" id="add-btn">+ Add item</button>
         <input type="file" id="file-items" accept="image/*" multiple class="hidden">
       </div>
-      <div class="head-actions" data-v="outfits" hidden>
-        <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" id="oq" placeholder="Search outfits or #id" aria-label="Search outfits by name, piece or id number"></label>
-        <button class="w btn" id="ask-stylist" type="button">Ask the stylist</button>
-        <label class="w btn" for="new-from-photo">+ From my photo</label><input type="file" id="new-from-photo" accept="image/*" class="hidden">
-        <button class="w btn primary" id="new-outfit" type="button">+ New outfit</button>
-      </div>
     </div>
-  </div>
-  <div class="note" id="note" role="status">Loading your wardrobe…</div>
-
-  <main>
-    <section class="view" id="v-closet">
-      <div class="bar">
-        <div class="seg" id="f-status" role="tablist" aria-label="Status"></div>
-      </div>
+    <div class="head-below" data-v="closet">
       <div class="filters">
         <div class="chips" id="f-cat" role="group" aria-label="Type"></div>
         <span class="sep" aria-hidden="true"></span>
@@ -440,6 +451,27 @@ table.kv td:first-child{color:var(--muted);width:45%}
         <details class="dd" id="dd-season"><summary class="chip">Season</summary><div class="dd-panel glass"><div class="menu" id="f-season" role="group" aria-label="Season"></div></div></details>
         <span class="count" id="closet-count"></span>
       </div>
+    </div>
+    <div class="head-left wide" data-v="outfits" hidden>
+      <div class="head-actions">
+        <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" id="oq" placeholder="Search outfits or #id" aria-label="Search outfits by name, piece or id number"></label>
+        <button class="w btn" id="ask-stylist" type="button">Ask the stylist</button>
+        <label class="w btn" for="new-from-photo">+ From my photo</label><input type="file" id="new-from-photo" accept="image/*" class="hidden">
+        <button class="w btn primary" id="new-outfit" type="button">+ New outfit</button>
+      </div>
+      <div class="filters">
+        <details class="dd" id="dd-oocc"><summary class="chip">Occasion</summary><div class="dd-panel glass"><div class="menu" id="o-occ" role="group" aria-label="Occasion"></div></div></details>
+        <details class="dd" id="dd-oseason"><summary class="chip">Season</summary><div class="dd-panel glass"><div class="menu" id="o-season" role="group" aria-label="Season"></div></div></details>
+        <span class="sep" aria-hidden="true"></span>
+        <details class="dd" id="dd-osort"><summary class="chip">Best rated</summary><div class="dd-panel glass"><div class="menu" id="o-sort" role="group" aria-label="Sort"></div></div></details>
+        <span class="count" id="outfit-count"></span>
+      </div>
+    </div>
+  </div>
+  <div class="note" id="note" role="status">Loading your wardrobe…</div>
+
+  <main>
+    <section class="view" id="v-closet">
       <div id="closet-grid" class="grid shop"></div>
       <div id="closet-empty" class="empty hidden">
         <h3>Start the catalogue</h3>
@@ -453,13 +485,6 @@ table.kv td:first-child{color:var(--muted);width:45%}
     </section>
 
     <section class="view" id="v-outfits">
-      <div class="filters">
-        <details class="dd" id="dd-oocc"><summary class="chip">Occasion</summary><div class="dd-panel glass"><div class="menu" id="o-occ" role="group" aria-label="Occasion"></div></div></details>
-        <details class="dd" id="dd-oseason"><summary class="chip">Season</summary><div class="dd-panel glass"><div class="menu" id="o-season" role="group" aria-label="Season"></div></div></details>
-        <span class="sep" aria-hidden="true"></span>
-        <details class="dd" id="dd-osort"><summary class="chip">Best rated</summary><div class="dd-panel glass"><div class="menu" id="o-sort" role="group" aria-label="Sort"></div></div></details>
-        <span class="count" id="outfit-count"></span>
-      </div>
       <div id="outfit-grid" class="grid"></div>
       <div id="outfit-empty" class="empty hidden">
         <h3>No outfits yet</h3>
@@ -1539,7 +1564,9 @@ function route(){
   const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):"closet";
   VIEWS.forEach(k=>$("v-"+k).classList.toggle("on",k===v));
   $("view-title").textContent=cap(v);
-  document.querySelectorAll(".head-actions").forEach(el=>{el.hidden=el.dataset.v!==v;});
+  document.querySelector(".head").dataset.v=v;
+  /* only the head's own slots: chips and menu options inside them also use data-v */
+  document.querySelectorAll(".head > [data-v], .head-meta > [data-v]").forEach(el=>{el.hidden=el.dataset.v!==v;});
   document.querySelectorAll("#tabs a").forEach(a=>{if(a.dataset.v===v)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current");});
 }
 window.addEventListener("hashchange",route);
