@@ -88,7 +88,8 @@ button,input,select,textarea{font:inherit;color:inherit}
 }
 
 /* top bar. The blur lives on ::before so the phone tab bar inside it can still be position:fixed. */
-.top{position:sticky;top:10px;z-index:10;max-width:1180px;width:calc(100% - 24px);margin:10px auto 0;display:flex;align-items:center;gap:16px;padding:8px 8px 8px 20px;isolation:isolate}
+/* same width as the content column below (.wrap: 1180 max minus 2×24 padding) */
+.top{position:sticky;top:10px;z-index:10;width:min(1132px,calc(100% - 48px));margin:10px auto 0;display:flex;align-items:center;gap:16px;padding:8px 8px 8px 20px;isolation:isolate}
 .top::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:20px;background:var(--glass);
   -webkit-backdrop-filter:blur(var(--blur)) saturate(170%);backdrop-filter:blur(var(--blur)) saturate(170%);
   box-shadow:inset 0 1px 0 var(--glass-hi),0 0 0 1px var(--glass-edge),var(--shadow)}
@@ -104,9 +105,12 @@ nav.tabs a[aria-current="page"]{color:var(--ink);background:color-mix(in oklch,v
 
 /* page head: no boxes, just type on the field */
 .wrap{max-width:1180px;margin:0 auto;padding:0 24px}
-.head{padding:34px 0 0}
+/* title left; who/where + counts on the right, the view's own actions under them */
+.head{padding:34px 0 0;display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:18px 40px}
 .head h1{margin:0;font:700 48px/.9 var(--display);letter-spacing:.03em;text-transform:uppercase;text-wrap:balance}
-.summary{margin:12px 0 0;color:var(--muted);font-size:14px;font-variant-numeric:tabular-nums;display:flex;flex-wrap:wrap;row-gap:2px}
+.head-end{display:grid;justify-items:end;gap:14px;margin-left:auto;min-width:0}
+.head-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end}
+.summary{margin:0;color:var(--muted);font-size:14px;font-variant-numeric:tabular-nums;display:flex;flex-wrap:wrap;justify-content:flex-end;row-gap:2px}
 .summary b{color:var(--ink);font-weight:600}
 .summary > span:not(:first-child)::before{content:"·";margin:0 8px;opacity:.55}
 .note{margin:16px 0 0;padding:8px 14px;border-radius:var(--r-sm);background:var(--chip);box-shadow:inset 0 0 0 1px var(--tile-edge);color:var(--ink);font-size:13px;width:fit-content;max-width:100%}
@@ -116,8 +120,7 @@ main{padding:24px 0 72px}
 .view.on{display:block}
 
 /* controls */
-.bar{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;margin-bottom:14px}
-.bar-end{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.bar{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;margin-bottom:16px}
 .toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
 .search{display:flex;align-items:center;gap:8px;width:300px;max-width:100%;padding:0 12px;border-radius:999px;background:var(--chip);box-shadow:inset 0 0 0 1px var(--line);color:var(--muted)}
 .search:focus-within{box-shadow:inset 0 0 0 1.5px var(--accent)}
@@ -128,13 +131,13 @@ input::placeholder,textarea::placeholder{color:var(--muted);opacity:1}
 select{width:auto}
 .form select{width:100%}
 textarea{min-height:84px;resize:vertical}
-.btn{display:inline-flex;align-items:center;gap:6px;border:0;background:color-mix(in oklch,var(--ink) 7%,transparent);border-radius:var(--r-ctl);padding:9px 14px;cursor:pointer;font-weight:500;white-space:nowrap;color:var(--ink);transition:background-color .15s,transform .15s var(--ease)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;background:color-mix(in oklch,var(--ink) 7%,transparent);border-radius:999px;padding:9px 17px;cursor:pointer;font-weight:500;white-space:nowrap;color:var(--ink);transition:background-color .15s,transform .15s var(--ease)}
 .btn:hover{background:color-mix(in oklch,var(--ink) 12%,transparent)}
 .btn:active{transform:scale(.97)}
 .btn.primary{background:var(--accent);color:var(--accent-ink);font-weight:600}
 .btn.primary:hover{background:color-mix(in oklch,var(--accent) 88%,var(--ink))}
 .btn.danger{color:var(--bad)}
-.btn.small{padding:6px 11px;font-size:13px}
+.btn.small{padding:6px 13px;font-size:13px}
 .btn[disabled]{opacity:.5;cursor:not-allowed}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip .ic{margin-right:6px;font-size:13px;line-height:1}
@@ -156,8 +159,20 @@ details.dd > summary{list-style:none;display:inline-flex;align-items:center}
 details.dd > summary::-webkit-details-marker{display:none}
 details.dd > summary::after{content:"";width:6px;height:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:translateY(-2px) rotate(45deg);margin-left:9px;opacity:.65;transition:transform .2s var(--ease)}
 details.dd[open] > summary::after{transform:translateY(1px) rotate(-135deg)}
-.dd-panel{position:absolute;z-index:15;top:calc(100% + 8px);left:0;width:max-content;max-width:min(420px,calc(100vw - 32px));padding:12px;border-radius:18px}
-.dd-panel .chips{gap:6px}
+.dd-panel{position:absolute;z-index:15;top:calc(100% + 8px);left:0;width:max-content;min-width:210px;max-width:min(320px,calc(100vw - 32px));padding:6px;border-radius:18px;transform-origin:top left;
+  transition:opacity .16s var(--ease),transform .16s var(--ease)}
+@starting-style{details.dd[open] > .dd-panel{opacity:0;transform:translateY(-4px) scale(.97)}}
+/* invisible bridge over the 8px gap so a hover-opened menu survives the trip from the button */
+.dd-panel::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:10px}
+.menu{display:grid;gap:1px}
+.menu button{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;padding:8px 10px;border-radius:12px;font-size:14px;font-weight:500;text-align:left;color:var(--ink);cursor:pointer;white-space:nowrap;transition:background-color .12s}
+.menu button:hover,.menu button:focus-visible{background:color-mix(in oklch,var(--ink) 8%,transparent)}
+.menu button:focus-visible{outline:none}
+.menu .ic{flex:0 0 20px;margin:0;text-align:center;font-size:15px}
+.menu .l{flex:1}
+.menu .tick{width:16px;height:16px;flex:0 0 16px;opacity:0;color:var(--ink)}
+.menu button[aria-checked="true"]{font-weight:600}
+.menu button[aria-checked="true"] .tick{opacity:1}
 
 /* status tabs */
 .seg{display:flex;gap:20px;overflow-x:auto;scrollbar-width:none}
@@ -232,12 +247,15 @@ details.dd[open] > summary::after{transform:translateY(1px) rotate(-135deg)}
 .diff .old{color:var(--muted);text-decoration:line-through}
 
 /* outfit boards */
-.board{background:var(--board);display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:10px;aspect-ratio:1}
+/* up to three pieces per row; a short row (2 of 3, or the 4th piece) is centred */
+.board{background:var(--board);display:flex;flex-wrap:wrap;justify-content:center;align-content:stretch;gap:6px;padding:10px;aspect-ratio:1}
 .card .board{background:transparent}
-.board .cell{display:grid;place-items:center;min-height:0}
-.board .cell img{width:100%;height:100%;object-fit:contain}
+.board .cell{flex:0 0 calc((100% - 12px)/3);position:relative;display:grid;place-items:center;min-height:0}
+.board .cell img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 .board .cell .swatch{width:60%}
-.board.has-render{grid-template-columns:1fr;padding:0}
+.board .cell.wide{flex-basis:100%}
+.board.has-render{padding:0}
+.board.has-render .cell{flex-basis:100%}
 .board.has-render .cell img{object-fit:cover}
 .gallery{display:flex;flex-wrap:wrap;gap:8px}
 .gallery .g{position:relative;width:96px;border-radius:12px;overflow:hidden;background:var(--board);box-shadow:inset 0 0 0 1px var(--line)}
@@ -290,10 +308,16 @@ table.kv td:first-child{color:var(--muted);width:45%}
 .sheet.on{transform:none;visibility:visible;transition:transform .42s var(--ease-sheet)}
 .sheet .sh{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px 14px 6px 22px}
 .sheet .sh h2{margin:0;font:700 24px/1.1 var(--display);letter-spacing:.04em;text-transform:uppercase}
-.sheet .sb{overflow:auto;padding:10px 22px 24px;display:grid;grid-auto-rows:max-content;gap:16px;align-content:start;overscroll-behavior:contain}
-.form{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.sheet .sb{overflow:auto;padding:10px 24px 28px;display:grid;grid-auto-rows:max-content;gap:20px;align-content:start;overscroll-behavior:contain}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:20px 16px}
 .form .full{grid-column:1/-1}
-.form label.f{display:grid;gap:5px;font-size:13px;color:var(--muted)}
+.form label.f,.form div.f{display:grid;gap:8px;font-size:13px;color:var(--muted);align-content:start}
+/* item sheet: hairlines split the form into groups (basics, colour, feel, when, ownership, details) */
+.fsep{border:0;height:1px;background:var(--line);margin:6px 0}
+.csug{gap:10px;margin-top:4px}
+.chint{display:block;margin-top:2px}
+.wore{gap:12px}
+.factions{margin-top:8px;padding-top:20px;border-top:1px solid var(--line)}
 .form label.f > span{font:600 13px/1 var(--display);letter-spacing:.06em;text-transform:uppercase}
 .hero{background:var(--studio);box-shadow:inset 0 0 0 1px var(--tile-edge);border-radius:18px;display:grid;place-items:center;height:min(80vw,420px);overflow:hidden;padding:6%}
 .hero .swatch{width:auto;height:40%;aspect-ratio:1}
@@ -334,8 +358,11 @@ table.kv td:first-child{color:var(--muted);width:45%}
   .summary{font-size:13px}
   main{padding-top:18px}
   .bar{gap:10px}
-  .bar,.bar-end{width:100%}
-  .bar-end .search{flex:1;width:auto;min-width:0}
+  .head{flex-direction:column;align-items:stretch;gap:12px}
+  .head-end{justify-items:stretch;margin-left:0}
+  .summary,.head-actions{justify-content:flex-start}
+  .head-actions .search{flex:1 1 100%;width:auto;min-width:0}
+  .head-actions[data-v="closet"] .search{flex:1 1 0}
   .filters{gap:8px;margin-bottom:18px}
   .filters > .chips{flex:1 1 100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:2px 16px}
   .filters > .chips::-webkit-scrollbar{display:none}
@@ -375,7 +402,20 @@ table.kv td:first-child{color:var(--muted);width:45%}
 <div class="wrap">
   <div class="head">
     <h1 id="view-title">Closet</h1>
-    <p class="summary" id="stats"><span id="sub"></span><span><b id="st-items">–</b> in rotation</span><span><b id="st-outfits">–</b> outfits</span><span id="st-worn-w" hidden><b id="st-worn">–</b> need review</span><span><b id="st-gaps">–</b> open gaps</span></p>
+    <div class="head-end">
+      <p class="summary" id="stats"><span id="sub"></span><span><b id="st-items">–</b> in rotation</span><span><b id="st-outfits">–</b> outfits</span><span id="st-worn-w" hidden><b id="st-worn">–</b> need review</span><span><b id="st-gaps">–</b> open gaps</span></p>
+      <div class="head-actions" data-v="closet">
+        <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" id="q" placeholder="Search name, brand, material" aria-label="Search closet"></label>
+        <button type="button" class="btn w hidden" id="approve-all">Approve all</button>
+        <button type="button" class="w btn primary" id="add-btn">+ Add item</button>
+        <input type="file" id="file-items" accept="image/*" multiple class="hidden">
+      </div>
+      <div class="head-actions" data-v="outfits" hidden>
+        <button class="w btn" id="ask-stylist" type="button">Ask the stylist</button>
+        <label class="w btn" for="new-from-photo">+ From my photo</label><input type="file" id="new-from-photo" accept="image/*" class="hidden">
+        <button class="w btn primary" id="new-outfit" type="button">+ New outfit</button>
+      </div>
+    </div>
   </div>
   <div class="note" id="note" role="status">Loading your wardrobe…</div>
 
@@ -383,18 +423,12 @@ table.kv td:first-child{color:var(--muted);width:45%}
     <section class="view" id="v-closet">
       <div class="bar">
         <div class="seg" id="f-status" role="tablist" aria-label="Status"></div>
-        <div class="bar-end">
-          <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" id="q" placeholder="Search name, brand, material" aria-label="Search closet"></label>
-          <button type="button" class="btn w hidden" id="approve-all">Approve all</button>
-          <button type="button" class="w btn primary" id="add-btn">+ Add item</button>
-          <input type="file" id="file-items" accept="image/*" multiple class="hidden">
-        </div>
       </div>
       <div class="filters">
         <div class="chips" id="f-cat" role="group" aria-label="Type"></div>
         <span class="sep" aria-hidden="true"></span>
-        <details class="dd" id="dd-occ"><summary class="chip">Occasion</summary><div class="dd-panel glass"><div class="chips" id="f-occ" role="group" aria-label="Occasion"></div></div></details>
-        <details class="dd" id="dd-season"><summary class="chip">Season</summary><div class="dd-panel glass"><div class="chips" id="f-season" role="group" aria-label="Season"></div></div></details>
+        <details class="dd" id="dd-occ"><summary class="chip">Occasion</summary><div class="dd-panel glass"><div class="menu" id="f-occ" role="group" aria-label="Occasion"></div></div></details>
+        <details class="dd" id="dd-season"><summary class="chip">Season</summary><div class="dd-panel glass"><div class="menu" id="f-season" role="group" aria-label="Season"></div></div></details>
         <span class="count" id="closet-count"></span>
       </div>
       <div id="closet-grid" class="grid shop"></div>
@@ -410,21 +444,12 @@ table.kv td:first-child{color:var(--muted);width:45%}
     </section>
 
     <section class="view" id="v-outfits">
-      <div class="bar">
-        <div class="filters" style="margin:0">
-          <details class="dd" id="dd-oocc"><summary class="chip">Occasion</summary><div class="dd-panel glass"><div class="chips" id="o-occ" role="group" aria-label="Occasion"></div></div></details>
-          <details class="dd" id="dd-oseason"><summary class="chip">Season</summary><div class="dd-panel glass"><div class="chips" id="o-season" role="group" aria-label="Season"></div></div></details>
-          <select id="o-sort" aria-label="Sort">
-            <option value="rating">Best rated</option>
-            <option value="recent">Newest</option>
-            <option value="worn">Least recently worn</option>
-          </select>
-        </div>
-        <div class="bar-end">
-          <button class="w btn" id="ask-stylist" type="button">Ask the stylist</button>
-          <label class="w btn" for="new-from-photo">+ From my photo</label><input type="file" id="new-from-photo" accept="image/*" class="hidden">
-          <button class="w btn primary" id="new-outfit" type="button">+ New outfit</button>
-        </div>
+      <div class="filters">
+        <details class="dd" id="dd-oocc"><summary class="chip">Occasion</summary><div class="dd-panel glass"><div class="menu" id="o-occ" role="group" aria-label="Occasion"></div></div></details>
+        <details class="dd" id="dd-oseason"><summary class="chip">Season</summary><div class="dd-panel glass"><div class="menu" id="o-season" role="group" aria-label="Season"></div></div></details>
+        <span class="sep" aria-hidden="true"></span>
+        <details class="dd" id="dd-osort"><summary class="chip">Best rated</summary><div class="dd-panel glass"><div class="menu" id="o-sort" role="group" aria-label="Sort"></div></div></details>
+        <span class="count" id="outfit-count"></span>
       </div>
       <div id="outfit-grid" class="grid"></div>
       <div id="outfit-empty" class="empty hidden">
@@ -634,7 +659,17 @@ function paintField(){
 }
 
 /* ---------- Occasion / Season menus ---------- */
-function ddLabel(id,val,label){const d=$(id);if(!d)return;const s=d.querySelector("summary");s.textContent=val?cap(val):label;s.classList.toggle("on",!!val);}
+/* glass menus on <details>. Mouse/trackpad: open on hover, close shortly after the pointer leaves.
+   Touch and keyboard: tap / Enter toggles. Escape and outside clicks close. */
+function ddLabel(id,val,label,keepPlain){const d=$(id);if(!d)return;const s=d.querySelector("summary");s.innerHTML=val?ic(val)+esc(label&&keepPlain?label:cap(val)):esc(label);s.classList.toggle("on",!!val&&!keepPlain);}
+const HOVER=matchMedia("(hover:hover) and (pointer:fine)");
+document.querySelectorAll("details.dd").forEach(d=>{
+  let t=0;
+  d.addEventListener("pointerenter",e=>{if(!HOVER.matches||e.pointerType!=="mouse")return;clearTimeout(t);d.open=true;});
+  d.addEventListener("pointerleave",e=>{if(!HOVER.matches||e.pointerType!=="mouse")return;clearTimeout(t);t=setTimeout(()=>{d.open=false;},140);});
+  /* a mouse click on an already hover-opened summary keeps it open instead of toggling it shut; keyboard (detail 0) still toggles */
+  d.querySelector("summary").addEventListener("click",e=>{if(HOVER.matches&&e.detail>0&&d.open){e.preventDefault();}});
+});
 document.addEventListener("click",e=>{document.querySelectorAll("details.dd[open]").forEach(d=>{if(!d.contains(e.target)||e.target.closest(".dd-panel [data-v]"))d.open=false;});});
 document.addEventListener("toggle",e=>{const d=e.target;if(d.matches&&d.matches("details.dd")&&d.open)document.querySelectorAll("details.dd[open]").forEach(x=>{if(x!==d)x.open=false;});},true);
 document.addEventListener("keydown",e=>{if(e.key!=="Escape")return;document.querySelectorAll("details.dd[open]").forEach(d=>{d.open=false;d.querySelector("summary").focus();});});
@@ -652,6 +687,15 @@ function chipRow(el,list,anyLabel,get,set){
   el.addEventListener("click",e=>{const b=e.target.closest("[data-v]");if(!b)return;const v=b.dataset.v;set(v&&v===get()?"":v);draw();});
   draw();
 }
+/* single-select vertical menu (Occasion, Season, Sort). anyLabel null = no "any" row (a value is always set). */
+const TICK='<svg class="tick" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
+function menuRow(el,list,anyLabel,get,set){
+  const rows=anyLabel==null?list:[["",anyLabel]].concat(list);
+  const draw=()=>{const cur=get();el.innerHTML=rows.map(([v,l])=>'<button type="button" role="menuitemradio" data-v="'+esc(v)+'" aria-checked="'+(cur===v)+'">'+(ICON[v]?ic(v):'<span class="ic" aria-hidden="true"></span>')+'<span class="l">'+esc(l)+'</span>'+TICK+'</button>').join("");};
+  el.addEventListener("click",e=>{const b=e.target.closest("[data-v]");if(!b)return;set(b.dataset.v);draw();});
+  draw();
+}
+const SORTS=[["rating","Best rated"],["recent","Newest"],["worn","Least recently worn"]];
 const STATUS_TABS=[["active","In rotation"],["draft","Needs review"],["wishlist","Wishlist"],["retired","Retired"],["all","All"]];
 function renderStatusTabs(){
   const n=k=>k==="all"?S.items.length:S.items.filter(i=>(i.status||"active")===k).length;
@@ -659,11 +703,12 @@ function renderStatusTabs(){
 }
 function buildFilters(){
   chipRow($("f-cat"),CATS,"All",()=>S.filters.cat==="all"?"":S.filters.cat,v=>{S.filters.cat=v||"all";renderCloset();});
-  chipRow($("f-occ"),OCC.map(v=>[v,cap(v)]),"Any",()=>S.filters.occ,v=>{S.filters.occ=v;renderCloset();});
-  chipRow($("f-season"),SEASONS.map(v=>[v,cap(v)]),"Any",()=>S.filters.season,v=>{S.filters.season=v;renderCloset();});
-  S.ofilters={occ:"",season:""};
-  chipRow($("o-occ"),OCC.map(v=>[v,cap(v)]),"Any",()=>S.ofilters.occ,v=>{S.ofilters.occ=v;renderOutfits();});
-  chipRow($("o-season"),SEASONS.map(v=>[v,cap(v)]),"Any",()=>S.ofilters.season,v=>{S.ofilters.season=v;renderOutfits();});
+  menuRow($("f-occ"),OCC.map(v=>[v,cap(v)]),"Any occasion",()=>S.filters.occ,v=>{S.filters.occ=v;renderCloset();});
+  menuRow($("f-season"),SEASONS.map(v=>[v,cap(v)]),"Any season",()=>S.filters.season,v=>{S.filters.season=v;renderCloset();});
+  S.ofilters={occ:"",season:"",sort:"rating"};
+  menuRow($("o-occ"),OCC.map(v=>[v,cap(v)]),"Any occasion",()=>S.ofilters.occ,v=>{S.ofilters.occ=v;renderOutfits();});
+  menuRow($("o-season"),SEASONS.map(v=>[v,cap(v)]),"Any season",()=>S.ofilters.season,v=>{S.ofilters.season=v;renderOutfits();});
+  menuRow($("o-sort"),SORTS,null,()=>S.ofilters.sort,v=>{S.ofilters.sort=v;renderOutfits();});
   $("f-status").addEventListener("click",e=>{const b=e.target.closest("[data-st]");if(!b)return;S.filters.status=b.dataset.st;renderCloset();});
   $("q").addEventListener("input",e=>{S.filters.q=e.target.value.trim().toLowerCase();renderCloset();});
 }
@@ -681,15 +726,14 @@ function filteredItems(){
 }
 function renderCloset(){
   renderStatusTabs();
-  const list=filteredItems(),use=outfitUse();
+  const list=filteredItems();
   const drafts=S.items.filter(i=>i.status==="draft").length;
   $("closet-count").textContent=S.ready.items?list.length+" shown":"";
   const ab=$("approve-all");ab.classList.toggle("hidden",!drafts||!!OFF);ab.textContent="Approve all ("+drafts+")";
   $("closet-grid").innerHTML=list.map(i=>{
     const st=i.status||"active";
     const badge=st==="draft"?'<span class="badge draft">Review</span>':st==="wishlist"?'<span class="badge wish">Wishlist</span>':st==="retired"?'<span class="badge retired">Retired</span>':(i.suggest&&i.suggest.type==="retire")?'<span class="badge draft">Retire?</span>':"";
-    const n=use[i.id]||0;
-    const sub=[i.subcategory||i.category,i.size,n+(n===1?" outfit":" outfits")].filter(Boolean).join(" · ");
+    const sub=i.subcategory||i.category||"";
     return '<button type="button" class="card" data-item="'+esc(i.id)+'"><div class="ph">'+badge+pic(i)+'</div><div class="meta"><span class="name">'+esc(i.name||"Untitled")+'</span><span class="sub"><span>'+esc(sub)+'</span>'+cdots(i)+'</span></div></button>';
   }).join("");
   ddLabel("dd-occ",S.filters.occ,"Occasion");ddLabel("dd-season",S.filters.season,"Season");
@@ -895,25 +939,25 @@ function openItem(id){
     '<label class="f"><span>Type</span><input type="text" id="i-sub" value="'+esc(i.subcategory)+'" placeholder="oxford shirt"></label>'+
     '<label class="f"><span>Brand</span><input type="text" id="i-brand" value="'+esc(i.brand)+'"></label>'+
     '<label class="f"><span>Size</span><input type="text" id="i-size" value="'+esc(i.size)+'" placeholder="M, 52, W34 L34"></label>'+
-    (()=>{const c=arr(i.colors),p=c[0]||{},q=c[1]||null;const ph=hexOk(p.hex)?p.hex:"#9aa3ad",qh=q&&hexOk(q.hex)?q.hex:"#cccccc";
+    '<hr class="fsep full">'+(()=>{const c=arr(i.colors),p=c[0]||{},q=c[1]||null;const ph=hexOk(p.hex)?p.hex:"#9aa3ad",qh=q&&hexOk(q.hex)?q.hex:"#cccccc";
       return '<div class="f full"><span class="tagline">Colours</span><div class="colpick">'+
         '<div class="slot act" data-slot="1"><span class="small"><b>Primary</b></span><div class="sw"><input type="color" id="i-c1" value="'+ph+'"><div style="display:grid;gap:4px;flex:1"><input type="text" id="i-n1" value="'+esc(p.name||"")+'" placeholder="name"><span class="hex" id="i-h1">'+ph+'</span></div></div></div>'+
         '<div class="slot" data-slot="2"><span class="small"><b>Secondary</b> <span class="muted">optional</span></span><label class="small row" style="gap:6px"><input type="checkbox" id="i-has2"'+(q?" checked":"")+'> Has a distinct second colour</label><div class="sw" id="i-sw2"'+(q?"":' style="opacity:.45"')+'><input type="color" id="i-c2" value="'+qh+'"><div style="display:grid;gap:4px;flex:1"><input type="text" id="i-n2" value="'+esc(q?q.name||"":"")+'" placeholder="name"><span class="hex" id="i-h2">'+qh+'</span></div></div></div>'+
-        '</div><div class="row w" style="gap:10px;margin-top:8px;align-items:center"><span class="small muted">From the image:</span><div class="sugg-sw" id="i-sug"></div><button type="button" class="btn small" id="i-eye">Pick from image</button></div>'+
-        '<span class="small muted w">Tap a suggestion or Pick from image; it fills the highlighted slot. Click a slot to switch.</span></div>';})()+
+        '</div><div class="row w csug"><span class="small muted">From the image:</span><div class="sugg-sw" id="i-sug"></div><button type="button" class="btn small" id="i-eye">Pick from image</button></div>'+
+        '<span class="small muted w chint">Tap a suggestion or Pick from image; it fills the highlighted slot. Click a slot to switch.</span></div>';})()+
     '<label class="f"><span>Pattern</span><select id="i-pattern">'+optList(PATTERNS,i.pattern||"solid")+'</select></label>'+
     '<label class="f"><span>Material</span><input type="text" id="i-mat" value="'+esc(i.material)+'"></label>'+
-    '<label class="f"><span>Formality: <b id="i-fl">'+esc(FORM[i.formality||2])+'</b></span><input type="range" id="i-form-r" min="1" max="5" value="'+(i.formality||2)+'"></label>'+
+    '<hr class="fsep full">'+'<label class="f"><span>Formality: <b id="i-fl">'+esc(FORM[i.formality||2])+'</b></span><input type="range" id="i-form-r" min="1" max="5" value="'+(i.formality||2)+'"></label>'+
     '<label class="f"><span>Warmth: <b id="i-wl">'+(i.warmth||3)+'/5</b></span><input type="range" id="i-warm" min="1" max="5" value="'+(i.warmth||3)+'"></label>'+
-    '<div class="f full"><span class="tagline">Seasons</span>'+checkChips("i-season",SEASONS,i.seasons)+'</div>'+
+    '<hr class="fsep full">'+'<div class="f full"><span class="tagline">Seasons</span>'+checkChips("i-season",SEASONS,i.seasons)+'</div>'+
     '<div class="f full"><span class="tagline">Occasions</span>'+checkChips("i-occ",OCC,i.occasions)+'</div>'+
-    '<label class="f"><span>Status</span><select id="i-status">'+optList(["active","draft","wishlist","retired"],i.status||"active",["In rotation","Needs review","Wishlist","Retired"])+'</select></label>'+
+    '<hr class="fsep full">'+'<label class="f"><span>Status</span><select id="i-status">'+optList(["active","draft","wishlist","retired"],i.status||"active",["In rotation","Needs review","Wishlist","Retired"])+'</select></label>'+
     '<label class="f"><span>Price '+esc(CUR)+'</span><input type="number" id="i-price" min="0" step="0.01" value="'+esc(i.price??"")+'"></label>'+
     '<label class="f"><span>Bought</span><input type="month" id="i-bought" value="'+esc(i.purchased||"")+'"></label>'+
     '<label class="f"><span>Fit</span><input type="text" id="i-fit" value="'+esc(i.fit)+'" placeholder="slim, true to size"></label>'+
-    '<div class="f full"><span class="tagline">Details</span><div class="chips det" id="i-det">'+arr(i.details).map(d=>'<span class="chip" data-d="'+esc(d)+'">'+esc(d)+'<button type="button" class="w" aria-label="Remove '+esc(d)+'">×</button></span>').join("")+'</div><input type="text" class="w" id="i-det-add" data-noenter="1" placeholder="Add a detail and press Enter (e.g. ribbed, camp collar)" style="margin-top:6px"></div>'+
+    '<hr class="fsep full">'+'<div class="f full"><span class="tagline">Details</span><div class="chips det" id="i-det">'+arr(i.details).map(d=>'<span class="chip" data-d="'+esc(d)+'">'+esc(d)+'<button type="button" class="w" aria-label="Remove '+esc(d)+'">×</button></span>').join("")+'</div><input type="text" class="w" id="i-det-add" data-noenter="1" placeholder="Add a detail and press Enter (e.g. ribbed, camp collar)" style="margin-top:6px"></div>'+
     '<label class="f full"><span>Notes</span><textarea id="i-notes">'+esc(i.notes)+'</textarea></label>'+
-    '<div class="full row w"><button class="btn primary" type="submit">'+(i.status==="draft"?"Approve":"Save")+'</button>'+
+    '<div class="full row w factions"><button class="btn primary" type="submit">'+(i.status==="draft"?"Approve":"Save")+'</button>'+
       (i.status==="draft"?'<button class="btn" type="button" id="i-keep">Save, keep in review</button>':"")+
       ((S.assets&&photos.length)?'<button class="btn" type="button" id="i-crop">Crop main photo</button>':"")+
       ((canDescribe()&&photos.length)?'<button class="btn" type="button" id="i-tag">Describe again</button>':"")+
@@ -1053,22 +1097,23 @@ function boardHtml(o,big){
   const r=coverOf(o);
   if(r&&!big)return '<div class="board has-render"><div class="cell"><img src="'+blob(r)+'" alt="'+esc(o.name||"Outfit")+' on you" loading="lazy"></div></div>';
   const items=arr(o.itemIds).map(itemById).filter(Boolean).sort((a,b)=>(SLOT[a.category]??9)-(SLOT[b.category]??9));
-  if(!items.length)return '<div class="board"><div class="cell small muted" style="grid-column:1/-1">Items missing</div></div>';
+  if(!items.length)return '<div class="board"><div class="cell wide small muted">Items missing</div></div>';
   return '<div class="board">'+items.slice(0,9).map(i=>'<div class="cell">'+pic(i)+'</div>').join("")+'</div>';
 }
 function boardThumb(o){const r=coverOf(o);if(r)return '<img src="'+blob(r)+'" alt="">';const i=arr(o.itemIds).map(itemById).filter(Boolean).sort((a,b)=>(SLOT[a.category]??9)-(SLOT[b.category]??9))[0];return i?pic(i):"";}
 function stars(n){n=Number(n)||0;return n?"★".repeat(n)+"☆".repeat(5-n):"unrated";}
 function renderOutfits(){
-  const occ=(S.ofilters||{}).occ,sea=(S.ofilters||{}).season,sort=$("o-sort").value;
+  const of=S.ofilters||{},occ=of.occ,sea=of.season,sort=of.sort||"rating";
   let list=S.outfits.filter(o=>(!occ||arr(o.occasions).includes(occ))&&(!sea||arr(o.seasons).includes(sea)));
   if(sort==="rating")list.sort((a,b)=>(b.rating||0)-(a.rating||0)||(b.createdAt||0)-(a.createdAt||0));
   if(sort==="recent")list.sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
   if(sort==="worn")list.sort((a,b)=>String(lastWorn(a)).localeCompare(String(lastWorn(b))));
   $("outfit-grid").innerHTML=list.map(o=>'<button type="button" class="card" data-outfit="'+esc(o.id)+'">'+boardHtml(o)+'<div class="meta"><span class="name">'+esc(o.name||"Outfit")+'</span><span class="tagline">'+esc(arr(o.occasions).join(" · ")||"no occasion")+'</span><span class="count">'+stars(o.rating)+' · worn '+arr(o.wears).length+'×</span></div></button>').join("");
-  ddLabel("dd-oocc",S.ofilters.occ,"Occasion");ddLabel("dd-oseason",S.ofilters.season,"Season");
+  ddLabel("dd-oocc",occ,"Occasion");ddLabel("dd-oseason",sea,"Season");
+  ddLabel("dd-osort",sort,(SORTS.find(s=>s[0]===sort)||SORTS[0])[1],true);
+  $("outfit-count").textContent=S.ready.outfits&&S.outfits.length?list.length+" shown":"";
   $("outfit-empty").classList.toggle("hidden",!(S.ready.outfits&&S.outfits.length===0));
 }
-$("o-sort").addEventListener("change",renderOutfits);
 
 function pickerHtml(sel){
   const pool=S.items.filter(i=>(i.status||"active")==="active"||sel.has(i.id));
@@ -1471,6 +1516,7 @@ function route(){
   const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):"closet";
   VIEWS.forEach(k=>$("v-"+k).classList.toggle("on",k===v));
   $("view-title").textContent=cap(v);
+  document.querySelectorAll(".head-actions").forEach(el=>{el.hidden=el.dataset.v!==v;});
   document.querySelectorAll("#tabs a").forEach(a=>{if(a.dataset.v===v)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current");});
 }
 window.addEventListener("hashchange",route);
