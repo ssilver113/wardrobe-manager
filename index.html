@@ -357,6 +357,7 @@ table.kv td:first-child{color:var(--muted);width:45%}
 .sugg{background:color-mix(in oklch,var(--ink) 4%,transparent);border-radius:var(--r-sm);padding:12px 14px;display:grid;gap:8px}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:14px;z-index:30;display:none;max-width:90vw;box-shadow:var(--shadow)}
 .toast.on{display:block}
+.toast .toast-act{margin-left:14px;padding:0;background:none;border:0;color:inherit;font:inherit;font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .muted{color:var(--muted)}
 .small{font-size:13px}
 .hidden{display:none!important}
@@ -604,7 +605,7 @@ const CATSET=new Set(CATS.map(c=>c[0]));
 const FORM=["","Lounge","Casual","Smart casual","Business","Formal"];
 const PATTERNS=["solid","stripe","check","print","texture","other"];
 const SLOT={outerwear:0,layer:1,top:2,bottom:3,shoes:4,accessory:5,sport:6};
-const S={items:[],outfits:[],gaps:[],profile:null,ready:{items:false,outfits:false,gaps:false,profile:false},
+const S={items:[],outfits:[],allItems:[],allOutfits:[],gaps:[],profile:null,ready:{items:false,outfits:false,gaps:false,profile:false},
   db:null,assets:null,sample:null,canImg:false,filters:{q:"",cat:"all",occ:"",season:"",status:"active"},
   sheetFor:null};
 const $=id=>document.getElementById(id);
@@ -622,7 +623,10 @@ const urlOk=u=>typeof u==="string"&&/^https?:\/\//i.test(u);
 function fireSubmit(f){if(!f)return;if(f.reportValidity&&!f.reportValidity())return;f.dispatchEvent(new Event("submit",{bubbles:true,cancelable:true}));}
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest('button[type="submit"],input[type="submit"]');if(b&&b.form){e.preventDefault();fireSubmit(b.form);}},true);
 document.addEventListener("keydown",e=>{if(e.key!=="Enter"||e.isComposing)return;const t=e.target;if(!t||!t.form||(t.dataset&&t.dataset.noenter)||t.tagName==="TEXTAREA"||t.tagName==="BUTTON"||(t.type&&["checkbox","radio","file","range","button"].includes(t.type)))return;e.preventDefault();fireSubmit(t.form);},true);
-function toast(msg){const t=$("toast");t.textContent=msg;t.classList.add("on");clearTimeout(toast._t);toast._t=setTimeout(()=>t.classList.remove("on"),3800);}
+/* act: optional {label, run} shown as a button in the toast (e.g. Undo); the toast then stays up longer */
+function toast(msg,act){const t=$("toast");t.textContent=msg;
+  if(act){const b=document.createElement("button");b.type="button";b.className="toast-act";b.textContent=act.label;b.addEventListener("click",()=>{clearTimeout(toast._t);t.classList.remove("on");act.run();});t.appendChild(b);}
+  t.classList.add("on");clearTimeout(toast._t);toast._t=setTimeout(()=>t.classList.remove("on"),act?7000:3800);}
 function note(msg){$("note").textContent=msg||"";}
 function errMsg(e){
   const c=e&&e.code;
@@ -634,6 +638,19 @@ function errMsg(e){
 
 /* ---------- derived ---------- */
 function itemById(id){return S.items.find(i=>i.id===id);}
+/* Delete only hides: the doc keeps all its data with deletedAt set, and never shows in the app.
+   An outfit that contains a deleted item is hidden too. S.allItems / S.allOutfits hold everything. */
+function applyHidden(){
+  const gone=new Set(S.allItems.filter(i=>i.deletedAt).map(i=>i.id));
+  S.items=S.allItems.filter(i=>!i.deletedAt);
+  S.outfits=S.allOutfits.filter(o=>!o.deletedAt&&!arr(o.itemIds).some(k=>gone.has(k)));
+}
+async function softDelete(col,id,label){
+  const ref=S.db.collection(col).doc(id);
+  try{await ref.update({deletedAt:Date.now()});closeSheet();
+    toast(label+" deleted.",{label:"Undo",run:async()=>{try{await ref.update({deletedAt:null});toast(label+" restored.");}catch(err){toast(errMsg(err));}}});
+  }catch(err){toast(errMsg(err));}
+}
 function outfitUse(){const m={};for(const o of S.outfits)for(const id of arr(o.itemIds))m[id]=(m[id]||0)+1;return m;}
 function lastWorn(x){const w=arr(x.wears).slice().sort();return w[w.length-1]||"";}
 /* a crop only counts while it was cut from the current main photo */
@@ -864,7 +881,7 @@ async function logItem(files,say){
   try{for(const f of files){say("Uploading "+(ups.length+1)+" of "+files.length+"…");ups.push(await uploadImage(f));}}
   catch(e){toast(errMsg(e));if(!ups.length)return null;}
   const ref=S.db.collection("items").doc(),now=Date.now();
-  try{await ref.set({name:"New item",num:nextNum(S.items),category:"top",status:"draft",photoIds:ups.map(u=>u.id),colors:[],seasons:[],occasions:[],tags:[],wears:[],createdAt:now,updatedAt:now});}
+  try{await ref.set({name:"New item",num:nextNum(S.allItems),category:"top",status:"draft",photoIds:ups.map(u=>u.id),colors:[],seasons:[],occasions:[],tags:[],wears:[],createdAt:now,updatedAt:now});}
   catch(e){toast(errMsg(e));return null;}
   if(canDescribe()){say("Claude is looking at the photos…");await describeItem(ref.id,ups,{crop:true,quiet:true});}
   say("");return ref.id;
@@ -1024,7 +1041,7 @@ function openItem(id,navIds){
     '<span class="small muted">'+(photos.length?"Reference for renders; your own photos stay the main image.":"Shown until you add your own photos.")+'</span></div>':"")+
   '<div class="row"><button class="btn w" id="i-wore" type="button">Wore it today</button><span class="small muted">Worn '+wears+'× · last '+esc(lastWorn(i)||"never")+' · '+esc(cpw)+'</span></div>'+
   (i.suggest&&i.suggest.type==="retire"&&(i.status||"active")!=="retired"?'<div class="sugg"><b>Consider retiring</b><span class="small">'+esc(i.suggest.why||"")+'</span><div class="row w"><button class="btn small" type="button" data-dec="retire" data-id="'+esc(i.id)+'">Retire</button><button class="btn small" type="button" data-dec="keep" data-id="'+esc(i.id)+'">Keep for now</button></div></div>':"")+
-  ((i.status||"active")==="retired"?'<div class="sugg"><b>Retired</b><span class="small">'+esc(i.retiredWhy||"Still logged; restore it any time.")+'</span><div class="row w"><button class="btn small" type="button" data-dec="restore" data-id="'+esc(i.id)+'">Restore to rotation</button></div></div>':"")+
+  ((i.status||"active")==="retired"?'<div class="sugg"><b>Retired</b><span class="small">'+esc(i.retiredWhy||"Still logged; restore it any time.")+'</span></div>':"")+
   '<form class="form" id="i-form">'+
     '<label class="f full"><span>Name</span><input type="text" id="i-name" value="'+esc(i.name)+'"></label>'+
     '<label class="f"><span>Category</span><select id="i-cat">'+optList(CATS.map(c=>c[0]),i.category,CATS.map(c=>c[1]))+'</select></label>'+
@@ -1057,6 +1074,8 @@ function openItem(id,navIds){
       ((canDescribe()&&photos.length)?'<button class="btn" type="button" id="i-tag">Describe again</button>':"")+
       (S.sample?'<button class="btn" type="button" id="i-fix">Fix with Claude</button>':"")+
       '<label class="btn" for="i-addphoto">Add photos</label><input type="file" id="i-addphoto" accept="image/*" multiple class="hidden">'+
+      (i.status==="retired"?'<button class="btn" type="button" data-dec="restore" data-id="'+esc(i.id)+'">Restore to rotation</button>':
+        i.status==="wishlist"?"":'<button class="btn" type="button" data-dec="retire" data-id="'+esc(i.id)+'">Retire</button>')+
       '<button class="btn danger" type="button" id="i-del">Delete</button></div>'+
   '</form>'+
   (use.length?'<div><span class="tagline">In '+use.length+' outfit'+(use.length>1?"s":"")+'</span><div class="mini" style="margin-top:6px">'+use.map(o=>'<button type="button" class="t" data-outfit="'+esc(o.id)+'">'+boardThumb(o)+'</button>').join("")+'</div></div>':'<p class="small muted" style="margin:0">Not in any outfit yet.</p>')+
@@ -1131,7 +1150,7 @@ function openItem(id,navIds){
     const del=root.querySelector("#i-del");
     del.addEventListener("click",async()=>{
       if(del.dataset.armed!=="1"){del.dataset.armed="1";del.textContent="Tap again to delete";setTimeout(()=>{del.dataset.armed="";del.textContent="Delete";},4000);return;}
-      try{await S.db.collection("items").doc(id).delete();toast("Deleted. Tip: Retired keeps the history.");closeSheet();}catch(err){toast(errMsg(err));}
+      softDelete("items",id,i.name||"Item");
     });
     root.querySelectorAll("[data-outfit]").forEach(b=>b.addEventListener("click",()=>openOutfit(b.dataset.outfit,navFrom(b,"outfit"))));
     if(!OFF){const fm=root.querySelector("#i-form"),snap=()=>JSON.stringify([[...fm.elements].map(x=>x.type==="checkbox"?x.checked:x.value),[...det]]),s0=snap();S.sheetDirty=()=>snap()!==s0;}
@@ -1269,7 +1288,7 @@ Return JSON only: {"itemIds":["id"],"missing":["short description"],"name":"2-5 
         notes:root.querySelector("#o-notes").value.trim(),formality:form,updatedAt:Date.now()};
       try{
         if(o)await S.db.collection("outfits").doc(o.id).update(data);
-        else{data.num=nextNum(S.outfits);data.createdAt=Date.now();data.wears=[];data.renderIds=[];data.images=pimgs;data.cover=base.cover||(pimgs[0]?pimgs[0].id:"board");data.source=preset&&preset._fromPhoto?"photo":preset?"stylist":"manual";await S.db.collection("outfits").doc().set(data);}
+        else{data.num=nextNum(S.allOutfits);data.createdAt=Date.now();data.wears=[];data.renderIds=[];data.images=pimgs;data.cover=base.cover||(pimgs[0]?pimgs[0].id:"board");data.source=preset&&preset._fromPhoto?"photo":preset?"stylist":"manual";await S.db.collection("outfits").doc().set(data);}
         toast("Outfit saved.");closeSheet();location.hash="#outfits";
       }catch(err){toast(errMsg(err));}
     });
@@ -1321,7 +1340,7 @@ function openOutfit(id,navIds){
     });
     const del=root.querySelector("#o-del");
     del.addEventListener("click",async()=>{if(del.dataset.armed!=="1"){del.dataset.armed="1";del.textContent="Tap again to delete";setTimeout(()=>{del.dataset.armed="";del.textContent="Delete";},4000);return;}
-      try{await S.db.collection("outfits").doc(id).delete();toast("Outfit deleted.");closeSheet();}catch(err){toast(errMsg(err));}});
+      softDelete("outfits",id,o.name||"Outfit");});
   },idLabel(o));
   drawNav("outfit",id);
 }
@@ -1388,7 +1407,7 @@ Return JSON only: {"item":{only the fields that should change},"summary":"one se
               for(const b of root.querySelectorAll("[data-oc]:checked")){const o=oc[Number(b.dataset.oc)];
                 if(o.action==="remove")await S.db.collection("outfits").doc(o.id).delete();
                 else{const d={updatedAt:now};if(o.itemIds&&o.itemIds.length>=2)d.itemIds=o.itemIds;if(o.name)d.name=String(o.name).slice(0,60);if(o.notes)d.notes=String(o.notes).slice(0,400);await S.db.collection("outfits").doc(o.id).update(d);}}
-              let nn=nextNum(S.outfits);
+              let nn=nextNum(S.allOutfits);
               for(const b of root.querySelectorAll("[data-no]:checked")){const o=no[Number(b.dataset.no)];const its=o.itemIds.map(itemById).filter(Boolean);
                 await S.db.collection("outfits").doc().set({num:nn++,name:String(o.name||"Outfit").slice(0,60),itemIds:o.itemIds,occasions:arr(o.occasions).filter(x=>OCC.includes(x)),seasons:arr(o.seasons).filter(x=>SEASONS.includes(x)),rating:0,status:"idea",notes:String(o.notes||"").slice(0,400),formality:its.length?Math.round(its.reduce((a,x)=>a+(Number(x.formality)||2),0)/its.length):2,createdAt:now,updatedAt:now,wears:[],images:[],cover:"board",source:"fix"});}
               toast("Applied.");closeSheet();setTimeout(()=>openItem(id),300);
@@ -1453,7 +1472,7 @@ async function decide(id,dec){
   else if(dec==="keep")data={suggest:null,keptAt:now,keptWhy:(i.suggest&&i.suggest.why)||"",updatedAt:now};
   else if(dec==="restore")data={status:"active",suggest:null,restoredAt:now,updatedAt:now};
   else return;
-  try{await S.db.collection("items").doc(id).update(data);toast(dec==="retire"?"Retired: still in the log under Retired.":dec==="keep"?"Kept. It won't be suggested again unless something changes.":"Back in rotation.");if(S.sheetFor&&S.sheetFor.type==="item"&&S.sheetFor.id===id)closeSheet();}catch(err){toast(errMsg(err));}
+  try{await S.db.collection("items").doc(id).update(data);toast(dec==="retire"?"Retired: find it under Retired and All.":dec==="keep"?"Kept. It won't be suggested again unless something changes.":"Back in rotation.");if(S.sheetFor&&S.sheetFor.type==="item"&&S.sheetFor.id===id)closeSheet();}catch(err){toast(errMsg(err));}
 }
 document.addEventListener("click",e=>{const b=e.target.closest("[data-dec]");if(!b||OFF)return;e.preventDefault();e.stopPropagation();decide(b.dataset.id,b.dataset.dec);},true);
 function renderCleanup(){
@@ -1548,7 +1567,7 @@ $("file-me").addEventListener("change",async e=>{const files=[...e.target.files]
     if(snap.exists)await ref.update({refPhotoIds:cur.concat(ids),updatedAt:Date.now()});else await ref.set({refPhotoIds:ids,updatedAt:Date.now()});
     toast(ids.length+" photo"+(ids.length>1?"s":"")+" added.");}catch(err){toast(errMsg(err));}});
 $("copy-json").addEventListener("click",async()=>{
-  const data=JSON.stringify({exportedAt:new Date().toISOString(),profile:S.profile,items:S.items,outfits:S.outfits,gaps:S.gaps},null,1);
+  const data=JSON.stringify({exportedAt:new Date().toISOString(),profile:S.profile,items:S.allItems,outfits:S.allOutfits,gaps:S.gaps},null,1);
   const ta=$("json-out");ta.value=data;
   try{await navigator.clipboard.writeText(data);toast("Copied "+Math.round(data.length/1024)+" KB of JSON.");}catch(e){ta.classList.remove("hidden");ta.select();toast("Copy blocked here. The JSON is in the box below; select it and copy.");}
 });
@@ -1594,7 +1613,7 @@ $("sync-off").addEventListener("click",async()=>{
       if(added)await ref.update({photos,updatedAt:Date.now()});
     }
     say("Writing catalogue…");
-    const data={items:S.items,outfits:S.outfits,gaps:S.gaps,profile:S.profile,photos,syncedAt:localIso(new Date()),appUrl:cfg.appUrl||cfgStr("appUrl","")};
+    const data={items:S.allItems,outfits:S.allOutfits,gaps:S.gaps,profile:S.profile,photos,syncedAt:localIso(new Date()),appUrl:cfg.appUrl||cfgStr("appUrl","")};
     const js="window.WARDROBE_OFFLINE="+JSON.stringify(data).replace(/<\//g,"<\\/")+";\n";
     const q=n=>"parentId = '"+folder+"' and title = '"+n+"' and trashed = false";
     const list=async n=>arr(((await gd("search_files",{query:q(n),excludeContentSnippets:true}))||{}).files);
@@ -1653,7 +1672,7 @@ async function maybeSeedDetails(){
 /* ---------- once per visit: give every item and outfit a number (from its o017-style id, else the next free one) ---------- */
 async function maybeSeedNums(){
   if(OFF||!S.db||S._numbering||!S.ready.items||!S.ready.outfits)return;S._numbering=true;
-  try{for(const [col,list] of [["items",S.items],["outfits",S.outfits]]){
+  try{for(const [col,list] of [["items",S.allItems],["outfits",S.allOutfits]]){
     let next=nextNum(list);
     const miss=list.filter(x=>!(Number(x.num)>0)).sort((a,b)=>numOf(a)-numOf(b)||(a.createdAt||0)-(b.createdAt||0));
     for(const x of miss)await S.db.collection(col).doc(x.id).update({num:numOf(x)||next++});
@@ -1674,7 +1693,7 @@ async function init(){
   applyConfig();buildFilters();route();
   if(OFF){
     document.body.classList.add("ro");
-    S.items=arr(OFF.items);S.outfits=arr(OFF.outfits);S.gaps=arr(OFF.gaps);S.profile=OFF.profile||null;
+    S.allItems=arr(OFF.items);S.allOutfits=arr(OFF.outfits);applyHidden();S.gaps=arr(OFF.gaps);S.profile=OFF.profile||null;
     S.ready={items:true,outfits:true,gaps:true,profile:true};renderAll();
     const n=$("note");n.textContent="Offline copy, synced "+String(OFF.syncedAt||"").slice(0,16).replace("T"," ")+". Read-only: add and edit in the ";
     const appUrl=urlOk(OFF.appUrl)?OFF.appUrl:cfgStr("appUrl","");
@@ -1691,8 +1710,9 @@ async function init(){
   if(!db){clearTimeout(timer);note("Sign in to claude.ai to load your wardrobe.");return;}
   S.db=db;
   const sub=(name)=>db.collection(name).onSnapshot(snap=>{
-    S[name]=snap.docs.map(d=>Object.assign({id:d.id},d.data()));
-    S.ready[name]=true;
+    const docs=snap.docs.map(d=>Object.assign({id:d.id},d.data()));
+    if(name==="items")S.allItems=docs;else if(name==="outfits")S.allOutfits=docs;else S[name]=docs;
+    applyHidden();S.ready[name]=true;
     if(!snap.metadata.fromCache&&!first){first=true;clearTimeout(timer);note("");}
     renderAll();
   },err=>{clearTimeout(timer);note("Couldn't load "+name+": "+errMsg(err));});
