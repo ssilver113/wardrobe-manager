@@ -265,10 +265,13 @@ details.dd[open] > summary::after{transform:translateY(1px) rotate(-135deg)}
 .diff .old{color:var(--muted);text-decoration:line-through}
 
 /* outfit boards */
-/* up to three pieces per row; a short row (2 of 3, or the 4th piece) is centred */
-.board{background:var(--board);display:flex;flex-wrap:wrap;justify-content:center;align-content:stretch;gap:6px;padding:10px;aspect-ratio:1}
+/* two pieces per row (garments are taller than wide); a lone last piece is centred: 3 = 2+1, 4 = 2×2, 5 = 2+2+1 */
+.board{--g:6px;background:var(--board);display:flex;flex-wrap:wrap;justify-content:center;align-content:stretch;gap:var(--g);padding:10px;aspect-ratio:1}
 .card .board{background:transparent}
-.board .cell{flex:0 0 calc((100% - 12px)/3);position:relative;display:grid;place-items:center;min-height:0}
+.board .cell{flex:0 0 calc((100% - var(--g))/2);position:relative;display:grid;place-items:center;min-height:0}
+/* the flat-lay as an outfit's main image: sized to its pieces (--ar from JS), so no empty band above or below */
+.board.big{--g:10px;aspect-ratio:var(--ar,1);padding:14px;border-radius:18px;background:var(--studio);box-shadow:inset 0 0 0 1px var(--tile-edge)}
+.board.big .cell img{filter:drop-shadow(0 8px 12px rgba(0,0,0,.14))}
 .board .cell img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 .board .cell .swatch{width:60%}
 .board .cell.wide{flex-basis:100%}
@@ -281,14 +284,33 @@ details.dd[open] > summary::after{transform:translateY(1px) rotate(-135deg)}
    Main is marked by its label only, the ring marks the image being previewed. */
 .gal{padding:2px 0}
 /* .mini.gal: beats the shared .mini .t rules further down */
-.mini.gal .t,.mini.gal .t.on{width:72px;height:90px;flex:0 0 72px;padding:0;box-shadow:none}
-.mini.gal .t img{object-fit:cover}
+/* fixed height, width follows each image's shape: the whole image shows, nothing is cropped */
+.mini.gal .t,.mini.gal .t.on{width:auto;min-width:48px;height:90px;flex:0 0 auto;padding:0;box-shadow:none}
+.mini.gal .t img{width:auto;height:90px;max-width:none;object-fit:contain}
 .mini.gal .t::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px var(--line);pointer-events:none}
 .mini.gal .t.sel::after{box-shadow:inset 0 0 0 2px var(--ink),inset 0 0 0 4px var(--bg)}
 .mini.gal .t .flat-t img{object-fit:contain}
 .gal .t .kb{position:absolute;top:4px;left:4px;max-width:calc(100% - 8px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 9px/1.5 Geist,system-ui,sans-serif;padding:0 5px;border-radius:6px;background:var(--solid);color:var(--ink);box-shadow:0 0 0 1px var(--line)}
-.gal .flat-t{display:grid;grid-template-columns:1fr 1fr;gap:2px;width:100%;height:100%;align-items:center}
-.gal .flat-t img,.gal .flat-t .swatch{width:100%;height:100%;object-fit:contain}
+.gal .flat-t{display:flex;flex-wrap:wrap;justify-content:center;align-content:center;gap:2px;width:72px;height:90px;padding:3px}
+.mini.gal .t .flat-t img,.gal .flat-t .swatch{width:calc(50% - 1px);height:calc(50% - 1px);object-fit:contain}
+.mini.gal .t .flat-t img:only-child{width:100%;height:100%}
+
+/* outfit panel top: the main image (photo or flat-lay) with its pieces in a column beside it when the image is
+   tall, or in a row under it when it is wide. The image takes all the width the pieces leave. */
+.ohero{display:flex;flex-direction:column;align-items:flex-start;gap:12px;touch-action:pan-y}
+.ohero.tall{flex-direction:row}
+.ohero .oh-img{display:block;min-width:0;max-width:100%;max-height:min(72vh,720px);width:auto;height:auto;border-radius:18px}
+.ohero.wide .oh-img{width:100%;object-fit:contain}
+.ohero.wide .board.big{width:100%}
+.ohero.tall .board.big{flex:0 1 calc(min(72vh,720px) * var(--ar,1));min-width:0}
+.ohero .oh-items{margin:0;flex:none}
+.ohero.wide .oh-items{align-self:stretch}
+.ohero.tall .oh-items{display:grid;grid-template-columns:repeat(var(--ic,1),84px);gap:8px;overflow:visible}
+.ohero.tall .oh-items .t{width:84px;height:105px}
+@media (max-width:720px){
+  .ohero.tall .oh-items{grid-template-columns:repeat(var(--ic,1),64px)}
+  .ohero.tall .oh-items .t{width:64px;height:80px}
+}
 .pv{display:grid;gap:8px}
 .pv[hidden]{display:none}
 .pv-img{background:var(--studio);box-shadow:inset 0 0 0 1px var(--tile-edge);border-radius:16px;display:grid;place-items:center;height:min(80vw,380px);overflow:hidden;padding:4%}
@@ -344,7 +366,7 @@ table.kv td:first-child{color:var(--muted);width:45%}
 .sh-nav{display:flex;align-items:center;gap:2px;margin-right:6px}
 .sh-nav .ib:disabled{opacity:.35;cursor:default;background:color-mix(in oklch,var(--ink) 6%,transparent)}
 .nav-pos{min-width:52px;text-align:center;font:600 13px/1 var(--display);letter-spacing:.07em;color:var(--muted);font-variant-numeric:tabular-nums}
-.sheet .hero,.sheet .board{touch-action:pan-y}
+.sheet .hero,.sheet .board,.sheet .ohero{touch-action:pan-y}
 .sheet-id{font:600 13px/1 var(--display);letter-spacing:.07em;color:var(--muted);font-variant-numeric:tabular-nums}
 .sheet .sb{overflow:auto;padding:10px 24px 28px;display:grid;grid-auto-rows:max-content;gap:20px;align-content:start;overscroll-behavior:contain}
 .form{display:grid;grid-template-columns:1fr 1fr;gap:20px 16px}
@@ -360,6 +382,10 @@ table.kv td:first-child{color:var(--muted);width:45%}
 .hero{background:var(--studio);box-shadow:inset 0 0 0 1px var(--tile-edge);border-radius:18px;display:grid;place-items:center;height:min(80vw,420px);overflow:hidden;padding:6%}
 .hero .swatch{width:auto;height:40%;aspect-ratio:1}
 .hero img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 10px 16px rgba(0,0,0,.16))}
+/* a real photo (outfit images, an item's own uncropped photo): no studio frame, the whole picture edge to edge */
+.hero.photo{padding:0;background:none;height:auto;display:flex;justify-content:center;border-radius:0}
+.hero.photo:not(.pick){box-shadow:none}
+.hero.photo img{width:auto;height:auto;max-width:100%;max-height:min(80vw,420px);border-radius:18px;filter:none}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .picker{display:grid;gap:12px}
 .picker .grp{display:grid;gap:6px}
@@ -716,6 +742,8 @@ function sampleAt(img,ev){
     for(let p=0;p<d.length;p+=4){if(d[p+3]<200)continue;R+=d[p];G+=d[p+1];B+=d[p+2];n++;}return n?rgbHex(R/n,G/n,B/n):null;}catch(e){return null;}
 }
 function swatch(i){const h=arr(i&&i.colors).map(c=>c&&c.hex).find(hexOk)||"#9aa3ad";return '<span class="swatch" style="background:'+h+'"></span>';}
+/* the item's shown image is one of your own photos, uncropped (no crop, cut-out or render entry, not a shop photo) */
+function rawPhoto(i){const id=picId(i),g=itemGal(i);return !!id&&g.own.includes(id)&&!g.info[id];}
 function pic(i){const id=picId(i);return id?'<img src="'+blob(id)+'" alt="'+esc(i.name||"")+'" loading="lazy">':swatch(i);}
 function dots(n){n=Math.max(0,Math.min(5,Number(n)||0));let s='<span class="dots" title="'+esc(FORM[n]||"")+'">';for(let k=1;k<=5;k++)s+='<i class="'+(k<=n?"f":"")+'"></i>';return s+"</span>";}
 const TIP={retire:"Move to Retired: out of rotation and outfit ideas, still listed under Retired and All with its history. Restore any time.",keep:"Clear this suggestion and remember you chose to keep it"};
@@ -1062,7 +1090,7 @@ document.addEventListener("keydown",e=>{
 });
 /* phone: swipe sideways on the photo */
 let navSw=null;
-$("sheet-body").addEventListener("touchstart",e=>{const t=e.touches[0];navSw=e.touches.length===1&&e.target.closest(".hero,.board")&&!e.target.closest(".pv")?{x:t.clientX,y:t.clientY}:null;},{passive:true});
+$("sheet-body").addEventListener("touchstart",e=>{const t=e.touches[0];navSw=e.touches.length===1&&e.target.closest(".hero,.board,.ohero")&&!e.target.closest(".pv")?{x:t.clientX,y:t.clientY}:null;},{passive:true});
 $("sheet-body").addEventListener("touchend",e=>{if(!navSw)return;const t=e.changedTouches[0],dx=t.clientX-navSw.x,dy=t.clientY-navSw.y;navSw=null;
   if(Math.abs(dx)>50&&Math.abs(dx)>1.5*Math.abs(dy))navStep(dx<0?1:-1);},{passive:true});
 
@@ -1102,7 +1130,7 @@ function openItem(id,navIds,selId){
   const g=itemGal(i),photos=g.own,shop=shopOf(i),use=S.outfits.filter(o=>arr(o.itemIds).includes(id));
   const wears=arr(i.wears).length,price=Number(i.price)||0;
   const cpw=price&&wears?(price/wears).toFixed(2)+" "+CUR+" per wear":price?"not worn yet":"add a price to see cost per wear";
-  const html='<div class="hero">'+pic(i)+'</div>'+
+  const html='<div class="hero'+(rawPhoto(i)?" photo":"")+'">'+pic(i)+'</div>'+
   '<div class="row"><button class="btn w" id="i-wore" type="button">Wore it today</button><span class="small muted">Worn '+wears+'× · last '+esc(lastWorn(i)||"never")+' · '+esc(cpw)+'</span></div>'+
   (i.suggest&&i.suggest.type==="retire"&&(i.status||"active")!=="retired"?'<div class="sugg"><b>Consider retiring</b><span class="small">'+esc(i.suggest.why||"")+'</span><div class="row w"><button class="btn small" type="button" data-dec="retire" data-id="'+esc(i.id)+'" title="'+TIP.retire+'">Retire</button><button class="btn small" type="button" data-dec="keep" data-id="'+esc(i.id)+'" title="'+TIP.keep+'">Keep for now</button></div></div>':"")+
   ((i.status||"active")==="retired"?'<div class="sugg"><b>Retired</b><span class="small">'+esc(i.retiredWhy||"Still logged; restore it any time.")+'</span></div>':"")+
@@ -1212,7 +1240,7 @@ function openItem(id,navIds,selId){
       tg.disabled=false;tg.textContent="Describe again";});
     /* images: changes save at once and redraw in place, so unsaved form edits survive */
     const save=async(next,msg)=>{try{await S.db.collection("items").doc(id).update(galDoc(next));Object.assign(g,next);
-        hero.innerHTML=pic(Object.assign({},i,galDoc(g)));gal.draw();fillSug();if(msg)toast(msg);return true;}catch(err){toast(errMsg(err));return false;}};
+        const cur=Object.assign({},i,galDoc(g));hero.innerHTML=pic(cur);hero.classList.toggle("photo",rawPhoto(cur));gal.draw();fillSug();if(msg)toast(msg);return true;}catch(err){toast(errMsg(err));return false;}};
     const copy=()=>({own:g.own.slice(),refs:g.refs.slice(),info:JSON.parse(JSON.stringify(g.info)),main:g.main});
     gal=mountGallery(root.querySelector("#i-imgs"),{
       list:()=>g.own.map(k=>({id:k,kind:IKIND[(g.info[k]||{}).kind]||""})).concat(g.refs.map(k=>({id:k,kind:(g.info[k]||{}).kind==="crop"?"Shop crop":"Shop"}))).map(e=>Object.assign(e,{img:blob(e.id)})),
@@ -1310,9 +1338,13 @@ function boardHtml(o,big){
   const r=coverOf(o);
   if(r&&!big)return '<div class="board has-render"><div class="cell"><img src="'+blob(r)+'" alt="'+esc(o.name||"Outfit")+' on you" loading="lazy"></div></div>';
   const items=arr(o.itemIds).map(itemById).filter(Boolean).sort((a,b)=>(SLOT[a.category]??9)-(SLOT[b.category]??9));
-  if(!items.length)return '<div class="board"><div class="cell wide small muted">Items missing</div></div>';
-  return '<div class="board">'+items.slice(0,9).map(i=>'<div class="cell">'+pic(i)+'</div>').join("")+'</div>';
+  const cls="board"+(big?" big":""),ar=big?' style="--ar:'+boardAr(items.length).toFixed(3)+'"':"";
+  if(!items.length)return '<div class="'+cls+'"'+ar+'><div class="cell wide small muted">Items missing</div></div>';
+  const shown=items.slice(0,8);
+  return '<div class="'+cls+'"'+ar+'>'+shown.map(i=>'<div class="cell'+(shown.length===1?" wide":"")+'">'+pic(i)+'</div>').join("")+'</div>';
 }
+/* width / height of a flat-lay with n pieces: two 4:5 cells per row */
+function boardAr(n){n=Math.max(1,Math.min(8,n));const c=n>1?2:1,r=Math.ceil(n/c);return (c*4)/(r*5);}
 function boardThumb(o){const r=coverOf(o);if(r)return '<img src="'+blob(r)+'" alt="">';const i=arr(o.itemIds).map(itemById).filter(Boolean).sort((a,b)=>(SLOT[a.category]??9)-(SLOT[b.category]??9))[0];return i?pic(i):"";}
 function stars(n){n=Number(n)||0;return n?"★".repeat(n)+"☆".repeat(5-n):"unrated";}
 function renderOutfits(){
@@ -1395,12 +1427,18 @@ function openOutfit(id,navIds){
   /* images and the main one (cover) live here while the panel is open; changes save at once and redraw in place */
   const st={images:outfitImages(o),cover:o.cover};
   const cov=()=>coverOf(Object.assign({},o,st));
-  const heroHtml=()=>{const c=cov();return c?'<div class="hero"><img src="'+blob(c)+'" alt="'+esc(o.name)+' on you"></div>':"";};
+  /* top: the main image (a photo, else the flat-lay) with the pieces beside it (tall image) or under it (wide image) */
+  const thumbs=items.length?'<div class="mini oh-items" style="--ic:'+(items.length>5?2:1)+'">'+items.map(i=>'<button type="button" class="t" data-item="'+esc(i.id)+'" title="'+esc(i.name)+'">'+pic(i)+'</button>').join("")+'</div>':"";
+  const heroHtml=()=>{const c=cov();
+    if(c)return '<div class="ohero tall"><img class="oh-img" src="'+blob(c)+'" alt="'+esc(o.name)+' on you">'+thumbs+'</div>';
+    return '<div class="ohero '+(boardAr(items.length)>1?"wide":"tall")+'">'+boardHtml(o,true)+thumbs+'</div>';};
+  /* a photo's shape is known once it loads */
+  const fitHero=()=>{const h=$("sheet-body").querySelector("#o-hero .ohero"),im=h&&h.querySelector(".oh-img");if(!im)return;
+    const set=()=>{if(!im.naturalWidth)return;const wide=im.naturalWidth>=im.naturalHeight;h.classList.toggle("wide",wide);h.classList.toggle("tall",!wide);};
+    if(im.complete)set();else im.addEventListener("load",set,{once:true});};
   const html='<div id="o-hero">'+heroHtml()+'</div>'+
-    boardHtml(o,true)+
     '<div class="row"><span class="tagline">'+esc(arr(o.occasions).join(" · ")||"no occasion")+'</span><span class="small muted">'+[stars(o.rating),FORM[o.formality]||"","worn "+arr(o.wears).length+"\u00d7","last "+(lastWorn(o)||"never")].filter(Boolean).map(esc).join(" \u00b7 ")+'</span></div>'+
     (o.notes?'<p class="small" style="margin:0">'+esc(o.notes)+'</p>':"")+
-    '<div class="mini">'+items.map(i=>'<button type="button" class="t" data-item="'+esc(i.id)+'" title="'+esc(i.name)+'">'+pic(i)+'</button>').join("")+'</div>'+
     '<div class="imgs" id="o-imgs"><span class="tagline">Images</span>'+galHtml("Outfit images")+
       (OFF?"":'<div class="row w"><label class="btn small w" for="o-photo" title="Upload a photo of you wearing this outfit. Shows both the look and the fit.">Add my photo</label><input type="file" id="o-photo" accept="image/*" multiple class="hidden">'+
       '<label class="btn small w" for="o-render" title="Upload an on-body image of you in this outfit that you generated in Gemini. It is labelled as a render: good for judging the look, not the fit.">Add Gemini render</label><input type="file" id="o-render" accept="image/*" multiple class="hidden"></div>')+
@@ -1408,7 +1446,9 @@ function openOutfit(id,navIds){
     '<div class="row factions"><button class="btn w" id="o-wore" type="button" title="Log a wear for today on the outfit and on each of its pieces">Wore it today</button><button class="btn w" id="o-edit" type="button" title="Change the pieces, name and details">Edit</button>'+
     '<button class="btn danger w" id="o-del" type="button" title="Remove this outfit from the app. Its pieces stay in your closet. Press twice to confirm; Undo appears right after.">Delete</button></div>';
   openSheet(o.name||"Outfit",html,root=>{
-    root.querySelectorAll("[data-item]").forEach(b=>b.addEventListener("click",()=>openItem(b.dataset.item,navFrom(b,"item"))));
+    /* delegated: the hero is redrawn when the main image changes */
+    root.querySelector("#o-hero").addEventListener("click",e=>{const b=e.target.closest("[data-item]");if(b)openItem(b.dataset.item,navFrom(b,"item"));});
+    fitHero();
     root.querySelector("#o-edit").addEventListener("click",()=>editOutfit(id));
     root.querySelector("#o-wore").addEventListener("click",async()=>{
       const d=today();if(arr(o.wears).includes(d)){toast("Already logged for today.");return;}
@@ -1419,7 +1459,7 @@ function openOutfit(id,navIds){
       }catch(err){toast(errMsg(err));}
     });
     const save=async(d,msg)=>{try{await S.db.collection("outfits").doc(id).update(Object.assign({updatedAt:Date.now()},d));Object.assign(st,d);
-        root.querySelector("#o-hero").innerHTML=heroHtml();gal.draw();if(msg)toast(msg);return true;}catch(err){toast(errMsg(err));return false;}};
+        root.querySelector("#o-hero").innerHTML=heroHtml();fitHero();gal.draw();if(msg)toast(msg);return true;}catch(err){toast(errMsg(err));return false;}};
     const flat=items.slice(0,4).map(pic).join("");
     const gal=mountGallery(root.querySelector("#o-imgs"),{
       list:()=>st.images.map(x=>({id:x.id,kind:KIND[x.kind]||"Image",img:blob(x.id)})).concat([{id:"board",kind:"Flat-lay",html:'<span class="flat-t">'+flat+'</span>',pv:boardHtml(o,true)}]),
