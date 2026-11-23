@@ -522,8 +522,8 @@ table.kv td:first-child{color:var(--muted);width:45%}
       <div class="filters">
         <div class="chips" id="f-cat" role="group" aria-label="Type"></div>
         <span class="sep" aria-hidden="true"></span>
-        <details class="dd" id="dd-occ"><summary class="chip">Occasion</summary><div class="dd-panel glass"><div class="menu" id="f-occ" role="group" aria-label="Occasion"></div></div></details>
         <details class="dd" id="dd-season"><summary class="chip">Season</summary><div class="dd-panel glass"><div class="menu" id="f-season" role="group" aria-label="Season"></div></div></details>
+        <details class="dd" id="dd-occ"><summary class="chip">Occasion</summary><div class="dd-panel glass"><div class="menu" id="f-occ" role="group" aria-label="Occasion"></div></div></details>
       </div>
       <div class="head-tools">
         <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" id="q" placeholder="Search name, brand or #id" aria-label="Search closet by name, brand, material or id number"></label>
@@ -536,8 +536,8 @@ table.kv td:first-child{color:var(--muted);width:45%}
     </div>
     <div class="head-row" data-v="outfits" hidden>
       <div class="filters">
-        <details class="dd" id="dd-oocc"><summary class="chip">Occasion</summary><div class="dd-panel glass"><div class="menu" id="o-occ" role="group" aria-label="Occasion"></div></div></details>
         <details class="dd" id="dd-oseason"><summary class="chip">Season</summary><div class="dd-panel glass"><div class="menu" id="o-season" role="group" aria-label="Season"></div></div></details>
+        <details class="dd" id="dd-oocc"><summary class="chip">Occasion</summary><div class="dd-panel glass"><div class="menu" id="o-occ" role="group" aria-label="Occasion"></div></div></details>
         <span class="sep" aria-hidden="true"></span>
         <details class="dd" id="dd-osort"><summary class="chip">Best rated</summary><div class="dd-panel glass"><div class="menu" id="o-sort" role="group" aria-label="Sort"></div></div></details>
       </div>
@@ -676,13 +676,15 @@ const CUR=cfgStr("currency","€"),SHOP_REGION=cfgStr("shopRegion",""),DRIVE_FOL
 const DEFAULT_OCC=["everyday","office","smart casual","date night","formal event","travel","outdoor"];
 const OCC=Array.isArray(CFG.occasions)&&CFG.occasions.filter(x=>typeof x==="string"&&x.trim()).length?CFG.occasions.filter(x=>typeof x==="string"&&x.trim()).map(x=>x.trim()):DEFAULT_OCC;
 const SEASONS=["spring","summer","autumn","winter"];
+/* meteorological season for today (northern hemisphere: Dec-Feb winter, Mar-May spring...): the Season filters' default */
+const NOW_SEASON=["winter","spring","summer","autumn"][Math.floor((new Date().getMonth()+1)%12/3)];
 const CATS=[["top","Tops"],["layer","Layers"],["outerwear","Outerwear"],["bottom","Bottoms"],["shoes","Shoes"]];
 const CATSET=new Set(CATS.map(c=>c[0]));
 const FORM=["","Lounge","Casual","Smart casual","Business","Formal"];
 const PATTERNS=["solid","stripe","check","print","texture","other"];
 const SLOT={outerwear:0,layer:1,top:2,bottom:3,shoes:4,accessory:5,sport:6};
 const S={items:[],outfits:[],allItems:[],allOutfits:[],gaps:[],profile:null,ready:{items:false,outfits:false,gaps:false,profile:false},
-  db:null,assets:null,sample:null,canImg:false,filters:{q:"",cat:"all",occ:"",season:"",status:"active"},
+  db:null,assets:null,sample:null,canImg:false,filters:{q:"",cat:"all",occ:"",season:NOW_SEASON,status:"active"},
   sheetFor:null};
 const $=id=>document.getElementById(id);
 const esc=v=>String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -900,7 +902,7 @@ function buildFilters(){
   chipRow($("f-cat"),CATS,"All",()=>S.filters.cat==="all"?"":S.filters.cat,v=>{S.filters.cat=v||"all";renderCloset();});
   menuRow($("f-occ"),OCC.map(v=>[v,cap(v)]),"Any occasion",()=>S.filters.occ,v=>{S.filters.occ=v;renderCloset();});
   menuRow($("f-season"),SEASONS.map(v=>[v,cap(v)]),"Any season",()=>S.filters.season,v=>{S.filters.season=v;renderCloset();});
-  S.ofilters={occ:"",season:"",sort:"rating",q:""};
+  S.ofilters={occ:"",season:NOW_SEASON,sort:"rating",q:""};
   menuRow($("o-occ"),OCC.map(v=>[v,cap(v)]),"Any occasion",()=>S.ofilters.occ,v=>{S.ofilters.occ=v;renderOutfits();});
   menuRow($("o-season"),SEASONS.map(v=>[v,cap(v)]),"Any season",()=>S.ofilters.season,v=>{S.ofilters.season=v;renderOutfits();});
   menuRow($("o-sort"),SORTS,null,()=>S.ofilters.sort,v=>{S.ofilters.sort=v;renderOutfits();});
