@@ -220,7 +220,9 @@ details.dd[open] > summary::after{transform:translateY(1px) rotate(-135deg)}
 .cdots:empty{display:none}
 /* id number, top-right of a tile */
 .card{position:relative}
-.idtag{position:absolute;top:10px;right:11px;z-index:1;font:600 12px/1 var(--display);letter-spacing:.06em;color:var(--muted);font-variant-numeric:tabular-nums;pointer-events:none}
+/* the id sits on photos of any colour: a small pill like .badge, with its own fill and a faint hairline */
+.idtag{position:absolute;top:10px;right:10px;z-index:1;font:600 12px/1 var(--display);letter-spacing:.06em;font-variant-numeric:tabular-nums;pointer-events:none;
+  padding:5px 7px;border-radius:999px;background:color-mix(in oklch,var(--solid) 86%,transparent);color:var(--muted);box-shadow:0 0 0 .5px color-mix(in oklch,var(--ink) 8%,transparent)}
 .cdots i{width:10px;height:10px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.18)}
 .tagline{font:600 13px/1.2 var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .badge{position:absolute;top:10px;left:10px;font:600 12px/1 var(--display);letter-spacing:.06em;text-transform:uppercase;padding:5px 8px;border-radius:999px;background:var(--solid);color:var(--ink)}
@@ -402,6 +404,11 @@ table.kv td:first-child{color:var(--muted);width:45%}
 .sugg{background:color-mix(in oklch,var(--ink) 4%,transparent);border-radius:var(--r-sm);padding:12px 14px;display:grid;gap:8px}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:14px;z-index:30;display:none;max-width:90vw;box-shadow:var(--shadow)}
 .toast.on{display:block}
+/* tooltips: every title="" in the app shows as this instead of the slow native one (tips() in the script) */
+.tip{position:fixed;left:0;top:0;z-index:40;max-width:min(280px,calc(100vw - 24px));padding:7px 11px;border-radius:10px;background:var(--ink);color:var(--bg);
+  font:500 12.5px/1.45 var(--body);text-wrap:pretty;box-shadow:var(--shadow);pointer-events:none;opacity:0;transform:translateY(var(--ty,3px)) scale(.97);
+  transition:opacity .12s ease-out,transform .16s var(--ease)}
+.tip.on{opacity:1;transform:none}
 .toast .toast-act{margin-left:14px;padding:0;background:none;border:0;color:inherit;font:inherit;font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .muted{color:var(--muted)}
 .small{font-size:13px}
@@ -499,8 +506,8 @@ table.kv td:first-child{color:var(--muted);width:45%}
       <div class="head-tools">
         <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" id="q" placeholder="Search name, brand or #id" aria-label="Search closet by name, brand, material or id number"></label>
         <div class="head-actions">
-          <button type="button" class="btn w hidden" id="approve-all">Approve all</button>
-          <button type="button" class="w btn primary" id="add-btn">+ Add item</button>
+          <button type="button" class="btn w hidden" id="approve-all" title="Review the items Claude logged as drafts and move them all into your closet">Approve all</button>
+          <button type="button" class="w btn primary" id="add-btn" title="Upload photos of a garment; Claude describes it and you check the details">+ Add item</button>
           <input type="file" id="file-items" accept="image/*" multiple class="hidden">
         </div>
       </div>
@@ -515,9 +522,9 @@ table.kv td:first-child{color:var(--muted);width:45%}
       <div class="head-tools">
         <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" id="oq" placeholder="Search outfits or #id" aria-label="Search outfits by name, piece or id number"></label>
         <div class="head-actions">
-          <button class="w btn" id="ask-stylist" type="button">Ask the stylist</button>
-          <label class="w btn" for="new-from-photo">+ From my photo</label><input type="file" id="new-from-photo" accept="image/*" class="hidden">
-          <button class="w btn primary" id="new-outfit" type="button">+ New outfit</button>
+          <button class="w btn" id="ask-stylist" type="button" title="Pick an occasion and the temperature; Claude suggests 3 outfits from your closet that you can save">Ask the stylist</button>
+          <label class="w btn" for="new-from-photo" title="Upload a photo of you wearing a look. Claude finds the pieces in your closet and you save it as an outfit.">+ From my photo</label><input type="file" id="new-from-photo" accept="image/*" class="hidden">
+          <button class="w btn primary" id="new-outfit" type="button" title="Build an outfit by picking pieces from your closet">+ New outfit</button>
         </div>
       </div>
     </div>
@@ -675,6 +682,34 @@ function toast(msg,act){const t=$("toast");t.textContent=msg;
   if(act){const b=document.createElement("button");b.type="button";b.className="toast-act";b.textContent=act.label;b.addEventListener("click",()=>{clearTimeout(toast._t);t.classList.remove("on");act.run();});t.appendChild(b);}
   t.classList.add("on");clearTimeout(toast._t);toast._t=setTimeout(()=>t.classList.remove("on"),act?7000:3800);}
 function note(msg){$("note").textContent=msg||"";}
+
+/* Tooltips: any title="" shows as a styled .tip after a short pause, and at once while moving between tipped controls.
+   On first hover the title moves to data-tip (so the browser's slow native tooltip never appears) and stays the
+   control's accessible description. Code may keep setting el.title; the new text is picked up on the next hover. */
+(function tips(){
+  const tip=document.createElement("div");tip.className="tip";tip.setAttribute("aria-hidden","true");document.body.appendChild(tip);
+  let cur=null,timer=0,warmUntil=0;
+  const text=el=>{const t=el.getAttribute("title");
+    if(t!==null){el.removeAttribute("title");if(t){el.dataset.tip=t;
+      if(!el.hasAttribute("aria-label")&&!el.textContent.trim())el.setAttribute("aria-label",t);else el.setAttribute("aria-description",t);}
+      else delete el.dataset.tip;}
+    return el.dataset.tip||"";};
+  const place=el=>{const r=el.getBoundingClientRect(),w=tip.offsetWidth,h=tip.offsetHeight,vw=document.documentElement.clientWidth;
+    const below=r.top-8-h<8;tip.style.setProperty("--ty",below?"-3px":"3px");
+    tip.style.top=(below?r.bottom+8:r.top-8-h)+"px";tip.style.left=Math.max(8,Math.min(vw-w-8,r.left+r.width/2-w/2))+"px";};
+  const hide=()=>{clearTimeout(timer);if(tip.classList.contains("on"))warmUntil=Date.now()+500;tip.classList.remove("on");cur=null;};
+  const show=(el,delay)=>{hide();const t=text(el);if(!t)return;cur=el;
+    timer=setTimeout(()=>{if(cur!==el||!el.isConnected)return;tip.textContent=t;place(el);tip.classList.add("on");},delay);};
+  const find=n=>n&&n.closest?n.closest("[title],[data-tip]"):null;
+  document.addEventListener("pointerover",e=>{if(e.pointerType==="touch")return;const el=find(e.target);
+    if(el===cur)return;if(!el){hide();return;}show(el,Date.now()<warmUntil?0:280);});
+  document.addEventListener("pointerout",e=>{if(!e.relatedTarget)hide();});
+  document.addEventListener("focusin",e=>{const el=find(e.target);if(el&&el===e.target&&el.matches(":focus-visible"))show(el,0);});
+  document.addEventListener("focusout",hide);
+  document.addEventListener("pointerdown",hide,true);
+  document.addEventListener("scroll",hide,true);
+  document.addEventListener("keydown",e=>{if(e.key==="Escape"&&cur)hide();});
+})();
 function errMsg(e){
   const c=e&&e.code;
   if(c==="quota_exceeded")return "Storage is full: "+(e.message||"delete some items or photos.");
@@ -1368,7 +1403,7 @@ function renderOutfits(){
   if(sort==="rating")list.sort((a,b)=>(b.rating||0)-(a.rating||0)||(b.createdAt||0)-(a.createdAt||0));
   if(sort==="recent")list.sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
   if(sort==="worn")list.sort((a,b)=>String(lastWorn(a)).localeCompare(String(lastWorn(b))));
-  $("outfit-grid").innerHTML=list.map(o=>'<button type="button" class="card" data-outfit="'+esc(o.id)+'">'+idTag(o)+boardHtml(o)+'<div class="meta"><span class="name">'+esc(o.name||"Outfit")+'</span><span class="tagline">'+esc(arr(o.occasions).join(" · ")||"no occasion")+'</span><span class="count">'+stars(o.rating)+' · worn '+arr(o.wears).length+'×</span></div></button>').join("");
+  $("outfit-grid").innerHTML=list.map(o=>'<button type="button" class="card" data-outfit="'+esc(o.id)+'">'+idTag(o)+boardHtml(o)+'<div class="meta"><span class="name">'+esc(o.name||"Outfit")+'</span><span class="tagline">'+esc(arr(o.occasions).join(" · ")||"no occasion")+'</span>'+(Number(o.rating)>0?'<span class="count">'+stars(o.rating)+'</span>':"")+'</div></button>').join("");
   ddLabel("dd-oocc",occ,"Occasion");ddLabel("dd-oseason",sea,"Season");
   ddLabel("dd-osort",sort,(SORTS.find(s=>s[0]===sort)||SORTS[0])[1],true);
   $("outfit-empty").classList.toggle("hidden",!(S.ready.outfits&&S.outfits.length===0));
@@ -1457,7 +1492,7 @@ function openOutfit(id,navIds){
       '<label class="btn small w" for="o-render" title="Upload an on-body image of you in this outfit that you generated in Gemini. It is labelled as a render: good for judging the look, not the fit.">Add Gemini render</label><input type="file" id="o-render" accept="image/*" multiple class="hidden"></div>')+
       '<span class="small muted">Tap an image to preview it, make it the main one or remove it. Renders show the look, not the fit; your own photos show both.</span></div>'+
     '<div class="row factions"><button class="btn w" id="o-wore" type="button" title="Log a wear for today on the outfit and on each of its pieces">Wore it today</button><button class="btn w" id="o-edit" type="button" title="Change the pieces, name and details">Edit</button>'+
-    '<button class="btn danger w" id="o-del" type="button" title="Remove this outfit from the app. Its pieces stay in your closet. Press twice to confirm; Undo appears right after.">Delete</button></div>';
+    '<button class="btn danger w" id="o-del" type="button" title="Remove this outfit from the app. Its pieces stay in your closet. Press twice to confirm; Undo appears right after.">Remove</button></div>';
   openSheet(o.name||"Outfit",html,root=>{
     /* delegated: the hero is redrawn when the main image changes */
     root.querySelector("#o-hero").addEventListener("click",e=>{const b=e.target.closest("[data-item]");
@@ -1493,7 +1528,7 @@ function openOutfit(id,navIds){
     if(!OFF){root.querySelector("#o-photo").addEventListener("change",e=>{const fl=[...e.target.files];e.target.value="";addImgs(fl,"photo");});
       root.querySelector("#o-render").addEventListener("change",e=>{const fl=[...e.target.files];e.target.value="";addImgs(fl,"render");});}
     const del=root.querySelector("#o-del");
-    del.addEventListener("click",async()=>{if(del.dataset.armed!=="1"){del.dataset.armed="1";del.textContent="Tap again to delete";setTimeout(()=>{del.dataset.armed="";del.textContent="Delete";},4000);return;}
+    del.addEventListener("click",async()=>{if(del.dataset.armed!=="1"){del.dataset.armed="1";del.textContent="Tap again to remove";setTimeout(()=>{del.dataset.armed="";del.textContent="Remove";},4000);return;}
       softDelete("outfits",id,o.name||"Outfit");});
   },idLabel(o));
   drawNav("outfit",id);
