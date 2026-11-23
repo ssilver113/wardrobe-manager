@@ -416,6 +416,28 @@ table.kv td:first-child{color:var(--muted);width:45%}
 .picker .opt .ph img{width:100%;height:100%;object-fit:contain}
 .picker .opt[aria-pressed="true"]{box-shadow:inset 0 0 0 2px var(--accent)}
 .sugg{background:color-mix(in oklch,var(--ink) 4%,transparent);border-radius:var(--r-sm);padding:12px 14px;display:grid;gap:8px}
+/* outfit review (Ask review): score + verdict, then one short paragraph per lens */
+.review{background:color-mix(in oklch,var(--ink) 4%,transparent);border-radius:var(--r-sm);padding:14px 16px;display:grid;gap:12px}
+.rv-head{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.rv-score{font:700 30px/1 var(--display);font-variant-numeric:tabular-nums;letter-spacing:.02em}
+.rv-score small{font-size:14px;color:var(--muted);font-weight:600}
+.rv-verdict{font:600 12px/1 var(--display);letter-spacing:.06em;text-transform:uppercase;padding:6px 10px;border-radius:999px}
+.rv-verdict.wear{color:var(--good);background:color-mix(in oklch,var(--good) 14%,transparent)}
+.rv-verdict.tweak{color:var(--warn);background:color-mix(in oklch,var(--warn) 14%,transparent)}
+.rv-verdict.rethink{color:var(--bad);background:color-mix(in oklch,var(--bad) 14%,transparent)}
+.rv-when{margin-left:auto}
+.rv-sum{margin:0;font-size:15px;line-height:1.45;text-wrap:pretty}
+.rv-lens{display:grid;gap:3px}
+.rv-lens .tagline{display:flex;gap:8px;align-items:baseline}
+.rv-lens .tagline span{font-variant-numeric:tabular-nums;color:var(--ink)}
+.rv-lens p{margin:0;font-size:13.5px;line-height:1.5;text-wrap:pretty}
+.review ul{margin:0;padding-left:18px;font-size:13.5px;line-height:1.5;display:grid;gap:3px}
+.rv-stale{margin:0;font-size:13px;color:var(--warn);font-weight:600}
+.review.stale .rv-score,.review.stale .rv-verdict{opacity:.55}
+/* guru: the three sections side by side across the full panel (one column on narrow screens) */
+#guru{max-width:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:0 32px;align-items:start}
+.guru p{margin:0 0 10px;max-width:none;text-wrap:pretty}
+.guru .g-sec h3{margin-top:8px}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:14px;z-index:30;display:none;max-width:90vw;box-shadow:var(--shadow)}
 .toast.on{display:block}
 /* tooltips: every title="" in the app shows as this instead of the slow native one (tips() in the script) */
@@ -629,6 +651,11 @@ table.kv td:first-child{color:var(--muted);width:45%}
           <h3>Colours that work</h3>
           <div id="palette" class="chips"></div>
         </div>
+      </div>
+      <div class="panel guru">
+        <h2>Fashion guru <span class="small muted" id="guru-date"></span></h2>
+        <p class="muted small" style="margin:0 0 10px">What outfit reviews judge against. Claude writes it from chat ("refresh the guru"): your taste from Pinterest and your photo archive, an outside eye that ignores your taste, and where your taste may be slipping.</p>
+        <div id="guru" class="small"></div>
       </div>
       <div class="panel">
         <h2>Reference photos of you</h2>
@@ -1493,6 +1520,75 @@ Return JSON only: {"itemIds":["id"],"missing":["short description"],"name":"2-5 
     });
   });
 }
+/* ---------- outfit review (Ask review) ----------
+   outfit.review = {at, score 1-10, verdict wear|tweak|rethink, summary, lenses:{brief,taste,outside,fit:{score|null,text}},
+   weaknesses[], fixes[], drift, itemIds (the pieces it judged: stale once they change), photos, renders} */
+const VERDICT={wear:"Wear it",tweak:"Tweak it",rethink:"Rethink"};
+const LENSES=[["brief","Your brief"],["taste","Your taste"],["outside","Outside eye"],["fit","Fit"]];
+const sameSet=(a,b)=>{a=arr(a).slice().sort();b=arr(b).slice().sort();return a.length===b.length&&a.every((x,k)=>x===b[k]);};
+function reviewHtml(o){
+  const r=o&&o.review;if(!r||!r.summary)return "";
+  const stale=!sameSet(r.itemIds,o.itemIds);
+  const newPhoto=!stale&&outfitImages(o).some(x=>x.kind==="photo"&&Number(x.at)>Number(r.at));
+  const v=VERDICT[r.verdict]?r.verdict:"tweak";
+  const lens=LENSES.map(([k,l])=>{const x=r.lenses&&r.lenses[k];if(!x||!x.text)return "";
+    return '<div class="rv-lens"><span class="tagline">'+l+(Number(x.score)>0?'<span>'+esc(x.score)+'/10</span>':"")+'</span><p>'+esc(x.text)+'</p></div>';}).join("");
+  const list=(t,a)=>arr(a).length?'<div class="rv-lens"><span class="tagline">'+t+'</span><ul>'+arr(a).map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul></div>':"";
+  return '<div class="review'+(stale?" stale":"")+'">'+
+    (stale?'<p class="rv-stale">The pieces changed since this review, so it may no longer apply. Review again.</p>':"")+
+    (newPhoto?'<p class="rv-stale">You added a photo after this review. Review again to judge the fit.</p>':"")+
+    '<div class="rv-head"><span class="rv-score">'+esc(r.score)+'<small>/10</small></span><span class="rv-verdict '+v+'">'+VERDICT[v]+'</span>'+
+      '<span class="small muted rv-when">Review '+esc(localIso(new Date(r.at)).slice(0,10))+(r.photos?" · fit from "+r.photos+" photo"+(r.photos>1?"s":""):" · no photo of you")+'</span></div>'+
+    '<p class="rv-sum">'+esc(r.summary)+'</p>'+lens+list("Weak spots",r.weaknesses)+list("Fixes",r.fixes)+
+    (r.drift?'<div class="rv-lens"><span class="tagline">Taste check</span><p>'+esc(r.drift)+'</p></div>':"")+
+  '</div>';
+}
+async function reviewOutfit(o,items){
+  const p=S.profile||{},g=p.guru||{};
+  const desc=i=>({num:i.num,name:i.name,type:[i.category,i.subcategory].filter(Boolean).join("/"),colours:arr(i.colors).map(c=>c&&c.name).join(" / "),pattern:i.pattern,material:i.material,fit:i.fit,size:i.size,brand:i.brand,formality:i.formality,warmth:i.warmth,details:i.details,notes:String(i.notes||"").slice(0,160)});
+  /* images: photos of the user wearing it (fit), then renders (look only), then one photo per piece */
+  const imgs=[],labels=[],max=S.canImg?(S.imgMax||8):0;let photos=0,renders=0;
+  const add=async(id,label)=>{if(imgs.length>=max)return false;try{imgs.push(await fetchBlob(id));labels.push(label);return true;}catch(e){return false;}};
+  const im=outfitImages(o);
+  for(const x of im.filter(x=>x.kind==="photo").slice(0,3))if(await add(x.id,"photo of "+who+" wearing this outfit (use for fit and look)"))photos++;
+  for(const x of im.filter(x=>x.kind==="render").slice(0,1))if(await add(x.id,"AI render of "+who+" in this outfit (look only: it cannot show fit)"))renders++;
+  for(const i of items){const b=bestPhotos(i,1)[0];if(b)await add(b,"piece #"+i.num+" "+i.name);}
+  const closet=active().filter(i=>!arr(o.itemIds).includes(i.id)).map(i=>({num:i.num,n:i.name,c:i.category,col:arr(i.colors).map(c=>c&&c.name).join("/"),f:i.formality}));
+  const prompt=`You are ${who}'s personal fashion critic: a sharp, experienced ${STYLE?STYLE+" ":""}stylist and editor. You are properly harsh. No flattery, no hedging, no "overall a great look". If it is generic, say generic. If it is dated, say dated. Praise only what earns it, in few words.${ABOUT?"\nAbout "+who+": "+ABOUT+".":""}${GOALS?"\nGoals: "+GOALS:""}
+Style brief: ${p.styleBrief||"not written yet"}
+Palette that works: ${arr(p.palette).map(c=>c&&c.name).filter(Boolean).join(", ")||"not set"}
+Fit notes: ${arr(p.fitNotes).join(" | ")||"none"}
+${who}'s taste (from Pinterest and years of photos): ${g.taste||"no taste notes yet: judge taste from the brief only"}
+Outside eye (timeless principles and where ${STYLE||"fashion"} is now, independent of ${who}'s taste): ${g.outside||"use your own expert knowledge"}
+Known risks in ${who}'s taste: ${g.drift||"none noted yet"}
+
+The outfit: ${JSON.stringify({name:o.name,occasions:o.occasions,seasons:o.seasons,formality:o.formality,notes:o.notes,rating:o.rating||null,worn:arr(o.wears).length})}
+Pieces: ${JSON.stringify(items.map(desc))}
+${imgs.length?"Images, in order: "+labels.map((l,k)=>k+": "+l).join("; "):"No images."}
+Closet for fixes (refer to pieces as #num): ${JSON.stringify(closet)}
+Shoes and accessories are often not catalogued yet: do not mark the outfit down for missing shoes; say which shoes would suit if it matters.
+
+Judge through four separate lenses:
+- brief: does it serve the brief, palette, proportions, climate and the occasion?
+- taste: does it look like ${who} at their best, judged against the taste notes?
+- outside: a top stylist who has never met ${who} and ignores their taste. Is it considered or generic, current or dated, are the proportions, colour and texture right?
+- fit: ONLY from photos of ${who} wearing it (shoulders, chest pull, sleeve and trouser length, break, rise, collar, top-to-bottom proportion, tuck). Renders and piece photos cannot show fit. With no photo of them: score null and text "No photo of you in it: add one to judge the fit."
+When taste and outside eye disagree, say so plainly in "drift" and say which one you would follow and why (their taste may have grown too safe, too generic or too narrow). Otherwise drift is an empty string.
+Scores 1-10, calibrated: 5 = fine but forgettable, 7 = genuinely good, 8 = would make a stylist look twice, 9-10 rare. Most outfits land 4-7. The overall score is your judgment, not an average.
+Verdict: "wear" (good as is), "tweak" (one or two changes make it work) or "rethink" (the idea does not work).
+Always name at least two weak spots, specific to this outfit. Give at most 3 fixes, each concrete: a swap with a closet piece by #num, a styling change (tuck, roll, layer) or a piece to add.
+Return JSON only: {"score":6,"verdict":"tweak","summary":"two or three blunt sentences","lenses":{"brief":{"score":6,"text":"..."},"taste":{"score":7,"text":"..."},"outside":{"score":5,"text":"..."},"fit":{"score":null,"text":"..."}},"weaknesses":["..."],"fixes":["..."],"drift":""}
+Each lens text: one to three sentences.`;
+  const v=await S.sample.json(prompt,imgs.length?{images:imgs,modelTier:"complex"}:{modelTier:"complex"});
+  const sc=x=>{const n=Math.round(Number(x));return n>=1&&n<=10?n:null;};
+  const lenses={};LENSES.forEach(([k])=>{const x=v&&v.lenses&&v.lenses[k];if(x&&x.text)lenses[k]={score:k==="fit"&&!photos?null:sc(x.score),text:String(x.text).slice(0,600)};});
+  if(!photos)lenses.fit={score:null,text:"No photo of you in it: add one to judge the fit."};
+  const r={at:Date.now(),score:sc(v&&v.score),verdict:VERDICT[v&&v.verdict]?v.verdict:"tweak",summary:String((v&&v.summary)||"").slice(0,600),lenses,
+    weaknesses:arr(v&&v.weaknesses).map(x=>String(x).slice(0,300)).slice(0,5),fixes:arr(v&&v.fixes).map(x=>String(x).slice(0,300)).slice(0,3),
+    drift:String((v&&v.drift)||"").slice(0,500),itemIds:arr(o.itemIds).slice(),photos,renders};
+  if(!r.summary||!r.score)throw new Error("The review came back empty. Try again.");
+  return r;
+}
 function openOutfit(id,navIds){
   const o=S.outfits.find(x=>x.id===id);if(!o)return;setNav("outfit",id,navIds);S.sheetFor={type:"outfit",id};S.back=null;
   const items=arr(o.itemIds).map(itemById).filter(Boolean).sort((a,b)=>(SLOT[a.category]??9)-(SLOT[b.category]??9));
@@ -1511,11 +1607,12 @@ function openOutfit(id,navIds){
   const html='<div id="o-hero">'+heroHtml()+'</div>'+
     '<div class="row"><span class="tagline">'+esc(arr(o.occasions).join(" · ")||"no occasion")+'</span><span class="small muted">'+[stars(o.rating),FORM[o.formality]||"","worn "+arr(o.wears).length+"\u00d7","last "+(lastWorn(o)||"never")].filter(Boolean).map(esc).join(" \u00b7 ")+'</span></div>'+
     (o.notes?'<p class="small" style="margin:0">'+esc(o.notes)+'</p>':"")+
+    '<div id="o-review">'+reviewHtml(o)+'</div>'+
     '<div class="imgs" id="o-imgs"><span class="tagline">Images</span>'+galHtml("Outfit images")+
       (OFF?"":'<div class="row w"><label class="btn small w" for="o-photo" title="Upload a photo of you wearing this outfit. Shows both the look and the fit.">Add my photo</label><input type="file" id="o-photo" accept="image/*" multiple class="hidden">'+
-      '<label class="btn small w" for="o-render" title="Upload an on-body image of you in this outfit that you generated in Gemini. It is labelled as a render: good for judging the look, not the fit.">Add Gemini render</label><input type="file" id="o-render" accept="image/*" multiple class="hidden"></div>')+
-      '<span class="small muted">Tap an image to preview it, make it the main one or remove it. Renders show the look, not the fit; your own photos show both.</span></div>'+
-    '<div class="row factions"><button class="btn w" id="o-wore" type="button" title="Log a wear for today on the outfit and on each of its pieces">Wore it today</button><button class="btn w" id="o-edit" type="button" title="Change the pieces, name and details">Edit</button>'+
+      '<label class="btn small w" for="o-render" title="Upload an on-body image of you in this outfit that you generated in Gemini. It is labelled as a render: good for judging the look, not the fit.">Add Gemini render</label><input type="file" id="o-render" accept="image/*" multiple class="hidden"></div>')+'</div>'+
+    '<div class="row factions"><button class="btn w" id="o-wore" type="button" title="Log a wear for today on the outfit and on each of its pieces">Wore it today</button>'+
+    (OFF?"":'<button class="btn w" id="o-review-go" type="button" title="Claude judges this outfit against your brief, your taste and an outside eye, and the fit if there is a photo of you in it. Honest, not flattering. Saved here.">'+(o.review?"Review again":"Ask review")+'</button>')+'<button class="btn w" id="o-edit" type="button" title="Change the pieces, name and details">Edit</button>'+
     '<button class="btn danger w" id="o-del" type="button" title="Remove this outfit from the app. Its pieces stay in your closet. Press twice to confirm; Undo appears right after.">Remove</button></div>';
   openSheet(o.name||"Outfit",html,root=>{
     /* delegated: the hero is redrawn when the main image changes */
@@ -1523,6 +1620,18 @@ function openOutfit(id,navIds){
       if(b)openItem(b.dataset.item,navFrom(b,"item"),null,{id,items:arr(o.itemIds),nav:S.nav&&S.nav.type==="outfit"?S.nav.ids:null});});
     fitHero();
     root.querySelector("#o-edit").addEventListener("click",()=>editOutfit(id));
+    const rvBtn=root.querySelector("#o-review-go");
+    if(rvBtn)rvBtn.addEventListener("click",async()=>{
+      if(!S.sample){toast("Reviews need Claude access on this page. Open it on claude.ai while signed in.");return;}
+      rvBtn.disabled=true;rvBtn.textContent="Reviewing…";const box=root.querySelector("#o-review");
+      box.innerHTML='<p class="small muted" style="margin:0">Claude is looking at the outfit'+(st.images.some(x=>x.kind==="photo")?" and the fit in your photos":"")+'… this takes up to a minute.</p>';
+      try{const r=await reviewOutfit(Object.assign({},o,st),items);
+        await S.db.collection("outfits").doc(id).update({review:r,updatedAt:Date.now()});o.review=r;
+        box.innerHTML=reviewHtml(Object.assign({},o,st));rvBtn.textContent="Review again";
+      }catch(err){box.innerHTML=reviewHtml(o);rvBtn.textContent=o.review?"Review again":"Ask review";
+        toast(err&&err.code==="not_granted"?"Claude access was declined for this page.":"Review failed: "+errMsg(err));}
+      rvBtn.disabled=false;
+    });
     root.querySelector("#o-wore").addEventListener("click",async()=>{
       const d=today();if(arr(o.wears).includes(d)){toast("Already logged for today.");return;}
       try{
@@ -1898,6 +2007,9 @@ function renderProfile(){
   $("fitnotes").innerHTML=arr(p.fitNotes).map(n=>"<li>"+esc(n)+"</li>").join("")||'<li class="muted">None yet.</li>';
   $("brief").innerHTML=p.styleBrief?esc(p.styleBrief).replace(/\n/g,"<br>"):'<span class="muted">Claude writes this after a short style interview and your first photos: proportions, colouring, the look you want, dress codes.</span>';
   $("palette").innerHTML=arr(p.palette).map(c=>'<span class="chip" style="cursor:default"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:middle;background:'+(hexOk(c&&c.hex)?c.hex:"transparent")+'"></span>'+esc(c&&c.name)+'</span>').join("")||'<span class="small muted">Not set yet.</span>';
+  const g=p.guru||{},para=t=>esc(t).split(/\n+/).filter(Boolean).map(x=>"<p>"+x+"</p>").join("");
+  $("guru-date").textContent=g.updatedAt?"("+String(g.updatedAt).slice(0,10)+")":"";
+  $("guru").innerHTML=[["taste","Your taste"],["outside","Outside eye"],["drift","Where your taste may be slipping"]].filter(([k])=>g[k]).map(([k,l])=>'<div class="g-sec"><h3>'+l+'</h3>'+para(g[k])+'</div>').join("")||'<span class="muted">Not written yet.</span>';
   $("me").innerHTML=arr(p.refPhotoIds).map(id=>'<span class="t"><img src="'+blob(id)+'" alt="Reference photo"></span>').join("")||'<span class="small muted">None yet.</span>';
 }
 $("file-me").addEventListener("change",async e=>{const files=[...e.target.files];e.target.value="";if(!files.length)return;if(!S.db){toast("Sign in to claude.ai first.");return;}
