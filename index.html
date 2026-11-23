@@ -335,6 +335,47 @@ details.dd[open] > summary::after{transform:translateY(1px) rotate(-135deg)}
 .pv-img.pick{cursor:crosshair;box-shadow:0 0 0 2px var(--accent)}
 .pv-bar{justify-content:space-between;gap:8px}
 
+/* Outfits: bigger cards than the closet's. Preview puts the picked outfit large on a studio stage that stays put
+   beside the list (phone: above a sideways strip); tapping a card picks it, tapping it again or Details opens it. */
+.grid.ogrid{grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:22px}
+.ogrid .card .meta{padding:12px 16px 16px}
+.ogrid .card .name{font-size:15px}
+.vtog{display:inline-flex;gap:2px;padding:3px;border-radius:999px;background:var(--chip);box-shadow:inset 0 0 0 1px var(--line)}
+.vtog button{width:34px;height:28px;border:0;border-radius:999px;background:none;color:var(--muted);display:grid;place-items:center;cursor:pointer;padding:0;transition:background-color .15s,color .15s}
+.vtog button:hover{color:var(--ink)}
+.vtog button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.vtog svg{width:17px;height:17px}
+.oview.preview{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:28px;align-items:start}
+.ostage{position:sticky;top:84px;display:grid;grid-template-rows:minmax(0,1fr) auto;gap:16px;height:calc(100dvh - 296px);min-height:470px;max-height:860px}
+.os-img{container-type:size;min-height:0;display:grid;place-items:center;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:pan-y;border-radius:var(--r);
+  background:var(--studio);box-shadow:inset 0 0 0 1px var(--tile-edge),inset 0 1px 0 var(--glass-hi)}
+.os-img > img{width:100%;height:100%;object-fit:contain}
+/* the flat-lay fills the stage at its own shape: as wide as the stage allows, or as tall */
+.os-img .board.big{width:min(100cqw,100cqh * var(--ar,1));padding:clamp(16px,5cqw,44px);--g:clamp(10px,2.4cqw,22px);background:none;box-shadow:none;border-radius:0}
+.os-img .board.big .cell img{filter:drop-shadow(0 14px 22px rgba(0,0,0,.16))}
+.os-img.sw > *{animation:os-in .34s var(--ease)}
+@keyframes os-in{from{opacity:.2;transform:scale(.985)}}
+.os-cap{display:grid;gap:12px;min-width:0}
+.os-top{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+.os-t{min-width:0}
+.os-name{margin:0;font:700 32px/.95 var(--display);letter-spacing:.03em;text-transform:uppercase;text-wrap:balance}
+.os-meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-top:8px}
+.os-meta .rv-verdict{font-variant-numeric:tabular-nums}
+.os-meta .rv-verdict.stale{opacity:.55}
+.os-act{display:flex;align-items:center;gap:6px;flex:none}
+.os-nav{display:flex;align-items:center;gap:2px;margin-right:4px}
+.os-nav .ib:disabled{opacity:.35;cursor:default}
+.os-sum{margin:0;font-size:14px;line-height:1.45;color:var(--muted);max-width:70ch;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;text-wrap:pretty}
+.os-pieces{padding:2px}
+.os-pieces .t{width:52px;height:64px;flex:0 0 52px;border-radius:10px;transition:transform .2s var(--ease)}
+.os-pieces .t:hover{transform:translateY(-2px)}
+.oview.preview .ogrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.oview.preview .ogrid .card{scroll-margin:96px 0 24px}
+.oview.preview .ogrid .card .meta{padding:9px 12px 12px;gap:3px}
+.oview.preview .ogrid .card .name{font-size:14px}
+.oview.preview .ogrid .card .tagline{display:none}
+.oview.preview .ogrid .card[aria-current="true"]{box-shadow:inset 0 0 0 2px var(--ink),inset 0 1px 0 var(--glass-hi)}
+
 /* frosted panels for the text-heavy views */
 .empty{background:var(--surface);box-shadow:inset 0 0 0 1px var(--tile-edge);border-radius:var(--r);padding:22px;display:grid;gap:10px;max-width:72ch}
 .empty h3{margin:0;font:700 24px/1.1 var(--display);letter-spacing:.04em;text-transform:uppercase}
@@ -495,6 +536,21 @@ table.kv td:first-child{color:var(--muted);width:45%}
   .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
   .grid.shop{gap:22px 12px}
   .shop .card .name{font-size:13px}
+  /* Outfits: one big card per row; Preview stacks the stage over a sideways strip of the outfits */
+  .grid.ogrid{grid-template-columns:minmax(0,1fr);gap:16px}
+  .filters .vtog{margin-left:auto}
+  .oview.preview{display:flex;flex-direction:column;align-items:stretch;gap:14px}
+  .ostage{position:static;height:auto;min-height:0;max-height:none;grid-template-rows:auto auto;gap:12px}
+  .os-img{height:min(45vh,420px)}
+  .os-name{font-size:25px}
+  .os-nav,.os-sum,.os-pieces{display:none}
+  .oview.preview .ogrid{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding:0 16px;gap:10px;margin:0 -16px;padding:2px 16px 8px;scrollbar-width:none}
+  .oview.preview .ogrid::-webkit-scrollbar{display:none}
+  .oview.preview .ogrid .card{flex:0 0 106px;scroll-snap-align:start}
+  .oview.preview .ogrid .card .meta{padding:7px 10px 9px}
+  .oview.preview .ogrid .card .name{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .oview.preview .ogrid .card .count{display:none}
+  .oview.preview .ogrid .idtag{top:6px;right:6px;font-size:11px;padding:4px 6px}
   .form,.colpick{grid-template-columns:1fr}
   .panel{padding:16px}
   .toast{bottom:calc(92px + env(safe-area-inset-bottom))}
@@ -562,6 +618,10 @@ table.kv td:first-child{color:var(--muted);width:45%}
         <details class="dd" id="dd-oocc"><summary class="chip">Occasion</summary><div class="dd-panel glass"><div class="menu" id="o-occ" role="group" aria-label="Occasion"></div></div></details>
         <span class="sep" aria-hidden="true"></span>
         <details class="dd" id="dd-osort"><summary class="chip">Best rated</summary><div class="dd-panel glass"><div class="menu" id="o-sort" role="group" aria-label="Sort"></div></div></details>
+        <div class="vtog" id="o-view" role="group" aria-label="Layout">
+          <button type="button" data-ov="grid" aria-pressed="true" aria-label="Grid" title="Grid: all outfits as cards"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/></svg></button>
+          <button type="button" data-ov="preview" aria-pressed="false" aria-label="Preview" title="Preview: one outfit large beside the list. Tap a card to show it, tap it again to open it."><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4" width="10.5" height="16" rx="2"/><rect x="16.5" y="4" width="4" height="4.5" rx="1.2"/><rect x="16.5" y="10.75" width="4" height="4.5" rx="1.2"/><rect x="16.5" y="17.5" width="4" height="2.5" rx="1.1"/></svg></button>
+        </div>
       </div>
       <div class="head-tools">
         <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" id="oq" placeholder="Search outfits or #id" aria-label="Search outfits by name, piece or id number"></label>
@@ -590,7 +650,10 @@ table.kv td:first-child{color:var(--muted);width:45%}
     </section>
 
     <section class="view" id="v-outfits">
-      <div id="outfit-grid" class="grid"></div>
+      <div class="oview" id="oview">
+        <div class="ostage" id="outfit-stage" hidden></div>
+        <div id="outfit-grid" class="grid ogrid"></div>
+      </div>
       <div id="outfit-empty" class="empty hidden">
         <h3>No outfits yet</h3>
         <p class="muted" style="margin:0">Build one from your closet with <b>+ New outfit</b>, or ask the stylist for three ideas for an occasion and the weather. Saved outfits show as flat-lay boards; on-body renders are added for your favourites.</p>
@@ -1454,11 +1517,80 @@ function renderOutfits(){
   if(sort==="rating")list.sort((a,b)=>(b.rating||0)-(a.rating||0)||(b.createdAt||0)-(a.createdAt||0));
   if(sort==="recent")list.sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
   if(sort==="worn")list.sort((a,b)=>String(lastWorn(a)).localeCompare(String(lastWorn(b))));
-  $("outfit-grid").innerHTML=list.map(o=>'<button type="button" class="card" data-outfit="'+esc(o.id)+'">'+idTag(o)+boardHtml(o)+'<div class="meta"><span class="name">'+esc(o.name||"Outfit")+'</span><span class="tagline">'+esc(arr(o.occasions).join(" · ")||"no occasion")+'</span>'+(Number(o.rating)>0?'<span class="count">'+stars(o.rating)+'</span>':"")+'</div></button>').join("");
+  S.olist=list.map(o=>o.id);
+  const pv=S.opv&&list.length>0;
+  if(pv&&!S.olist.includes(S.osel))S.osel=S.olist[0];
+  $("oview").classList.toggle("preview",pv);
+  $("o-view").querySelectorAll("[data-ov]").forEach(b=>b.setAttribute("aria-pressed",String((b.dataset.ov==="preview")===!!S.opv)));
+  $("outfit-grid").innerHTML=list.map(o=>'<button type="button" class="card" data-outfit="'+esc(o.id)+'"'+(pv&&o.id===S.osel?' aria-current="true"':"")+'>'+idTag(o)+boardHtml(o)+'<div class="meta"><span class="name">'+esc(o.name||"Outfit")+'</span><span class="tagline">'+esc(arr(o.occasions).join(" · ")||"no occasion")+'</span>'+(Number(o.rating)>0?'<span class="count">'+stars(o.rating)+'</span>':"")+'</div></button>').join("");
   ddLabel("dd-oocc",occ,"Occasion");ddLabel("dd-oseason",sea,"Season");
   ddLabel("dd-osort",sort,(SORTS.find(s=>s[0]===sort)||SORTS[0])[1],true);
   $("outfit-empty").classList.toggle("hidden",!(S.ready.outfits&&S.outfits.length===0));
+  renderStage();
 }
+/* ---------- Outfits Preview: the picked outfit large on a stage beside the list (phone: above a sideways strip).
+   A card tap picks the outfit; a second tap, a double click on the stage image or Details opens its panel. Grid / Preview is kept per device. ---------- */
+const OV_KEY="wardrobe-outfit-view";
+S.opv=(()=>{try{return localStorage.getItem(OV_KEY)==="preview";}catch(e){return false;}})();
+S.olist=[];S.osel=null;S.ostageId=null;
+const CHEV=d=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+(d<0?"M15 6l-6 6 6 6":"M9 6l6 6-6 6")+'"/></svg>';
+function renderStage(){
+  const st=$("outfit-stage"),o=S.opv&&S.outfits.find(x=>x.id===S.osel&&S.olist.includes(x.id));
+  st.hidden=!o;if(!o){S.ostageId=null;st.innerHTML="";return;}
+  const items=arr(o.itemIds).map(itemById).filter(Boolean).sort((a,b)=>(SLOT[a.category]??9)-(SLOT[b.category]??9));
+  const c=coverOf(o),k=S.olist.indexOf(o.id),n=S.olist.length,sw=S.ostageId!==o.id;S.ostageId=o.id;
+  const r=o.review&&o.review.summary?o.review:null,v=r&&(VERDICT[r.verdict]?r.verdict:"tweak"),stale=r&&!sameSet(r.itemIds,o.itemIds);
+  st.innerHTML='<div class="os-img'+(sw?" sw":"")+'" title="Double-click to open the outfit">'+(c?'<img src="'+blob(c)+'" alt="'+esc(o.name||"Outfit")+' on you">':boardHtml(o,true))+'</div>'+
+    '<div class="os-cap"><div class="os-top"><div class="os-t"><h2 class="os-name">'+esc(o.name||"Outfit")+'</h2><div class="os-meta">'+
+      '<span class="tagline">'+esc(arr(o.occasions).join(" · ")||"no occasion")+'</span>'+
+      (Number(o.rating)>0?'<span class="count">'+stars(o.rating)+'</span>':"")+
+      (r?'<span class="rv-verdict '+v+(stale?" stale":"")+'" title="'+(stale?"Review of an earlier set of pieces":"Claude's review")+'">'+esc(r.score)+'/10 · '+VERDICT[v]+'</span>':"")+
+    '</div></div><div class="os-act"><div class="os-nav">'+
+      '<button class="ib" type="button" data-step="-1" aria-label="Previous outfit" title="Previous (←)"'+(k<=0?" disabled":"")+'>'+CHEV(-1)+'</button>'+
+      '<span class="nav-pos" aria-live="polite">'+(k+1)+' / '+n+'</span>'+
+      '<button class="ib" type="button" data-step="1" aria-label="Next outfit" title="Next (→)"'+(k>=n-1?" disabled":"")+'>'+CHEV(1)+'</button></div>'+
+      '<button class="btn primary" type="button" data-open title="Open the outfit: review, images, Wore it today, Edit">Details</button></div></div>'+
+    (r&&!stale?'<p class="os-sum">'+esc(r.summary)+'</p>':"")+
+    (items.length?'<div class="mini os-pieces">'+items.map(i=>'<button type="button" class="t" data-item="'+esc(i.id)+'" title="'+esc(i.name)+'">'+pic(i)+'</button>').join("")+'</div>':"")+
+  '</div>';
+  /* a cover that won't load (not synced yet, offline copy): show the flat-lay instead */
+  const im=st.querySelector(".os-img > img");
+  if(im)im.addEventListener("error",()=>{const t=document.createElement("div");t.innerHTML=boardHtml(Object.assign({},o,{cover:"board"}),true);im.replaceWith(t.firstChild);},{once:true});
+}
+function pickOutfit(id){
+  if(!id||id===S.osel)return;S.osel=id;
+  const g=$("outfit-grid");g.querySelectorAll("[data-outfit]").forEach(b=>{if(b.dataset.outfit===id)b.setAttribute("aria-current","true");else b.removeAttribute("aria-current");});
+  renderStage();
+  const card=g.querySelector('[data-outfit="'+CSS.escape(id)+'"]');if(!card)return;
+  /* phone strip: scroll it sideways only, so the page (and the stage) stays put */
+  if(g.scrollWidth>g.clientWidth+4){const x=card.offsetLeft-g.offsetLeft-16;if(x<g.scrollLeft||card.offsetLeft-g.offsetLeft+card.offsetWidth>g.scrollLeft+g.clientWidth)g.scrollTo({left:Math.max(0,x),behavior:"smooth"});}
+  else card.scrollIntoView({block:"nearest",behavior:"smooth"});
+}
+function stepOutfit(d){const k=S.olist.indexOf(S.osel);if(k>=0)pickOutfit(S.olist[k+d]);}
+$("o-view").addEventListener("click",e=>{const b=e.target.closest("[data-ov]");if(!b)return;
+  S.opv=b.dataset.ov==="preview";try{localStorage.setItem(OV_KEY,S.opv?"preview":"grid");}catch(x){}renderOutfits();});
+$("outfit-stage").addEventListener("click",e=>{
+  if(S.oswiped){S.oswiped=false;return;}
+  const s=e.target.closest("[data-step]");if(s){stepOutfit(Number(s.dataset.step));return;}
+  const it=e.target.closest("[data-item]");
+  if(it){const o=S.outfits.find(x=>x.id===S.osel);openItem(it.dataset.item,navFrom(it,"item"),null,{id:S.osel,items:arr(o&&o.itemIds),nav:S.olist.slice()});return;}
+  if(e.target.closest("[data-open]"))openOutfit(S.osel,S.olist.slice());
+});
+/* the stage image opens the outfit only on a double click (double tap); a single click does nothing */
+$("outfit-stage").addEventListener("dblclick",e=>{if(e.target.closest(".os-img")){window.getSelection&&window.getSelection().removeAllRanges();openOutfit(S.osel,S.olist.slice());}});
+/* phone: swipe the stage sideways for the next / previous outfit */
+(()=>{let x0=null,y0=0;const st=$("outfit-stage");
+  st.addEventListener("touchstart",e=>{if(!e.target.closest(".os-img")||e.touches.length!==1){x0=null;return;}x0=e.touches[0].clientX;y0=e.touches[0].clientY;},{passive:true});
+  st.addEventListener("touchend",e=>{if(x0==null)return;const t=e.changedTouches[0],dx=t.clientX-x0,dy=t.clientY-y0;x0=null;
+    if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.5){S.oswiped=true;setTimeout(()=>{S.oswiped=false;},400);stepOutfit(dx<0?1:-1);}});
+})();
+/* desktop: ← / → step through the outfits while the panel is closed */
+document.addEventListener("keydown",e=>{
+  if((e.key!=="ArrowLeft"&&e.key!=="ArrowRight")||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;
+  if(!S.opv||$("outfit-stage").hidden||!$("v-outfits").classList.contains("on")||$("sheet").classList.contains("on")||document.querySelector("details.dd[open]"))return;
+  if(e.target.closest&&e.target.closest('textarea,select,[contenteditable],input'))return;
+  e.preventDefault();stepOutfit(e.key==="ArrowLeft"?-1:1);
+});
 
 function pickerHtml(sel){
   const pool=S.items.filter(i=>(i.status||"active")==="active"||sel.has(i.id));
@@ -2098,7 +2230,10 @@ function route(){
 window.addEventListener("hashchange",route);
 document.addEventListener("click",e=>{
   const it=e.target.closest(".grid [data-item], #orphans [data-item], #unworn [data-item]");if(it){openItem(it.dataset.item,navFrom(it,"item"));return;}
-  const ou=e.target.closest(".grid [data-outfit]");if(ou){openOutfit(ou.dataset.outfit,navFrom(ou,"outfit"));}
+  const ou=e.target.closest(".grid [data-outfit]");if(!ou)return;
+  /* Outfits in Preview: the first tap shows the outfit on the stage, a tap on the one shown opens it */
+  if(ou.closest("#outfit-grid")&&S.opv&&!$("outfit-stage").hidden&&ou.dataset.outfit!==S.osel){pickOutfit(ou.dataset.outfit);return;}
+  openOutfit(ou.dataset.outfit,navFrom(ou,"outfit"));
 });
 $("add-btn").addEventListener("click",()=>{if(!S.db){toast("Sign in to claude.ai to add items.");return;}$("file-items").click();});
 $("file-items").addEventListener("change",e=>{const f=[...e.target.files];e.target.value="";if(f.length)openAddItem(f);});
