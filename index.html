@@ -114,7 +114,10 @@ nav.tabs a[aria-current="page"]{color:var(--ink);background:color-mix(in oklch,v
 .summary{margin:0 0 0 auto;color:var(--muted);font-size:14px;font-variant-numeric:tabular-nums;display:flex;flex-wrap:wrap;justify-content:flex-end;row-gap:2px}
 .head-row{display:flex;flex-wrap:wrap;align-items:center;gap:12px 28px;min-width:0}
 .head-row .search{flex:0 1 300px;min-width:180px}
-.head-row .seg{min-width:0;max-width:100%}
+/* the tab box hangs its underline 8px below the text, so centring the box reads low against the search.
+   A full 5px lift centres text + underline geometrically but looks high; 2.5px looks right
+   (a -5px margin moves a centred flex item up 2.5px) */
+.head-row .seg{min-width:0;max-width:100%;margin-top:-5px}
 /* margin-left:auto keeps the actions on the right edge, also when they wrap to their own line */
 .head-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-left:auto}
 .head-below{min-width:0}
@@ -377,7 +380,7 @@ table.kv td:first-child{color:var(--muted);width:45%}
 
 /* below this Closet's search, tabs and actions don't fit one line: tabs move up to their own line, search + actions share the next */
 @media (max-width:1080px){
-  .head-row .seg{flex:1 1 100%;order:-1}
+  .head-row .seg{flex:1 1 100%;order:-1;margin-top:0}
 }
 /* tablet: icons-free tabs get tighter */
 @media (max-width:900px){
