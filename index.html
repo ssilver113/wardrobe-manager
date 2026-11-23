@@ -361,6 +361,11 @@ table.kv td:first-child{color:var(--muted);width:45%}
 .sheet .sh{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px 14px 6px 22px}
 .sheet .sh h2{margin:0;font:700 24px/1.1 var(--display);letter-spacing:.04em;text-transform:uppercase}
 .sh-t{display:grid;gap:3px;min-width:0}
+/* back to the outfit an item was opened from */
+.sh-back{justify-self:start;display:inline-flex;align-items:center;gap:4px;white-space:nowrap;margin:-4px 0 6px -8px;padding:5px 12px 5px 6px;border:0;border-radius:999px;cursor:pointer;
+  background:color-mix(in oklch,var(--ink) 6%,transparent);color:var(--muted);font:600 13px/1 var(--display);letter-spacing:.05em;transition:background-color .15s,color .15s}
+.sh-back:hover{background:color-mix(in oklch,var(--ink) 11%,transparent);color:var(--ink)}
+.sh-back svg{width:15px;height:15px;flex:none}
 /* prev / next through the list the sheet was opened from */
 .sh-act{display:flex;align-items:center;gap:6px;flex:none}
 .sh-nav{display:flex;align-items:center;gap:2px;margin-right:6px}
@@ -619,7 +624,7 @@ table.kv td:first-child{color:var(--muted);width:45%}
 
 <div class="scrim" id="scrim"></div>
 <aside class="sheet" id="sheet" aria-hidden="true">
-  <div class="sh"><div class="sh-t"><span class="sheet-id" id="sheet-id" hidden></span><h2 id="sheet-title"></h2></div><div class="sh-act"><div class="sh-nav" id="sheet-nav" hidden><button class="ib" id="nav-prev" type="button" aria-label="Previous" title="Previous (←)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button><span class="nav-pos" id="nav-pos" aria-live="polite"></span><button class="ib" id="nav-next" type="button" aria-label="Next" title="Next (→)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></div><button class="ib" id="sheet-close" type="button" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div></div>
+  <div class="sh"><div class="sh-t"><button class="sh-back" id="sheet-back" type="button" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg><span id="sheet-back-t"></span></button><span class="sheet-id" id="sheet-id" hidden></span><h2 id="sheet-title"></h2></div><div class="sh-act"><div class="sh-nav" id="sheet-nav" hidden><button class="ib" id="nav-prev" type="button" aria-label="Previous" title="Previous (←)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button><span class="nav-pos" id="nav-pos" aria-live="polite"></span><button class="ib" id="nav-next" type="button" aria-label="Next" title="Next (→)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></div><button class="ib" id="sheet-close" type="button" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div></div>
   <div class="sb" id="sheet-body"></div>
 </aside>
 <div class="toast" id="toast" role="status"></div>
@@ -1053,10 +1058,16 @@ function openSheet(title,html,mount,tag){
   $("sheet-title").textContent=title;$("sheet-body").innerHTML=html;
   const sid=$("sheet-id");sid.textContent=tag||"";sid.hidden=!tag;
   $("scrim").classList.add("on");$("sheet").classList.add("on");$("sheet").setAttribute("aria-hidden","false");
-  $("sheet-nav").hidden=true;S.sheetDirty=null;
+  $("sheet-nav").hidden=true;$("sheet-back").hidden=true;S.sheetDirty=null;
   $("sheet-body").scrollTop=0;if(mount)mount($("sheet-body"));
 }
-function closeSheet(){$("scrim").classList.remove("on");$("sheet").classList.remove("on");$("sheet").setAttribute("aria-hidden","true");S.sheetFor=null;}
+function closeSheet(){$("scrim").classList.remove("on");$("sheet").classList.remove("on");$("sheet").setAttribute("aria-hidden","true");S.sheetFor=null;S.back=null;}
+/* S.back = {id, items, nav}: the outfit an item panel was opened from; kept while stepping through that outfit's pieces */
+function drawBack(){const b=S.back,o=b&&S.outfits.find(x=>x.id===b.id),el=$("sheet-back");el.hidden=!o;if(!o)return;
+  $("sheet-back-t").textContent="Back to the outfit";el.title=o.name||"";}
+$("sheet-back").addEventListener("click",()=>{const b=S.back;if(!b)return;
+  if(S.sheetDirty&&S.sheetDirty()&&$("sheet-back").dataset.armed!=="1"){$("sheet-back").dataset.armed="1";setTimeout(()=>{$("sheet-back").dataset.armed="";},4000);toast("Unsaved changes. Press again to discard them.");return;}
+  $("sheet-back").dataset.armed="";openOutfit(b.id,b.nav);});
 $("scrim").addEventListener("click",closeSheet);$("sheet-close").addEventListener("click",closeSheet);
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeSheet();});
 
@@ -1125,8 +1136,10 @@ const IKIND={crop:"Crop",cutout:"Cut-out",render:"✨ Render"};
 /* ---------- item detail ---------- */
 function optList(list,val,labels){return list.map((v,k)=>'<option value="'+esc(v)+'"'+(v===val?" selected":"")+'>'+esc(labels?labels[k]:v)+'</option>').join("");}
 function checkChips(name,list,sel){return '<div class="chips">'+list.map(v=>'<label class="chip"><input type="checkbox" name="'+name+'" value="'+esc(v)+'"'+(arr(sel).includes(v)?" checked":"")+'>'+ic(v)+esc(v)+'</label>').join("")+'</div>';}
-function openItem(id,navIds,selId){
+function openItem(id,navIds,selId,back){
   const i=itemById(id);if(!i)return;setNav("item",id,navIds);S.sheetFor={type:"item",id};
+  /* opened from an outfit → remember it; a fresh open from another list forgets it; a re-open or prev/next keeps it while the item is one of its pieces */
+  if(back)S.back=back;else if(navIds||!(S.back&&S.back.items.includes(id)))S.back=null;
   const g=itemGal(i),photos=g.own,shop=shopOf(i),use=S.outfits.filter(o=>arr(o.itemIds).includes(id));
   const wears=arr(i.wears).length,price=Number(i.price)||0;
   const cpw=price&&wears?(price/wears).toFixed(2)+" "+CUR+" per wear":price?"not worn yet":"add a price to see cost per wear";
@@ -1274,7 +1287,7 @@ function openItem(id,navIds,selId){
     root.querySelectorAll("[data-outfit]").forEach(b=>b.addEventListener("click",()=>openOutfit(b.dataset.outfit,navFrom(b,"outfit"))));
     if(!OFF){const fm=root.querySelector("#i-form"),snap=()=>JSON.stringify([[...fm.elements].filter(x=>x.matches("select,textarea,input:not([type=file])")).map(x=>x.type==="checkbox"?x.checked:x.value),[...det]]),s0=snap();S.sheetDirty=()=>snap()!==s0;}
   },idLabel(i));
-  drawNav("item",id);
+  drawNav("item",id);drawBack();
 }
 
 /* ---------- crop an item image into a new image: drag the box or its corners, or drag outside it to draw a new one ---------- */
@@ -1422,7 +1435,7 @@ Return JSON only: {"itemIds":["id"],"missing":["short description"],"name":"2-5 
   });
 }
 function openOutfit(id,navIds){
-  const o=S.outfits.find(x=>x.id===id);if(!o)return;setNav("outfit",id,navIds);S.sheetFor={type:"outfit",id};
+  const o=S.outfits.find(x=>x.id===id);if(!o)return;setNav("outfit",id,navIds);S.sheetFor={type:"outfit",id};S.back=null;
   const items=arr(o.itemIds).map(itemById).filter(Boolean).sort((a,b)=>(SLOT[a.category]??9)-(SLOT[b.category]??9));
   /* images and the main one (cover) live here while the panel is open; changes save at once and redraw in place */
   const st={images:outfitImages(o),cover:o.cover};
@@ -1447,7 +1460,8 @@ function openOutfit(id,navIds){
     '<button class="btn danger w" id="o-del" type="button" title="Remove this outfit from the app. Its pieces stay in your closet. Press twice to confirm; Undo appears right after.">Delete</button></div>';
   openSheet(o.name||"Outfit",html,root=>{
     /* delegated: the hero is redrawn when the main image changes */
-    root.querySelector("#o-hero").addEventListener("click",e=>{const b=e.target.closest("[data-item]");if(b)openItem(b.dataset.item,navFrom(b,"item"));});
+    root.querySelector("#o-hero").addEventListener("click",e=>{const b=e.target.closest("[data-item]");
+      if(b)openItem(b.dataset.item,navFrom(b,"item"),null,{id,items:arr(o.itemIds),nav:S.nav&&S.nav.type==="outfit"?S.nav.ids:null});});
     fitHero();
     root.querySelector("#o-edit").addEventListener("click",()=>editOutfit(id));
     root.querySelector("#o-wore").addEventListener("click",async()=>{
