@@ -27,6 +27,7 @@ try{var t=localStorage.getItem("wardrobe-theme");if(t==="light"||t==="dark")docu
   --accent:#1f2a3a;--accent-ink:#ffffff;--chip:rgba(255,255,255,.62);
   --good:#2f7a4d;--warn:#9a5d14;--bad:#a63a32;
   --board:rgba(255,255,255,.42);--studio:rgba(255,255,255,.5);
+  --floor:rgba(40,30,20,.2);--lift:drop-shadow(0 10px 14px rgba(0,0,0,.14));
   --glass:rgba(250,249,247,.5);--glass-edge:rgba(255,255,255,.72);--glass-hi:rgba(255,255,255,.85);
   --sheet:rgba(246,245,242,.86);
   --shadow:0 14px 34px -18px rgba(30,30,50,.35);--scrim:rgba(30,30,40,.18);
@@ -40,6 +41,7 @@ try{var t=localStorage.getItem("wardrobe-theme");if(t==="light"||t==="dark")docu
     --accent:#dfe6f1;--accent-ink:#11151b;--chip:rgba(255,255,255,.07);
     --good:#6cc28e;--warn:#e0a85a;--bad:#e8857c;
     --board:rgba(255,255,255,.05);--studio:rgba(255,255,255,.055);
+    --floor:rgba(0,0,0,.55);--lift:drop-shadow(0 10px 16px rgba(0,0,0,.5));
     --glass:rgba(20,22,28,.5);--glass-edge:rgba(255,255,255,.1);--glass-hi:rgba(255,255,255,.07);
     --sheet:rgba(18,20,25,.88);
     --shadow:0 18px 36px -18px rgba(0,0,0,.8);--scrim:rgba(0,0,0,.42);
@@ -53,6 +55,7 @@ try{var t=localStorage.getItem("wardrobe-theme");if(t==="light"||t==="dark")docu
   --accent:#dfe6f1;--accent-ink:#11151b;--chip:rgba(255,255,255,.07);
   --good:#6cc28e;--warn:#e0a85a;--bad:#e8857c;
   --board:rgba(255,255,255,.05);--studio:rgba(255,255,255,.055);
+  --floor:rgba(0,0,0,.55);--lift:drop-shadow(0 10px 16px rgba(0,0,0,.5));
   --glass:rgba(20,22,28,.5);--glass-edge:rgba(255,255,255,.1);--glass-hi:rgba(255,255,255,.07);
   --sheet:rgba(18,20,25,.88);
   --shadow:0 18px 36px -18px rgba(0,0,0,.8);--scrim:rgba(0,0,0,.42);
@@ -297,6 +300,10 @@ details.dd[open] > summary::after{transform:translateY(1px) rotate(-135deg)}
 .board.has-render{padding:0}
 .board.has-render .cell{flex-basis:100%}
 .board.has-render .cell img{object-fit:cover}
+/* a cut-out render (person without the Gemini backdrop): stands on the card like the garments on a flat-lay,
+   feet on a common floor line with a soft floor shadow under them */
+.board.has-cut{position:relative;padding:0;background:radial-gradient(closest-side,var(--floor),transparent) 50% 94%/46% 6% no-repeat}
+.board.has-cut img{position:absolute;left:0;top:7%;width:100%;height:85%;object-fit:contain;object-position:50% 100%;filter:var(--lift)}
 /* image gallery in item and outfit panels: thumbnails, preview above them, per-image actions */
 .imgs{display:grid;gap:10px}
 /* thumbnails fill their tile; the ring sits on an overlay so the image can't cover it and the scroll box can't clip it.
@@ -320,6 +327,8 @@ details.dd[open] > summary::after{transform:translateY(1px) rotate(-135deg)}
 .ohero.tall{flex-direction:row}
 .ohero .oh-img{display:block;min-width:0;max-width:100%;max-height:min(72vh,720px);width:auto;height:auto;border-radius:18px}
 .ohero.wide .oh-img{width:100%;object-fit:contain}
+.ohero .oh-img.cut{aspect-ratio:3/4;height:min(72vh,720px);max-height:none;padding:24px 0 26px;object-fit:contain;object-position:50% 100%;
+  background:radial-gradient(closest-side,var(--floor),transparent) 50% calc(100% - 14px)/40% 24px no-repeat,var(--studio);box-shadow:inset 0 0 0 1px var(--tile-edge)}
 .ohero.wide .board.big{width:100%}
 .ohero.tall .board.big{flex:0 1 calc(min(72vh,720px) * var(--ar,1));min-width:0}
 .ohero .oh-items{margin:0;flex:none}
@@ -353,6 +362,8 @@ details.dd[open] > summary::after{transform:translateY(1px) rotate(-135deg)}
 .os-img{container-type:size;min-height:0;display:grid;place-items:center;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:pan-y;border-radius:var(--r);
   background:var(--studio);box-shadow:inset 0 0 0 1px var(--tile-edge),inset 0 1px 0 var(--glass-hi)}
 .os-img > img{width:100%;height:100%;object-fit:contain}
+.os-img.cut{position:relative;background:radial-gradient(closest-side,var(--floor),transparent) 50% calc(100% - 30px)/34% 28px no-repeat,var(--studio)}
+.os-img.cut > img{position:absolute;left:0;top:36px;height:calc(100% - 80px);object-position:50% 100%;filter:var(--lift)}
 /* the flat-lay fills the stage at its own shape: as wide as the stage allows, or as tall */
 .os-img .board.big{width:min(100cqw,100cqh * var(--ar,1));padding:clamp(16px,5cqw,44px);--g:clamp(10px,2.4cqw,22px);background:none;box-shadow:none;border-radius:0}
 .os-img .board.big .cell img{filter:drop-shadow(0 14px 22px rgba(0,0,0,.16))}
@@ -1543,13 +1554,18 @@ function openCrop(id,imgId){
 }
 
 /* ---------- outfits ---------- */
-/* outfit images: self-taken photos and Gemini renders. Legacy renderIds count as renders. */
+/* outfit images {id, kind, at}: self-taken photos ("photo"), Gemini renders ("render") and cut-outs ("cutout", with src =
+   the image it was cut from, listed right after it): the person without the backdrop, made by Claude with tools/cutout.py.
+   Legacy renderIds count as renders. */
 function outfitImages(o){const im=arr(o&&o.images).filter(x=>x&&x.id);if(im.length||o&&o.images)return im;return arr(o&&o.renderIds).map(id=>({id,kind:"render"}));}
-function coverOf(o){if(o.cover==="board")return null;const im=outfitImages(o);const c=im.find(x=>x.id===o.cover);return c?c.id:(im[0]?im[0].id:null);}
-const KIND={photo:"📷 Photo",render:"✨ Render"};
+function coverImg(o){if(o.cover==="board")return null;const im=outfitImages(o);return im.find(x=>x.id===o.cover)||im[0]||null;}
+function coverOf(o){const c=coverImg(o);return c?c.id:null;}
+const isCut=x=>!!x&&x.kind==="cutout";
+const KIND={photo:"📷 Photo",render:"✨ Render",cutout:"✂ Cut-out"};
 function boardHtml(o,big){
-  const r=coverOf(o);
-  if(r&&!big)return '<div class="board has-render"><div class="cell"><img src="'+blob(r)+'" alt="'+esc(o.name||"Outfit")+' on you" loading="lazy"></div></div>';
+  const ci=coverImg(o),r=ci&&ci.id;
+  if(r&&!big)return isCut(ci)?'<div class="board has-cut"><img src="'+blob(r)+'" alt="'+esc(o.name||"Outfit")+' on you" loading="lazy"></div>':
+    '<div class="board has-render"><div class="cell"><img src="'+blob(r)+'" alt="'+esc(o.name||"Outfit")+' on you" loading="lazy"></div></div>';
   const items=arr(o.itemIds).map(itemById).filter(Boolean).sort((a,b)=>(SLOT[a.category]??9)-(SLOT[b.category]??9));
   const cls="board"+(big?" big":""),ar=big?' style="--ar:'+boardAr(items.length).toFixed(3)+'"':"";
   if(!items.length)return '<div class="'+cls+'"'+ar+'><div class="cell wide small muted">Items missing</div></div>';
@@ -1603,9 +1619,9 @@ function renderStage(){
   const st=$("outfit-stage"),o=S.opv&&S.outfits.find(x=>x.id===S.osel&&S.olist.includes(x.id));
   st.hidden=!o;if(!o){S.ostageId=null;st.innerHTML="";return;}
   const items=arr(o.itemIds).map(itemById).filter(Boolean).sort((a,b)=>(SLOT[a.category]??9)-(SLOT[b.category]??9));
-  const c=coverOf(o),k=S.olist.indexOf(o.id),n=S.olist.length,sw=S.ostageId!==o.id;S.ostageId=o.id;
+  const ci=coverImg(o),c=ci&&ci.id,k=S.olist.indexOf(o.id),n=S.olist.length,sw=S.ostageId!==o.id;S.ostageId=o.id;
   const r=o.review&&o.review.summary?o.review:null,v=r&&(VERDICT[r.verdict]?r.verdict:"tweak"),stale=r&&!sameSet(r.itemIds,o.itemIds);
-  st.innerHTML='<div class="os-img'+(sw?" sw":"")+'" title="Double-click to open the outfit">'+(c?'<img src="'+blob(c)+'" alt="'+esc(o.name||"Outfit")+' on you">':boardHtml(o,true))+'</div>'+
+  st.innerHTML='<div class="os-img'+(sw?" sw":"")+(isCut(ci)?" cut":"")+'" title="Double-click to open the outfit">'+(c?'<img src="'+blob(c)+'" alt="'+esc(o.name||"Outfit")+' on you">':boardHtml(o,true))+'</div>'+
     '<div class="os-cap"><div class="os-top"><div class="os-t"><h2 class="os-name">'+favStar(o)+esc(o.name||"Outfit")+'</h2><div class="os-meta">'+
       '<span class="tagline">'+esc(arr(o.occasions).join(" · ")||"no occasion")+'</span>'+
       (Number(o.rating)>0?'<span class="count">'+stars(o.rating)+'</span>':"")+
@@ -1621,7 +1637,7 @@ function renderStage(){
   '</div>';
   /* a cover that won't load (not synced yet, offline copy): show the flat-lay instead */
   const im=st.querySelector(".os-img > img");
-  if(im)im.addEventListener("error",()=>{const t=document.createElement("div");t.innerHTML=boardHtml(Object.assign({},o,{cover:"board"}),true);im.replaceWith(t.firstChild);},{once:true});
+  if(im)im.addEventListener("error",()=>{const t=document.createElement("div");t.innerHTML=boardHtml(Object.assign({},o,{cover:"board"}),true);im.parentNode.classList.remove("cut");im.replaceWith(t.firstChild);},{once:true});
 }
 function pickOutfit(id){
   if(!id||id===S.osel)return;S.osel=id;
@@ -1805,8 +1821,8 @@ function openOutfit(id,navIds){
   const cov=()=>coverOf(cur());
   /* top: the main image (a photo, else the flat-lay) with the pieces beside it (tall image) or under it (wide image) */
   const thumbs=its=>its.length?'<div class="mini oh-items" style="--ic:'+(its.length>5?2:1)+'">'+its.map(i=>'<button type="button" class="t" data-item="'+esc(i.id)+'" title="'+esc(i.name)+'">'+pic(i)+'</button>').join("")+'</div>':"";
-  const heroHtml=()=>{const c=cov(),its=pieces();
-    if(c)return '<div class="ohero tall"><img class="oh-img" src="'+blob(c)+'" alt="'+esc(o.name)+' on you">'+thumbs(its)+'</div>';
+  const heroHtml=()=>{const ci=coverImg(cur()),c=ci&&ci.id,its=pieces();
+    if(c)return '<div class="ohero tall"><img class="oh-img'+(isCut(ci)?" cut":"")+'" src="'+blob(c)+'" alt="'+esc(o.name)+' on you">'+thumbs(its)+'</div>';
     return '<div class="ohero '+(boardAr(its.length)>1?"wide":"tall")+'">'+boardHtml(cur(),true)+thumbs(its)+'</div>';};
   /* a photo's shape is known once it loads */
   const fitHero=()=>{const h=$("sheet-body").querySelector("#o-hero .ohero"),im=h&&h.querySelector(".oh-img");if(!im)return;
@@ -1838,7 +1854,7 @@ function openOutfit(id,navIds){
       '<hr class="fsep full">'+
       '<div class="f full imgs" id="o-imgs"><span class="tagline">Images</span>'+galHtml("Outfit images")+
         (OFF?"":'<div class="row w"><label class="btn small" for="o-photo" title="Upload a photo of you wearing this outfit. Shows both the look and the fit.">Add my photo</label><input type="file" id="o-photo" accept="image/*" multiple class="hidden">'+
-        '<label class="btn small" for="o-render" title="Upload an on-body image of you in this outfit that you generated in Gemini. It is labelled as a render: good for judging the look, not the fit.">Add Gemini render</label><input type="file" id="o-render" accept="image/*" multiple class="hidden"></div>')+
+        '<label class="btn small" for="o-render" title="Upload an on-body image of you in this outfit that you generated in Gemini. It is labelled as a render: good for judging the look, not the fit. Ask Claude to cut out the outfit renders to take away the backdrop.">Add Gemini render</label><input type="file" id="o-render" accept="image/*" multiple class="hidden"></div>')+
         '<span class="small muted">Tap an image to preview it, remove it or make it the main one. The main image is the one shown on the outfit card.</span></div>'+
       '<div class="full row w factions"><button class="btn primary" type="submit">'+(ost==="draft"?"Approve":"Save")+'</button>'+
         (ost==="draft"?'<button class="btn" type="button" id="o-keep" title="Save your edits but leave it in Needs review">Save, keep in review</button>':"")+
@@ -1929,8 +1945,10 @@ function openOutfit(id,navIds){
         .concat(e.id==="board"?[]:[{act:"rm",label:"Remove",title:"Take this image off the outfit. Press twice to confirm.",danger:true}]),
       onAct:async(act,e,b)=>{
         if(act==="main"){await save({cover:e.id},"Main image changed.");return;}
-        if(act==="rm"){if(!armed(b))return;const left=st.images.filter(x=>x.id!==e.id),d={images:left};if(cov()===e.id)d.cover=left[0]?left[0].id:"board";
-          if(await save(d,"Image removed."))gal.select(null);}
+        /* a render's cut-outs go with it */
+        if(act==="rm"){if(!armed(b))return;const gone=new Set([e.id].concat(st.images.filter(x=>isCut(x)&&x.src===e.id).map(x=>x.id)));
+          const left=st.images.filter(x=>!gone.has(x.id)),d={images:left};if(gone.has(cov()))d.cover=left[0]?left[0].id:"board";
+          if(await save(d,gone.size>1?"Image and its cut-out removed.":"Image removed."))gal.select(null);}
       }
     });
     const addImgs=async(files,kind)=>{const fs=[...files];if(!fs.length)return;
