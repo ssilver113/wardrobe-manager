@@ -243,6 +243,9 @@ details.dd[open] > summary::after{transform:translateY(1px) rotate(-135deg)}
 .badge.draft{color:var(--warn)}
 .badge.wish{color:var(--accent)}
 .badge.retired{color:var(--muted)}
+.fav{color:var(--warn);margin-right:5px}
+.ofav[aria-pressed="true"]{color:var(--warn)}
+.mini .t.off{opacity:.45}
 .dots{display:flex;gap:3px}
 .dots i{width:7px;height:7px;border-radius:50%;background:var(--line)}
 .dots i.f{background:var(--accent)}
@@ -595,7 +598,7 @@ table.kv td:first-child{color:var(--muted);width:45%}
   <div class="head">
     <div class="head-top">
       <h1 id="view-title">Closet</h1>
-      <p class="summary" id="stats"><span id="sub"></span><span><b id="st-items">–</b> in rotation</span><span><b id="st-outfits">–</b> outfits</span><span id="st-worn-w" hidden><b id="st-worn">–</b> need review</span><span><b id="st-gaps">–</b> open gaps</span></p>
+      <p class="summary" id="stats"><span id="sub"></span><span><b id="st-items">–</b> items</span><span><b id="st-outfits">–</b> outfits</span><span id="st-worn-w" hidden><b id="st-worn">–</b> need review</span><span><b id="st-gaps">–</b> open gaps</span></p>
     </div>
     <div class="head-tabs" data-v="closet">
       <div class="seg" id="f-status" role="tablist" aria-label="Status"></div>
@@ -616,6 +619,9 @@ table.kv td:first-child{color:var(--muted);width:45%}
         </div>
       </div>
     </div>
+    <div class="head-tabs" data-v="outfits" hidden>
+      <div class="seg" id="o-tabs" role="tablist" aria-label="Outfit status"></div>
+    </div>
     <div class="head-row" data-v="outfits" hidden>
       <div class="filters">
         <details class="dd" id="dd-oseason"><summary class="chip">Season</summary><div class="dd-panel glass"><div class="menu" id="o-season" role="group" aria-label="Season"></div></div></details>
@@ -630,6 +636,7 @@ table.kv td:first-child{color:var(--muted);width:45%}
       <div class="head-tools">
         <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" id="oq" placeholder="Search outfits or #id" aria-label="Search outfits by name, piece or id number"></label>
         <div class="head-actions">
+          <button type="button" class="btn w hidden" id="o-approve-all" title="Look over the outfits Claude suggested and move them all into rotation">Approve all</button>
           <button class="w btn" id="ask-stylist" type="button" title="Pick an occasion and the temperature; Claude suggests 3 outfits from your closet that you can save">Ask the stylist</button>
           <label class="w btn" for="new-from-photo" title="Upload a photo of you wearing a look. Claude finds the pieces in your closet and you save it as an outfit.">+ From my photo</label><input type="file" id="new-from-photo" accept="image/*" class="hidden">
           <button class="w btn primary" id="new-outfit" type="button" title="Build an outfit by picking pieces from your closet">+ New outfit</button>
@@ -658,6 +665,7 @@ table.kv td:first-child{color:var(--muted);width:45%}
         <div class="ostage" id="outfit-stage" hidden></div>
         <div id="outfit-grid" class="grid ogrid"></div>
       </div>
+      <p class="small muted hidden" id="outfit-none" style="margin:8px 0 0"></p>
       <div id="outfit-empty" class="empty hidden">
         <h3>No outfits yet</h3>
         <p class="muted" style="margin:0">Build one from your closet with <b>+ New outfit</b>, or ask the stylist for three ideas for an occasion and the weather. Saved outfits show as flat-lay boards; on-body renders are added for your favourites.</p>
@@ -851,7 +859,40 @@ async function softDelete(col,id,label){
     toast(label+" deleted.",{label:"Undo",run:async()=>{try{await ref.update({deletedAt:null});toast(label+" restored.");}catch(err){toast(errMsg(err));}}});
   }catch(err){toast(errMsg(err));}
 }
-function outfitUse(){const m={};for(const o of S.outfits)for(const id of arr(o.itemIds))m[id]=(m[id]||0)+1;return m;}
+/* outfit status, like items: draft (Needs review: Claude made it) | active (In rotation) | retired. `fav` marks a favourite.
+   Older docs said idea / approved / favourite; they read as draft / active / active + fav until upkeepOutfits rewrites them. */
+const OLD_OST={idea:"draft",approved:"active",favourite:"active"};
+function ostOf(o){const s=o&&o.status;return s==="draft"||s==="active"||s==="retired"?s:OLD_OST[s]||"active";}
+const isFav=o=>!!(o&&(o.fav||o.status==="favourite"));
+function outfitUse(){const m={};for(const o of S.outfits){if(ostOf(o)==="retired")continue;for(const id of arr(o.itemIds))m[id]=(m[id]||0)+1;}return m;}
+/* ---------- outfit upkeep (on every load; writes only what changed) ----------
+   - older statuses are rewritten (above)
+   - an outfit in rotation or in review that has a retired piece retires with it: retiredBy = that item, prevStatus = where it was
+   - an outfit retired that way goes back to prevStatus once none of its pieces is retired. One you retired yourself (no retiredBy) stays. */
+function outfitFixes(){
+  const ret=new Set(S.items.filter(i=>i.status==="retired").map(i=>i.id)),out=[],now=Date.now();
+  for(const o of S.outfits){
+    const st=ostOf(o),d={},r=arr(o.itemIds).find(k=>ret.has(k));
+    if(o.status!==st){d.status=st;if(isFav(o))d.fav=true;}
+    if(st!=="retired"&&r)Object.assign(d,{status:"retired",prevStatus:st,retiredBy:r,retiredAt:now});
+    else if(st==="retired"&&o.retiredBy){
+      if(!r)Object.assign(d,{status:o.prevStatus==="draft"?"draft":"active",prevStatus:null,retiredBy:null,retiredAt:null,restoredAt:now});
+      else if(r!==o.retiredBy)d.retiredBy=r;}
+    if(Object.keys(d).length)out.push([o.id,d]);
+  }
+  return out;
+}
+/* a fix already sent is skipped until the outfit's snapshot shows it (another collection's snapshot can arrive first) */
+const fixKey=d=>JSON.stringify(Object.keys(d).filter(k=>!/At$/.test(k)).sort().map(k=>[k,d[k]]));
+async function upkeepOutfits(){
+  if(OFF||!S.db||S._oup||S._oupOff||!S.ready.items||!S.ready.outfits)return;
+  const sent=S._oupSent||(S._oupSent={}),all=outfitFixes(),ids=new Set(all.map(f=>f[0]));
+  for(const id of Object.keys(sent))if(!ids.has(id))delete sent[id];
+  const fx=all.filter(([id,d])=>sent[id]!==fixKey(d));if(!fx.length)return;S._oup=true;
+  try{for(const [id,d] of fx){sent[id]=fixKey(d);await S.db.collection("outfits").doc(id).update(Object.assign(d,{updatedAt:Date.now()}));}}
+  catch(e){S._oupOff=true;/* view-only access: the app still reads the old statuses */}
+  S._oup=false;
+}
 function lastWorn(x){const w=arr(x.wears).slice().sort();return w[w.length-1]||"";}
 /* item images. photoIds = your photos plus the crops, cut-outs and Gemini renders made of the piece; refIds = the shop's photos.
    photoInfo[id] = {kind:"crop"|"cutout"|"render", src, box} (src+box: what a crop was cut from); no entry = a photo you took.
@@ -904,7 +945,8 @@ function swatch(i){const h=arr(i&&i.colors).map(c=>c&&c.hex).find(hexOk)||"#9aa3
 function rawPhoto(i){const id=picId(i),g=itemGal(i);return !!id&&g.own.includes(id)&&!g.info[id];}
 function pic(i){const id=picId(i);return id?'<img src="'+blob(id)+'" alt="'+esc(i.name||"")+'" loading="lazy">':swatch(i);}
 function dots(n){n=Math.max(0,Math.min(5,Number(n)||0));let s='<span class="dots" title="'+esc(FORM[n]||"")+'">';for(let k=1;k<=5;k++)s+='<i class="'+(k<=n?"f":"")+'"></i>';return s+"</span>";}
-const TIP={retire:"Move to Retired: out of rotation and outfit ideas, still listed under Retired and All with its history. Restore any time.",keep:"Clear this suggestion and remember you chose to keep it"};
+const TIP={retire:"Move to Retired: out of rotation and outfit ideas, still listed under Retired and All with its history. Outfits that use it retire with it and come back when you restore it.",
+  oretire:"Move to Retired: out of rotation, still listed under Retired and All with its review and wears. Restore any time.",keep:"Clear this suggestion and remember you chose to keep it"};
 function active(){return S.items.filter(i=>(i.status||"active")==="active");}
 /* ids people use: items and outfits carry `num` (matches the items/NNN-slug folders); older outfits only have it in their id (o017) */
 function numOf(x){const n=Number(x&&x.num);if(n>0)return n;const m=/^[io](\d+)$/.exec(String((x&&x.id)||""));return m?Number(m[1]):0;}
@@ -917,7 +959,7 @@ const idTag=x=>{const l=idLabel(x);return l?'<span class="idtag">'+l+'</span>':"
 /* ---------- header ---------- */
 function renderStats(){
   $("st-items").textContent=S.ready.items?active().length:"–";
-  $("st-outfits").textContent=S.ready.outfits?S.outfits.length:"–";
+  $("st-outfits").textContent=S.ready.outfits?S.outfits.filter(o=>ostOf(o)==="active").length:"–";
   const drafts=S.items.filter(i=>i.status==="draft").length;
   $("st-worn").textContent=S.ready.items?drafts:"–";$("st-worn-w").hidden=!(S.ready.items&&drafts);
   $("st-gaps").textContent=S.ready.gaps?S.gaps.filter(g=>(g.status||"open")==="open").length:"–";
@@ -988,15 +1030,17 @@ function menuRow(el,list,anyLabel,get,set){
 }
 const SORTS=[["rating","Best rated"],["recent","Newest"],["worn","Least recently worn"]];
 const STATUS_TABS=[["active","In rotation"],["draft","Needs review"],["wishlist","Wishlist"],["retired","Retired"],["all","All"]];
+const O_TABS=[["active","In rotation"],["draft","Needs review"],["retired","Retired"],["all","All"]];
+function tabsHtml(tabs,cur,n,ready){return tabs.map(([k,l])=>'<button type="button" role="tab" data-st="'+k+'" aria-selected="'+(cur===k)+'">'+l+(ready?'<span class="n">'+n(k)+'</span>':"")+'</button>').join("");}
 function renderStatusTabs(){
-  const n=k=>k==="all"?S.items.length:S.items.filter(i=>(i.status||"active")===k).length;
-  $("f-status").innerHTML=STATUS_TABS.map(([k,l])=>'<button type="button" role="tab" data-st="'+k+'" aria-selected="'+(S.filters.status===k)+'">'+l+(S.ready.items?'<span class="n">'+n(k)+'</span>':"")+'</button>').join("");
+  $("f-status").innerHTML=tabsHtml(STATUS_TABS,S.filters.status,k=>k==="all"?S.items.length:S.items.filter(i=>(i.status||"active")===k).length,S.ready.items);
 }
 function buildFilters(){
   chipRow($("f-cat"),CATS,"All",()=>S.filters.cat==="all"?"":S.filters.cat,v=>{S.filters.cat=v||"all";renderCloset();});
   menuRow($("f-occ"),OCC.map(v=>[v,cap(v)]),"Any occasion",()=>S.filters.occ,v=>{S.filters.occ=v;renderCloset();});
   menuRow($("f-season"),SEASONS.map(v=>[v,cap(v)]),"Any season",()=>S.filters.season,v=>{S.filters.season=v;renderCloset();});
-  S.ofilters={occ:"",season:NOW_SEASON,sort:"rating",q:""};
+  S.ofilters={occ:"",season:NOW_SEASON,sort:"rating",q:"",status:"active"};
+  $("o-tabs").addEventListener("click",e=>{const b=e.target.closest("[data-st]");if(!b)return;S.ofilters.status=b.dataset.st;renderOutfits();});
   menuRow($("o-occ"),OCC.map(v=>[v,cap(v)]),"Any occasion",()=>S.ofilters.occ,v=>{S.ofilters.occ=v;renderOutfits();});
   menuRow($("o-season"),SEASONS.map(v=>[v,cap(v)]),"Any season",()=>S.ofilters.season,v=>{S.ofilters.season=v;renderOutfits();});
   menuRow($("o-sort"),SORTS,null,()=>S.ofilters.sort,v=>{S.ofilters.sort=v;renderOutfits();});
@@ -1033,23 +1077,26 @@ function renderCloset(){
   $("closet-empty").classList.toggle("hidden",!(S.ready.items&&S.items.length===0));
 }
 
-/* ---------- approve all drafts ---------- */
-$("approve-all").addEventListener("click",()=>{
-  const ds=S.items.filter(i=>i.status==="draft");if(!ds.length)return;
-  openSheet("Approve "+ds.length+" item"+(ds.length>1?"s":"")+"?",
-    '<p style="margin:0">These move from <b>Needs review</b> to <b>In rotation</b>. Nothing else about them changes, and you can still edit any item later.</p>'+
-    '<div class="mini">'+ds.map(i=>'<span class="t" title="'+esc(i.name)+'">'+pic(i)+'</span>').join("")+'</div>'+
+/* ---------- approve all drafts (items or outfits) ---------- */
+function approveAll(col){
+  const isI=col==="items",word=isI?"item":"outfit";
+  const ds=isI?S.items.filter(i=>i.status==="draft"):S.outfits.filter(o=>ostOf(o)==="draft");if(!ds.length)return;
+  openSheet("Approve "+ds.length+" "+word+(ds.length>1?"s":"")+"?",
+    '<p style="margin:0">These move from <b>Needs review</b> to <b>In rotation</b>. Nothing else about them changes, and you can still edit any '+word+' later.</p>'+
+    '<div class="mini">'+ds.map(x=>'<span class="t" title="'+esc(x.name||"")+'">'+(isI?pic(x):boardThumb(x))+'</span>').join("")+'</div>'+
     '<div class="row"><button type="button" class="btn primary" id="aa-yes">Approve '+ds.length+'</button><button type="button" class="btn" id="aa-no">Cancel</button><span class="small muted" id="aa-prog"></span></div>',
     root=>{
       root.querySelector("#aa-no").addEventListener("click",closeSheet);
       const yes=root.querySelector("#aa-yes");
       yes.addEventListener("click",async()=>{
         yes.disabled=true;root.querySelector("#aa-no").disabled=true;let ok=0,fail=0;const prog=root.querySelector("#aa-prog");
-        for(const i of ds){try{await S.db.collection("items").doc(i.id).update({status:"active",updatedAt:Date.now()});ok++;}catch(e){fail++;}prog.textContent=(ok+fail)+" / "+ds.length;}
-        closeSheet();toast(fail?ok+" approved, "+fail+" failed. Try again for the rest.":ok+" items approved: now in rotation.");
+        for(const x of ds){try{await S.db.collection(col).doc(x.id).update({status:"active",updatedAt:Date.now()});ok++;}catch(e){fail++;}prog.textContent=(ok+fail)+" / "+ds.length;}
+        closeSheet();toast(fail?ok+" approved, "+fail+" failed. Try again for the rest.":ok+" "+word+(ok===1?"":"s")+" approved: now in rotation.");
       });
     });
-});
+}
+$("approve-all").addEventListener("click",()=>approveAll("items"));
+$("o-approve-all").addEventListener("click",()=>approveAll("outfits"));
 
 /* ---------- uploads ---------- */
 function downscale(file,max){
@@ -1338,7 +1385,7 @@ function openItem(id,navIds,selId,back){
         i.status==="wishlist"?"":'<button class="btn" type="button" data-dec="retire" data-id="'+esc(i.id)+'" title="'+TIP.retire+'">Retire</button>')+
       '<button class="btn danger" type="button" id="i-del" title="Remove this item from the app, along with any outfit that uses it. Press twice to confirm; Undo appears right after.">Delete</button></div>'+
   '</form>'+
-  (use.length?'<div><span class="tagline">In '+use.length+' outfit'+(use.length>1?"s":"")+'</span><div class="mini" style="margin-top:6px">'+use.map(o=>'<button type="button" class="t" data-outfit="'+esc(o.id)+'">'+boardThumb(o)+'</button>').join("")+'</div></div>':'<p class="small muted" style="margin:0">Not in any outfit yet.</p>')+
+  (use.length?'<div><span class="tagline">In '+use.length+' outfit'+(use.length>1?"s":"")+'</span><div class="mini" style="margin-top:6px">'+use.map(o=>{const st=ostOf(o);return '<button type="button" class="t'+(st==="retired"?" off":"")+'" data-outfit="'+esc(o.id)+'" title="'+esc((o.name||"Outfit")+(st==="retired"?" (retired)":st==="draft"?" (needs review)":""))+'">'+boardThumb(o)+'</button>';}).join("")+'</div></div>':'<p class="small muted" style="margin:0">Not in any outfit yet.</p>')+
   (i.taggedBy==="claude"&&i.status==="draft"?'<p class="small muted" style="margin:0">'+(photos.length?"Filled in by Claude from the photos"+(shop?" and the shop page":"")+". Check the details and the main image, then press Approve to move it into rotation.":"Filled in by Claude from the shop page. Check the details, add your own photos when you have it, then press Approve.")+'</p>':"");
   openSheet(i.name||"Item",html,root=>{
     if(OFF)root.querySelectorAll("#i-form input,#i-form select,#i-form textarea").forEach(e=>e.disabled=true);
@@ -1513,11 +1560,17 @@ function boardHtml(o,big){
 function boardAr(n){n=Math.max(1,Math.min(8,n));const c=n>1?2:1,r=Math.ceil(n/c);return (c*4)/(r*5);}
 function boardThumb(o){const r=coverOf(o);if(r)return '<img src="'+blob(r)+'" alt="">';const i=arr(o.itemIds).map(itemById).filter(Boolean).sort((a,b)=>(SLOT[a.category]??9)-(SLOT[b.category]??9))[0];return i?pic(i):"";}
 function stars(n){n=Number(n)||0;return n?"★".repeat(n)+"☆".repeat(5-n):"unrated";}
+const OBADGE={draft:'<span class="badge draft">Review</span>',retired:'<span class="badge retired">Retired</span>'};
+const favStar=o=>isFav(o)?'<span class="fav" title="Favourite" aria-label="Favourite">★</span>':"";
 function renderOutfits(){
-  const of=S.ofilters||{},occ=of.occ,sea=of.season,sort=of.sort||"rating",q=of.q||"",n=numQuery(q);
+  const of=S.ofilters||{},occ=of.occ,sea=of.season,sort=of.sort||"rating",q=of.q||"",n=numQuery(q),ost=of.status||"active";
+  $("o-tabs").innerHTML=tabsHtml(O_TABS,ost,k=>k==="all"?S.outfits.length:S.outfits.filter(o=>ostOf(o)===k).length,S.ready.outfits);
+  const drafts=S.outfits.filter(o=>ostOf(o)==="draft").length,ab=$("o-approve-all");
+  ab.classList.toggle("hidden",!drafts||!!OFF);ab.textContent="Approve all ("+drafts+")";
   const hay=o=>[o.name,o.notes,arr(o.occasions).join(" "),arr(o.itemIds).map(itemById).filter(Boolean).map(i=>i.name).join(" ")].join(" ").toLowerCase();
+  /* an id search finds that outfit whatever tab or filter is on */
   let list=n!=null?S.outfits.filter(o=>numOf(o)===n):
-    S.outfits.filter(o=>(!occ||arr(o.occasions).includes(occ))&&(!sea||arr(o.seasons).includes(sea))&&(!q||hay(o).includes(q)));
+    S.outfits.filter(o=>(ost==="all"||ostOf(o)===ost)&&(!occ||arr(o.occasions).includes(occ))&&(!sea||arr(o.seasons).includes(sea))&&(!q||hay(o).includes(q)));
   if(sort==="rating")list.sort((a,b)=>(b.rating||0)-(a.rating||0)||(b.createdAt||0)-(a.createdAt||0));
   if(sort==="recent")list.sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
   if(sort==="worn")list.sort((a,b)=>String(lastWorn(a)).localeCompare(String(lastWorn(b))));
@@ -1526,10 +1579,18 @@ function renderOutfits(){
   if(pv&&!S.olist.includes(S.osel))S.osel=S.olist[0];
   $("oview").classList.toggle("preview",pv);
   $("o-view").querySelectorAll("[data-ov]").forEach(b=>b.setAttribute("aria-pressed",String((b.dataset.ov==="preview")===!!S.opv)));
-  $("outfit-grid").innerHTML=list.map(o=>'<button type="button" class="card" data-outfit="'+esc(o.id)+'"'+(pv&&o.id===S.osel?' aria-current="true"':"")+'>'+idTag(o)+boardHtml(o)+'<div class="meta"><span class="name">'+esc(o.name||"Outfit")+'</span><span class="tagline">'+esc(arr(o.occasions).join(" · ")||"no occasion")+'</span>'+(Number(o.rating)>0?'<span class="count">'+stars(o.rating)+'</span>':"")+'</div></button>').join("");
+  $("outfit-grid").innerHTML=list.map(o=>{const st=ostOf(o);
+    return '<button type="button" class="card" data-outfit="'+esc(o.id)+'"'+(pv&&o.id===S.osel?' aria-current="true"':"")+'>'+(OBADGE[st]||"")+idTag(o)+boardHtml(o)+'<div class="meta"><span class="name">'+favStar(o)+esc(o.name||"Outfit")+'</span><span class="tagline">'+esc(arr(o.occasions).join(" · ")||"no occasion")+'</span>'+(Number(o.rating)>0?'<span class="count">'+stars(o.rating)+'</span>':"")+'</div></button>';}).join("");
   ddLabel("dd-oocc",occ,"Occasion");ddLabel("dd-oseason",sea,"Season");
   ddLabel("dd-osort",sort,(SORTS.find(s=>s[0]===sort)||SORTS[0])[1],true);
+  const none=S.ready.outfits&&S.outfits.length>0&&list.length===0;
   $("outfit-empty").classList.toggle("hidden",!(S.ready.outfits&&S.outfits.length===0));
+  $("outfit-none").classList.toggle("hidden",!none);
+  const inTab=ost==="all"?S.outfits.length:S.outfits.filter(o=>ostOf(o)===ost).length;
+  if(none)$("outfit-none").textContent=n!=null?"No outfit #"+String(n).padStart(3,"0")+".":
+    (inTab?"No outfits match these filters"+(ost==="all"?"":" under "+O_TABS.find(t=>t[0]===ost)[1])+".":
+    ost==="active"?(drafts?"Nothing in rotation yet. Approve outfits under Needs review to move them here.":"Nothing in rotation yet."):
+    ost==="draft"?"Nothing waiting for review.":ost==="retired"?"No retired outfits.":"No outfits.");
   renderStage();
 }
 /* ---------- Outfits Preview: the picked outfit large on a stage beside the list (phone: above a sideways strip).
@@ -1545,10 +1606,11 @@ function renderStage(){
   const c=coverOf(o),k=S.olist.indexOf(o.id),n=S.olist.length,sw=S.ostageId!==o.id;S.ostageId=o.id;
   const r=o.review&&o.review.summary?o.review:null,v=r&&(VERDICT[r.verdict]?r.verdict:"tweak"),stale=r&&!sameSet(r.itemIds,o.itemIds);
   st.innerHTML='<div class="os-img'+(sw?" sw":"")+'" title="Double-click to open the outfit">'+(c?'<img src="'+blob(c)+'" alt="'+esc(o.name||"Outfit")+' on you">':boardHtml(o,true))+'</div>'+
-    '<div class="os-cap"><div class="os-top"><div class="os-t"><h2 class="os-name">'+esc(o.name||"Outfit")+'</h2><div class="os-meta">'+
+    '<div class="os-cap"><div class="os-top"><div class="os-t"><h2 class="os-name">'+favStar(o)+esc(o.name||"Outfit")+'</h2><div class="os-meta">'+
       '<span class="tagline">'+esc(arr(o.occasions).join(" · ")||"no occasion")+'</span>'+
       (Number(o.rating)>0?'<span class="count">'+stars(o.rating)+'</span>':"")+
       (r?'<span class="rv-verdict '+v+(stale?" stale":"")+'" title="'+(stale?"Review of an earlier set of pieces":"Claude's review")+'">'+esc(r.score)+'/10 · '+VERDICT[v]+'</span>':"")+
+      (ostOf(o)==="draft"?'<span class="tagline os-st">Needs review</span>':ostOf(o)==="retired"?'<span class="tagline os-st">Retired</span>':"")+
     '</div></div><div class="os-act"><div class="os-nav">'+
       '<button class="ib" type="button" data-step="-1" aria-label="Previous outfit" title="Previous (←)"'+(k<=0?" disabled":"")+'>'+CHEV(-1)+'</button>'+
       '<span class="nav-pos" aria-live="polite">'+(k+1)+' / '+n+'</span>'+
@@ -1626,7 +1688,6 @@ function newOutfit(preset){
     '<div class="f full"><span class="tagline">Occasions</span>'+checkChips("o-occ",OCC,base.occasions)+'</div>'+
     '<div class="f full"><span class="tagline">Seasons</span>'+checkChips("o-sea",SEASONS,base.seasons)+'</div>'+
     '<label class="f"><span>Rating</span><select id="o-rate">'+optList(["0","1","2","3","4","5"],String(base.rating||0),["Unrated","★","★★","★★★","★★★★","★★★★★"])+'</select></label>'+
-    '<label class="f"><span>Status</span><select id="o-status">'+optList(["idea","approved","favourite"],base.status||"idea",["Idea","Approved","Favourite"])+'</select></label>'+
     '<label class="f full"><span>Notes</span><textarea id="o-notes" placeholder="Tuck, roll sleeves, which belt…">'+esc(base.notes||base.why||"")+'</textarea></label>'+
     '<div class="full"><span class="tagline">Pieces (<span id="o-n">'+sel.size+'</span> picked)</span></div>'+
     '<div class="full" id="o-pick">'+pickerHtml(sel)+'</div>'+
@@ -1647,17 +1708,18 @@ function newOutfit(preset){
     if(mb){mb.addEventListener("click",runMatch);if(base._autoMatch)runMatch();}
     root.querySelector("#o-form").addEventListener("submit",async e=>{e.preventDefault();
       if(sel.size<2){toast("Pick at least two pieces.");return;}
-      const ids=[...sel],now=Date.now();
+      const ids=[...sel],now=Date.now(),src=base._fromPhoto?"photo":preset?"stylist":"manual";
+      /* Claude's suggestions wait in Needs review; outfits you build or photograph go straight into rotation */
       const data={name:root.querySelector("#o-name").value.trim()||"Outfit",itemIds:ids,
         occasions:[...root.querySelectorAll('input[name="o-occ"]:checked')].map(x=>x.value),
         seasons:[...root.querySelectorAll('input[name="o-sea"]:checked')].map(x=>x.value),
-        rating:Number(root.querySelector("#o-rate").value)||0,status:root.querySelector("#o-status").value,
+        rating:Number(root.querySelector("#o-rate").value)||0,status:src==="stylist"?"draft":"active",fav:false,
         notes:root.querySelector("#o-notes").value.trim(),formality:outfitFormality(ids.map(itemById).filter(Boolean)),
         num:nextNum(S.allOutfits),createdAt:now,updatedAt:now,wears:[],renderIds:[],images:pimgs,cover:base.cover||(pimgs[0]?pimgs[0].id:"board"),
-        source:base._fromPhoto?"photo":preset?"stylist":"manual"};
+        source:src};
       const ref=S.db.collection("outfits").doc();
       try{await ref.set(data);}catch(err){toast(errMsg(err));return;}
-      toast("Outfit saved.");location.hash="#outfits";
+      toast(data.status==="draft"?"Outfit saved to Needs review.":"Outfit saved.");location.hash="#outfits";
       /* open it in its panel once the db hands it back */
       for(let t=0;t<40&&!S.outfits.some(x=>x.id===ref.id);t++)await new Promise(r=>setTimeout(r,75));
       if(S.outfits.some(x=>x.id===ref.id)&&$("sheet").classList.contains("on"))openOutfit(ref.id);else closeSheet();
@@ -1753,13 +1815,18 @@ function openOutfit(id,navIds){
   const stats=()=>["Worn "+arr(o.wears).length+"×","last "+(lastWorn(o)||"never"),FORM[st.formality]||""].filter(Boolean).join(" · ");
   const sel=new Set(st.itemIds),hasPhoto=()=>st.images.some(x=>x.kind==="photo"),canMatch=!OFF&&S.sample&&S.canImg;
   const pHint=()=>sel.size<2?"An outfit needs at least two pieces.":"Tap a piece to add or remove it. Each tap saves.";
+  const ost=ostOf(o),by=o.retiredBy&&itemById(o.retiredBy);
+  const favHtml=f=>'<span aria-hidden="true">'+(f?"★":"☆")+'</span> Favourite';
   const html='<div id="o-hero">'+heroHtml()+'</div>'+
-    '<div class="row"><button class="btn w" id="o-wore" type="button" title="Log a wear for today on the outfit and on each of its pieces">Wore it today</button><span class="small muted" id="o-stats">'+esc(stats())+'</span></div>'+
+    '<div class="row w"><button class="btn w" id="o-wore" type="button" title="Log a wear for today on the outfit and on each of its pieces">Wore it today</button>'+
+      '<button class="btn w ofav" id="o-fav" type="button" aria-pressed="'+isFav(o)+'" title="Mark it as a favourite: a star shows on its card. Saves at once."'+(OFF?" disabled":"")+'>'+favHtml(isFav(o))+'</button>'+
+      '<span class="small muted" id="o-stats">'+esc(stats())+'</span></div>'+
+    (ost==="draft"?'<div class="sugg"><b>Needs review</b><span class="small">'+(o.source==="fix"?"Claude rethought this outfit after a fix to one of its pieces.":"Claude suggested this outfit.")+' Check it, then press Approve to move it into rotation.</span></div>':"")+
+    (ost==="retired"?'<div class="sugg"><b>Retired</b><span class="small">'+(by?"Retired with "+esc(idLabel(by)+" "+(by.name||"a piece"))+". It comes back when you restore that piece.":"Still logged with its review and wears; restore it any time.")+'</span></div>':"")+
     '<div id="o-review">'+reviewHtml(o)+'</div>'+
     '<form class="form" id="o-form">'+
       '<label class="f full"><span>Name</span><input type="text" id="o-name" value="'+esc(o.name||"")+'" placeholder="e.g. Grey flannel office"></label>'+
       '<label class="f"><span>Rating</span><select id="o-rate">'+optList(["0","1","2","3","4","5"],String(o.rating||0),["Unrated","★","★★","★★★","★★★★","★★★★★"])+'</select></label>'+
-      '<label class="f"><span>Status</span><select id="o-status">'+optList(["idea","approved","favourite"],o.status||"idea",["Idea","Approved","Favourite"])+'</select></label>'+
       '<hr class="fsep full">'+'<div class="f full"><span class="tagline">Seasons</span>'+checkChips("o-sea",SEASONS,o.seasons)+'</div>'+
       '<div class="f full"><span class="tagline">Occasions</span>'+checkChips("o-occ",OCC,o.occasions)+'</div>'+
       '<label class="f full"><span>Notes</span><textarea id="o-notes" placeholder="Tuck, roll sleeves, which belt…">'+esc(o.notes||"")+'</textarea></label>'+
@@ -1773,9 +1840,12 @@ function openOutfit(id,navIds){
         (OFF?"":'<div class="row w"><label class="btn small" for="o-photo" title="Upload a photo of you wearing this outfit. Shows both the look and the fit.">Add my photo</label><input type="file" id="o-photo" accept="image/*" multiple class="hidden">'+
         '<label class="btn small" for="o-render" title="Upload an on-body image of you in this outfit that you generated in Gemini. It is labelled as a render: good for judging the look, not the fit.">Add Gemini render</label><input type="file" id="o-render" accept="image/*" multiple class="hidden"></div>')+
         '<span class="small muted">Tap an image to preview it, remove it or make it the main one. The main image is the one shown on the outfit card.</span></div>'+
-      '<div class="full row w factions"><button class="btn primary" type="submit">Save</button>'+
+      '<div class="full row w factions"><button class="btn primary" type="submit">'+(ost==="draft"?"Approve":"Save")+'</button>'+
+        (ost==="draft"?'<button class="btn" type="button" id="o-keep" title="Save your edits but leave it in Needs review">Save, keep in review</button>':"")+
         (OFF?"":'<button class="btn" id="o-review-go" type="button" title="Claude judges this outfit against your brief, your taste and an outside eye, and the fit if there is a photo of you in it. Honest, not flattering. Saved here.">'+(o.review?"Review again":"Ask review")+'</button>')+
-        '<button class="btn danger" id="o-del" type="button" title="Remove this outfit from the app. Its pieces stay in your closet. Press twice to confirm; Undo appears right after.">Remove</button></div>'+
+        (OFF?"":ost==="retired"?'<button class="btn" type="button" id="o-restore" title="Move it back from Retired into rotation">Restore to rotation</button>':
+          '<button class="btn" type="button" id="o-retire" title="'+TIP.oretire+'">Retire</button>')+
+        '<button class="btn danger" id="o-del" type="button" title="Delete this outfit: it disappears from the app. Its pieces stay in your closet. Press twice to confirm; Undo appears right after.">Delete</button></div>'+
     '</form>';
   openSheet(o.name||"Outfit",html,root=>{
     if(OFF)root.querySelectorAll("#o-form input,#o-form select,#o-form textarea").forEach(e=>e.disabled=true);
@@ -1807,14 +1877,32 @@ function openOutfit(id,navIds){
         nt.textContent=(m.ids.length?(add.length?"Added "+add.length+" piece"+(add.length>1?"s":"")+" from your photo.":"Every piece Claude found is already in."):"No confident matches in your photo.")+(m.missing.length?" Not in your closet yet: "+m.missing.join(", ")+".":"");
       }catch(err){nt.textContent="Couldn't match: "+errMsg(err);}
       mb.disabled=false;mb.textContent="Find the pieces with Claude";});
+    let keepDraft=false;const kb=root.querySelector("#o-keep");
+    if(kb)kb.addEventListener("click",()=>{keepDraft=true;fireSubmit(root.querySelector("#o-form"));});
     root.querySelector("#o-form").addEventListener("submit",async e=>{e.preventDefault();if(OFF)return;
       const data={name:root.querySelector("#o-name").value.trim()||"Outfit",
         occasions:[...root.querySelectorAll('input[name="o-occ"]:checked')].map(x=>x.value),
         seasons:[...root.querySelectorAll('input[name="o-sea"]:checked')].map(x=>x.value),
-        rating:Number(root.querySelector("#o-rate").value)||0,status:root.querySelector("#o-status").value,
+        rating:Number(root.querySelector("#o-rate").value)||0,
         notes:root.querySelector("#o-notes").value.trim(),updatedAt:Date.now()};
-      try{await q;await S.db.collection("outfits").doc(id).update(data);toast("Saved.");closeSheet();}catch(err){toast(errMsg(err));}
+      const approving=ostOf(o)==="draft"&&!keepDraft;keepDraft=false;
+      if(approving){if(sel.size<2){toast("An outfit needs at least two pieces.");return;}data.status="active";}
+      try{await q;await S.db.collection("outfits").doc(id).update(data);toast(approving?"Approved: now in rotation.":"Saved.");closeSheet();}catch(err){toast(errMsg(err));}
     });
+    const favB=root.querySelector("#o-fav");
+    favB.addEventListener("click",async()=>{if(OFF)return;const f=favB.getAttribute("aria-pressed")!=="true";
+      if(await save({fav:f},f?"Marked as a favourite.":"No longer a favourite.")){o.fav=f;favB.setAttribute("aria-pressed",String(f));favB.innerHTML=favHtml(f);}});
+    const retB=root.querySelector("#o-retire"),resB=root.querySelector("#o-restore");
+    if(retB)retB.addEventListener("click",async()=>{const now=Date.now();
+      try{await q;await S.db.collection("outfits").doc(id).update({status:"retired",prevStatus:ostOf(o),retiredBy:null,retiredAt:now,updatedAt:now});
+        toast("Retired: find it under Retired and All.");closeSheet();}catch(err){toast(errMsg(err));}});
+    if(resB)resB.addEventListener("click",async()=>{
+      /* an outfit can't be in rotation with a retired piece: restore the piece, or take it out under Edit pieces first */
+      const off=pieces().filter(i=>i.status==="retired");
+      if(off.length){toast((off.length>1?"These pieces are":"This piece is")+" still retired: "+off.map(i=>idLabel(i)+" "+(i.name||"")).join(", ")+". Restore "+(off.length>1?"them":"it")+" or take "+(off.length>1?"them":"it")+" out under Edit pieces first.");return;}
+      const now=Date.now();
+      try{await q;await S.db.collection("outfits").doc(id).update({status:"active",prevStatus:null,retiredBy:null,retiredAt:null,restoredAt:now,updatedAt:now});
+        toast("Back in rotation.");closeSheet();}catch(err){toast(errMsg(err));}});
     const rvBtn=root.querySelector("#o-review-go");let rvBusy=false;
     if(rvBtn)rvBtn.addEventListener("click",async()=>{
       if(!S.sample){toast("Reviews need Claude access on this page. Open it on claude.ai while signed in.");return;}
@@ -1852,7 +1940,7 @@ function openOutfit(id,navIds){
     if(!OFF){root.querySelector("#o-photo").addEventListener("change",e=>{const fl=[...e.target.files];e.target.value="";addImgs(fl,"photo");});
       root.querySelector("#o-render").addEventListener("change",e=>{const fl=[...e.target.files];e.target.value="";addImgs(fl,"render");});}
     const del=root.querySelector("#o-del");
-    del.addEventListener("click",async()=>{if(del.dataset.armed!=="1"){del.dataset.armed="1";del.textContent="Tap again to remove";setTimeout(()=>{del.dataset.armed="";del.textContent="Remove";},4000);return;}
+    del.addEventListener("click",async()=>{if(del.dataset.armed!=="1"){del.dataset.armed="1";del.textContent="Tap again to delete";setTimeout(()=>{del.dataset.armed="";del.textContent="Delete";},4000);return;}
       softDelete("outfits",id,o.name||"Outfit");});
     if(!OFF){const fm=root.querySelector("#o-form"),snap=()=>JSON.stringify([...fm.elements].filter(x=>x.matches("select,textarea,input:not([type=file])")).map(x=>x.type==="checkbox"?x.checked:x.value)),s0=snap();S.sheetDirty=()=>snap()!==s0;}
   },idLabel(o));
@@ -1865,7 +1953,7 @@ const FIX_FIELDS=["name","subcategory","colors","pattern","material","fit","form
 function fmtVal(k,v){if(v==null||v==="")return "—";if(k==="colors")return arr(v).map(c=>c&&c.name+(c.hex?" "+c.hex:"")).join(" / ");if(Array.isArray(v))return v.join(", ");if(k==="formality")return FORM[v]||v;return String(v);}
 function openFix(id){
   const i=itemById(id);if(!i)return;
-  const use=S.outfits.filter(o=>arr(o.itemIds).includes(id));
+  const use=S.outfits.filter(o=>ostOf(o)!=="retired"&&arr(o.itemIds).includes(id));
   const html='<div class="row" style="gap:12px;align-items:flex-start"><span class="t" style="width:80px;flex:0 0 80px">'+pic(i)+'</span><div style="display:grid;gap:4px"><b>'+esc(i.name)+'</b><span class="small">'+cdots(i)+' '+esc(arr(i.colors).map(c=>c&&c.name).join(" / "))+'</span><span class="small muted">In '+use.length+' outfit'+(use.length===1?"":"s")+'</span></div></div>'+
     '<form class="form" id="f-form"><label class="f full"><span>What\'s wrong?</span><textarea id="f-txt" placeholder="e.g. These look black in the photo but they\'re actually dark olive green."></textarea></label>'+
     '<label class="small row full" style="gap:6px"><input type="checkbox" id="f-out-ok" checked> Also rethink the outfits that use it</label>'+
@@ -1923,7 +2011,7 @@ Return JSON only: {"item":{only the fields that should change},"summary":"one se
                 else{const d={updatedAt:now};if(o.itemIds&&o.itemIds.length>=2)d.itemIds=o.itemIds;if(o.name)d.name=String(o.name).slice(0,60);if(o.notes)d.notes=String(o.notes).slice(0,400);await S.db.collection("outfits").doc(o.id).update(d);}}
               let nn=nextNum(S.allOutfits);
               for(const b of root.querySelectorAll("[data-no]:checked")){const o=no[Number(b.dataset.no)];const its=o.itemIds.map(itemById).filter(Boolean);
-                await S.db.collection("outfits").doc().set({num:nn++,name:String(o.name||"Outfit").slice(0,60),itemIds:o.itemIds,occasions:arr(o.occasions).filter(x=>OCC.includes(x)),seasons:arr(o.seasons).filter(x=>SEASONS.includes(x)),rating:0,status:"idea",notes:String(o.notes||"").slice(0,400),formality:its.length?Math.round(its.reduce((a,x)=>a+(Number(x.formality)||2),0)/its.length):2,createdAt:now,updatedAt:now,wears:[],images:[],cover:"board",source:"fix"});}
+                await S.db.collection("outfits").doc().set({num:nn++,name:String(o.name||"Outfit").slice(0,60),itemIds:o.itemIds,occasions:arr(o.occasions).filter(x=>OCC.includes(x)),seasons:arr(o.seasons).filter(x=>SEASONS.includes(x)),rating:0,status:"draft",fav:false,notes:String(o.notes||"").slice(0,400),formality:its.length?Math.round(its.reduce((a,x)=>a+(Number(x.formality)||2),0)/its.length):2,createdAt:now,updatedAt:now,wears:[],images:[],cover:"board",source:"fix"});}
               toast("Applied.");closeSheet();setTimeout(()=>openItem(id),300);
             }catch(err){toast(errMsg(err));}
           });
@@ -2114,7 +2202,15 @@ async function decide(id,dec){
   else if(dec==="keep")data={suggest:null,keptAt:now,keptWhy:(i.suggest&&i.suggest.why)||"",updatedAt:now};
   else if(dec==="restore")data={status:"active",suggest:null,restoredAt:now,updatedAt:now};
   else return;
-  try{await S.db.collection("items").doc(id).update(data);toast(dec==="retire"?"Retired: find it under Retired and All.":dec==="keep"?"Kept. It won't be suggested again unless something changes.":"Back in rotation.");if(S.sheetFor&&S.sheetFor.type==="item"&&S.sheetFor.id===id)closeSheet();}catch(err){toast(errMsg(err));}
+  /* outfits follow their pieces (upkeepOutfits does the writes once the item's change lands): count them for the message */
+  const retd=new Set(S.items.filter(x=>x.status==="retired"&&x.id!==id).map(x=>x.id));
+  const nO=dec==="retire"?S.outfits.filter(o=>ostOf(o)!=="retired"&&arr(o.itemIds).includes(id)).length:
+    dec==="restore"?S.outfits.filter(o=>ostOf(o)==="retired"&&o.retiredBy===id&&!arr(o.itemIds).some(k=>retd.has(k))).length:0;
+  const ofs=nO+" outfit"+(nO>1?"s":"");
+  try{await S.db.collection("items").doc(id).update(data);
+    toast(dec==="retire"?(nO?"Retired, with the "+ofs+" that use"+(nO>1?"":"s")+" it. Find them under Retired and All.":"Retired: find it under Retired and All."):
+      dec==="keep"?"Kept. It won't be suggested again unless something changes.":(nO?"Back in rotation, with "+ofs+" that retired with it.":"Back in rotation."));
+    if(S.sheetFor&&S.sheetFor.type==="item"&&S.sheetFor.id===id)closeSheet();}catch(err){toast(errMsg(err));}
 }
 document.addEventListener("click",e=>{const b=e.target.closest("[data-dec]");if(!b||OFF)return;e.preventDefault();e.stopPropagation();decide(b.dataset.id,b.dataset.dec);},true);
 function renderCleanup(){
@@ -2326,7 +2422,7 @@ async function maybeSeedNums(){
     for(const x of miss)await S.db.collection(col).doc(x.id).update({num:numOf(x)||next++});
   }}catch(e){/* view-only access: ids still show where the doc id has one */}
 }
-function renderAll(){paintField();renderStats();renderCloset();renderOutfits();renderGaps();renderProfile();maybeSeedDetails();maybeSeedNums();}
+function renderAll(){paintField();renderStats();renderCloset();renderOutfits();renderGaps();renderProfile();maybeSeedDetails();maybeSeedNums();upkeepOutfits();}
 
 /* ---------- data ---------- */
 function applyConfig(){
