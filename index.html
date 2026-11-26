@@ -449,6 +449,10 @@ table.kv td:first-child{color:var(--muted);width:45%}
 .hero.photo:not(.pick){box-shadow:none}
 .hero.photo img{width:auto;height:auto;max-width:100%;max-height:min(80vw,420px);border-radius:18px;filter:none}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+/* outfit panel: the pieces, behind Edit pieces */
+.op-head{justify-content:space-between}
+.op-box{display:grid;gap:10px}
+.op-box[hidden]{display:none}
 .picker{display:grid;gap:12px}
 .picker .grp{display:grid;gap:6px}
 .picker .opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px}
@@ -1598,9 +1602,22 @@ function pickerHtml(sel){
   return '<div class="picker">'+CATS.map(([k,l])=>{const g=pool.filter(i=>i.category===k);if(!g.length)return "";
     return '<div class="grp"><span class="tagline">'+l+'</span><div class="opts">'+g.map(i=>'<button type="button" class="opt" data-pick="'+esc(i.id)+'" aria-pressed="'+sel.has(i.id)+'"><span class="ph">'+pic(i)+'</span>'+esc(i.name||"")+'</button>').join("")+'</div></div>';}).join("")+'</div>';
 }
-function editOutfit(id,preset){
-  const o=id?S.outfits.find(x=>x.id===id):null;const base=o||preset||{};
-  const sel=new Set(arr(base.itemIds));
+/* Claude matches the garments in a photo of the user wearing an outfit to the closet */
+async function matchPhoto(b){
+  const inv=S.items.filter(i=>i.status!=="retired"&&i.status!=="wishlist").map(i=>({id:i.id,n:i.name,c:i.category,t:i.subcategory,col:arr(i.colors).map(c=>c&&c.name).join("/"),pat:i.pattern}));
+  const v=await S.sample.json(`This photo shows ${who} wearing an outfit. Match each visible garment to the closet list below (choose by category, colour, pattern and texture; only ids from the list; skip a garment if nothing in the list plausibly matches, and never guess wildly). Accessories and anything not in the list go under "missing".
+Closet: ${JSON.stringify(inv)}
+Occasions allowed: ${JSON.stringify(OCC)}. Seasons allowed: ${JSON.stringify(SEASONS)}.
+Return JSON only: {"itemIds":["id"],"missing":["short description"],"name":"2-5 word outfit name","occasions":["..."],"seasons":["..."]}`,{images:[b],modelTier:"default"});
+  const valid=new Set(S.items.map(i=>i.id));
+  return {ids:arr(v&&v.itemIds).filter(k=>valid.has(k)),missing:arr(v&&v.missing).map(String).slice(0,4),name:v&&v.name?String(v.name).slice(0,60):"",occasions:arr(v&&v.occasions),seasons:arr(v&&v.seasons)};
+}
+const matchNote=m=>(m.ids.length?"Matched "+m.ids.length+" piece"+(m.ids.length>1?"s":"")+". Check them below.":"No confident matches; pick the pieces below.")+(m.missing.length?" Not in your closet yet: "+m.missing.join(", ")+".":"");
+const bySlot=(a,b)=>(SLOT[a.category]??9)-(SLOT[b.category]??9);
+const outfitFormality=its=>its.length?Math.round(its.reduce((s,i)=>s+(Number(i.formality)||2),0)/its.length):2;
+/* a new outfit (New outfit, a stylist suggestion, a photo): one form with the piece picker open; once saved it opens in its panel */
+function newOutfit(preset){
+  const base=preset||{},sel=new Set(arr(base.itemIds));
   const pimgs=outfitImages(base),firstPhoto=(pimgs.find(x=>x.kind==="photo")||pimgs[0]||{}).id;
   const html=(firstPhoto?'<div class="row" style="gap:12px;align-items:flex-start"><img src="'+blob(firstPhoto)+'" alt="" style="width:110px;height:140px;object-fit:cover;border-radius:8px;border:1px solid var(--line)">'+
       '<div style="display:grid;gap:6px;flex:1">'+((S.sample&&S.canImg)?'<button class="btn w" type="button" id="o-match">Find the pieces with Claude</button>':'')+'<span class="small muted" id="o-match-note">'+(S.sample&&S.canImg?"Claude matches what you're wearing in the photo to your closet; check the picks below.":"Pick the pieces you're wearing below.")+'</span></div></div>':"")+
@@ -1614,41 +1631,36 @@ function editOutfit(id,preset){
     '<div class="full"><span class="tagline">Pieces (<span id="o-n">'+sel.size+'</span> picked)</span></div>'+
     '<div class="full" id="o-pick">'+pickerHtml(sel)+'</div>'+
     '<div class="full row"><button class="btn primary" type="submit">Save outfit</button></div></form>';
-  openSheet(o?"Edit outfit":"New outfit",html,root=>{
+  openSheet("New outfit",html,root=>{
     root.querySelector("#o-pick").addEventListener("click",e=>{const b=e.target.closest("[data-pick]");if(!b)return;const k=b.dataset.pick;sel.has(k)?sel.delete(k):sel.add(k);b.setAttribute("aria-pressed",String(sel.has(k)));root.querySelector("#o-n").textContent=sel.size;});
     const mb=root.querySelector("#o-match");
     const runMatch=async()=>{if(!mb)return;const nt=root.querySelector("#o-match-note");mb.disabled=true;mb.textContent="Looking…";
       try{
-        const b=preset&&preset._blob?preset._blob:await fetchBlob(firstPhoto);
-        const inv=S.items.filter(i=>i.status!=="retired"&&i.status!=="wishlist").map(i=>({id:i.id,n:i.name,c:i.category,t:i.subcategory,col:arr(i.colors).map(c=>c&&c.name).join("/"),pat:i.pattern}));
-        const v=await S.sample.json(`This photo shows ${who} wearing an outfit. Match each visible garment to the closet list below (choose by category, colour, pattern and texture; only ids from the list; skip a garment if nothing in the list plausibly matches, and never guess wildly). Accessories and anything not in the list go under "missing".
-Closet: ${JSON.stringify(inv)}
-Occasions allowed: ${JSON.stringify(OCC)}. Seasons allowed: ${JSON.stringify(SEASONS)}.
-Return JSON only: {"itemIds":["id"],"missing":["short description"],"name":"2-5 word outfit name","occasions":["..."],"seasons":["..."]}`,{images:[b],modelTier:"default"});
-        const valid=new Set(S.items.map(i=>i.id));const got=arr(v&&v.itemIds).filter(k=>valid.has(k));
-        got.forEach(k=>sel.add(k));root.querySelector("#o-pick").innerHTML=pickerHtml(sel);root.querySelector("#o-n").textContent=sel.size;
-        const nm=root.querySelector("#o-name");if(nm&&!nm.value.trim()&&v&&v.name)nm.value=String(v.name).slice(0,60);
-        arr(v&&v.occasions).forEach(x=>{const c=root.querySelector('input[name="o-occ"][value="'+CSS.escape(x)+'"]');if(c)c.checked=true;});
-        arr(v&&v.seasons).forEach(x=>{const c=root.querySelector('input[name="o-sea"][value="'+CSS.escape(x)+'"]');if(c)c.checked=true;});
-        const miss=arr(v&&v.missing).map(String).slice(0,4);
-        nt.textContent=(got.length?"Matched "+got.length+" piece"+(got.length>1?"s":"")+". Check them below.":"No confident matches; pick the pieces below.")+(miss.length?" Not in your closet yet: "+miss.join(", ")+".":"");
+        const m=await matchPhoto(base._blob||await fetchBlob(firstPhoto));
+        m.ids.forEach(k=>sel.add(k));root.querySelector("#o-pick").innerHTML=pickerHtml(sel);root.querySelector("#o-n").textContent=sel.size;
+        const nm=root.querySelector("#o-name");if(nm&&!nm.value.trim()&&m.name)nm.value=m.name;
+        m.occasions.forEach(x=>{const c=root.querySelector('input[name="o-occ"][value="'+CSS.escape(x)+'"]');if(c)c.checked=true;});
+        m.seasons.forEach(x=>{const c=root.querySelector('input[name="o-sea"][value="'+CSS.escape(x)+'"]');if(c)c.checked=true;});
+        nt.textContent=matchNote(m);
       }catch(err){nt.textContent="Couldn't match: "+errMsg(err);}
       mb.disabled=false;mb.textContent="Find the pieces with Claude";};
-    if(mb){mb.addEventListener("click",runMatch);if(preset&&preset._autoMatch)runMatch();}
+    if(mb){mb.addEventListener("click",runMatch);if(base._autoMatch)runMatch();}
     root.querySelector("#o-form").addEventListener("submit",async e=>{e.preventDefault();
       if(sel.size<2){toast("Pick at least two pieces.");return;}
-      const ids=[...sel],its=ids.map(itemById).filter(Boolean);
-      const form=its.length?Math.round(its.reduce((s,i)=>s+(Number(i.formality)||2),0)/its.length):2;
+      const ids=[...sel],now=Date.now();
       const data={name:root.querySelector("#o-name").value.trim()||"Outfit",itemIds:ids,
         occasions:[...root.querySelectorAll('input[name="o-occ"]:checked')].map(x=>x.value),
         seasons:[...root.querySelectorAll('input[name="o-sea"]:checked')].map(x=>x.value),
         rating:Number(root.querySelector("#o-rate").value)||0,status:root.querySelector("#o-status").value,
-        notes:root.querySelector("#o-notes").value.trim(),formality:form,updatedAt:Date.now()};
-      try{
-        if(o)await S.db.collection("outfits").doc(o.id).update(data);
-        else{data.num=nextNum(S.allOutfits);data.createdAt=Date.now();data.wears=[];data.renderIds=[];data.images=pimgs;data.cover=base.cover||(pimgs[0]?pimgs[0].id:"board");data.source=preset&&preset._fromPhoto?"photo":preset?"stylist":"manual";await S.db.collection("outfits").doc().set(data);}
-        toast("Outfit saved.");closeSheet();location.hash="#outfits";
-      }catch(err){toast(errMsg(err));}
+        notes:root.querySelector("#o-notes").value.trim(),formality:outfitFormality(ids.map(itemById).filter(Boolean)),
+        num:nextNum(S.allOutfits),createdAt:now,updatedAt:now,wears:[],renderIds:[],images:pimgs,cover:base.cover||(pimgs[0]?pimgs[0].id:"board"),
+        source:base._fromPhoto?"photo":preset?"stylist":"manual"};
+      const ref=S.db.collection("outfits").doc();
+      try{await ref.set(data);}catch(err){toast(errMsg(err));return;}
+      toast("Outfit saved.");location.hash="#outfits";
+      /* open it in its panel once the db hands it back */
+      for(let t=0;t<40&&!S.outfits.some(x=>x.id===ref.id);t++)await new Promise(r=>setTimeout(r,75));
+      if(S.outfits.some(x=>x.id===ref.id)&&$("sheet").classList.contains("on"))openOutfit(ref.id);else closeSheet();
     });
   });
 }
@@ -1721,62 +1733,109 @@ Each lens text: one to three sentences.`;
   if(!r.summary||!r.score)throw new Error("The review came back empty. Try again.");
   return r;
 }
+/* the outfit panel works like the item panel: the fields are a form saved with Save; the pieces (behind Edit pieces)
+   and the images save on every tap and redraw in place, so unsaved form edits survive */
 function openOutfit(id,navIds){
   const o=S.outfits.find(x=>x.id===id);if(!o)return;setNav("outfit",id,navIds);S.sheetFor={type:"outfit",id};S.back=null;
-  const items=arr(o.itemIds).map(itemById).filter(Boolean).sort((a,b)=>(SLOT[a.category]??9)-(SLOT[b.category]??9));
-  /* images and the main one (cover) live here while the panel is open; changes save at once and redraw in place */
-  const st={images:outfitImages(o),cover:o.cover};
-  const cov=()=>coverOf(Object.assign({},o,st));
+  const st={images:outfitImages(o),cover:o.cover,itemIds:arr(o.itemIds).slice(),formality:o.formality};
+  const cur=()=>Object.assign({},o,st);
+  const pieces=()=>st.itemIds.map(itemById).filter(Boolean).sort(bySlot);
+  const cov=()=>coverOf(cur());
   /* top: the main image (a photo, else the flat-lay) with the pieces beside it (tall image) or under it (wide image) */
-  const thumbs=items.length?'<div class="mini oh-items" style="--ic:'+(items.length>5?2:1)+'">'+items.map(i=>'<button type="button" class="t" data-item="'+esc(i.id)+'" title="'+esc(i.name)+'">'+pic(i)+'</button>').join("")+'</div>':"";
-  const heroHtml=()=>{const c=cov();
-    if(c)return '<div class="ohero tall"><img class="oh-img" src="'+blob(c)+'" alt="'+esc(o.name)+' on you">'+thumbs+'</div>';
-    return '<div class="ohero '+(boardAr(items.length)>1?"wide":"tall")+'">'+boardHtml(o,true)+thumbs+'</div>';};
+  const thumbs=its=>its.length?'<div class="mini oh-items" style="--ic:'+(its.length>5?2:1)+'">'+its.map(i=>'<button type="button" class="t" data-item="'+esc(i.id)+'" title="'+esc(i.name)+'">'+pic(i)+'</button>').join("")+'</div>':"";
+  const heroHtml=()=>{const c=cov(),its=pieces();
+    if(c)return '<div class="ohero tall"><img class="oh-img" src="'+blob(c)+'" alt="'+esc(o.name)+' on you">'+thumbs(its)+'</div>';
+    return '<div class="ohero '+(boardAr(its.length)>1?"wide":"tall")+'">'+boardHtml(cur(),true)+thumbs(its)+'</div>';};
   /* a photo's shape is known once it loads */
   const fitHero=()=>{const h=$("sheet-body").querySelector("#o-hero .ohero"),im=h&&h.querySelector(".oh-img");if(!im)return;
     const set=()=>{if(!im.naturalWidth)return;const wide=im.naturalWidth>=im.naturalHeight;h.classList.toggle("wide",wide);h.classList.toggle("tall",!wide);};
     if(im.complete)set();else im.addEventListener("load",set,{once:true});};
+  const stats=()=>["Worn "+arr(o.wears).length+"×","last "+(lastWorn(o)||"never"),FORM[st.formality]||""].filter(Boolean).join(" · ");
+  const sel=new Set(st.itemIds),hasPhoto=()=>st.images.some(x=>x.kind==="photo"),canMatch=!OFF&&S.sample&&S.canImg;
+  const pHint=()=>sel.size<2?"An outfit needs at least two pieces.":"Tap a piece to add or remove it. Each tap saves.";
   const html='<div id="o-hero">'+heroHtml()+'</div>'+
-    '<div class="row"><span class="tagline">'+esc(arr(o.occasions).join(" · ")||"no occasion")+'</span><span class="small muted">'+[stars(o.rating),FORM[o.formality]||"","worn "+arr(o.wears).length+"\u00d7","last "+(lastWorn(o)||"never")].filter(Boolean).map(esc).join(" \u00b7 ")+'</span></div>'+
-    (o.notes?'<p class="small" style="margin:0">'+esc(o.notes)+'</p>':"")+
+    '<div class="row"><button class="btn w" id="o-wore" type="button" title="Log a wear for today on the outfit and on each of its pieces">Wore it today</button><span class="small muted" id="o-stats">'+esc(stats())+'</span></div>'+
     '<div id="o-review">'+reviewHtml(o)+'</div>'+
-    '<div class="imgs" id="o-imgs"><span class="tagline">Images</span>'+galHtml("Outfit images")+
-      (OFF?"":'<div class="row w"><label class="btn small w" for="o-photo" title="Upload a photo of you wearing this outfit. Shows both the look and the fit.">Add my photo</label><input type="file" id="o-photo" accept="image/*" multiple class="hidden">'+
-      '<label class="btn small w" for="o-render" title="Upload an on-body image of you in this outfit that you generated in Gemini. It is labelled as a render: good for judging the look, not the fit.">Add Gemini render</label><input type="file" id="o-render" accept="image/*" multiple class="hidden"></div>')+'</div>'+
-    '<div class="row factions"><button class="btn w" id="o-wore" type="button" title="Log a wear for today on the outfit and on each of its pieces">Wore it today</button>'+
-    (OFF?"":'<button class="btn w" id="o-review-go" type="button" title="Claude judges this outfit against your brief, your taste and an outside eye, and the fit if there is a photo of you in it. Honest, not flattering. Saved here.">'+(o.review?"Review again":"Ask review")+'</button>')+'<button class="btn w" id="o-edit" type="button" title="Change the pieces, name and details">Edit</button>'+
-    '<button class="btn danger w" id="o-del" type="button" title="Remove this outfit from the app. Its pieces stay in your closet. Press twice to confirm; Undo appears right after.">Remove</button></div>';
+    '<form class="form" id="o-form">'+
+      '<label class="f full"><span>Name</span><input type="text" id="o-name" value="'+esc(o.name||"")+'" placeholder="e.g. Grey flannel office"></label>'+
+      '<label class="f"><span>Rating</span><select id="o-rate">'+optList(["0","1","2","3","4","5"],String(o.rating||0),["Unrated","★","★★","★★★","★★★★","★★★★★"])+'</select></label>'+
+      '<label class="f"><span>Status</span><select id="o-status">'+optList(["idea","approved","favourite"],o.status||"idea",["Idea","Approved","Favourite"])+'</select></label>'+
+      '<hr class="fsep full">'+'<div class="f full"><span class="tagline">Seasons</span>'+checkChips("o-sea",SEASONS,o.seasons)+'</div>'+
+      '<div class="f full"><span class="tagline">Occasions</span>'+checkChips("o-occ",OCC,o.occasions)+'</div>'+
+      '<label class="f full"><span>Notes</span><textarea id="o-notes" placeholder="Tuck, roll sleeves, which belt…">'+esc(o.notes||"")+'</textarea></label>'+
+      '<hr class="fsep full">'+'<div class="f full opieces"><div class="row op-head"><span class="tagline">Pieces · <span id="o-n">'+sel.size+'</span></span>'+
+        '<button type="button" class="btn small w" id="o-pedit" aria-expanded="false" aria-controls="o-pbox" title="Add or remove pieces. Each tap saves at once.">Edit pieces</button></div>'+
+        '<div class="op-box" id="o-pbox" hidden>'+
+          (canMatch?'<div class="row"><button type="button" class="btn small" id="o-match" title="Claude matches what you are wearing in your photo to your closet and adds the pieces it finds"'+(hasPhoto()?"":" hidden")+'>Find the pieces with Claude</button></div>':"")+
+          '<span class="small muted" id="o-pnote">'+pHint()+'</span><div id="o-pick">'+pickerHtml(sel)+'</div></div></div>'+
+      '<hr class="fsep full">'+
+      '<div class="f full imgs" id="o-imgs"><span class="tagline">Images</span>'+galHtml("Outfit images")+
+        (OFF?"":'<div class="row w"><label class="btn small" for="o-photo" title="Upload a photo of you wearing this outfit. Shows both the look and the fit.">Add my photo</label><input type="file" id="o-photo" accept="image/*" multiple class="hidden">'+
+        '<label class="btn small" for="o-render" title="Upload an on-body image of you in this outfit that you generated in Gemini. It is labelled as a render: good for judging the look, not the fit.">Add Gemini render</label><input type="file" id="o-render" accept="image/*" multiple class="hidden"></div>')+
+        '<span class="small muted">Tap an image to preview it, remove it or make it the main one. The main image is the one shown on the outfit card.</span></div>'+
+      '<div class="full row w factions"><button class="btn primary" type="submit">Save</button>'+
+        (OFF?"":'<button class="btn" id="o-review-go" type="button" title="Claude judges this outfit against your brief, your taste and an outside eye, and the fit if there is a photo of you in it. Honest, not flattering. Saved here.">'+(o.review?"Review again":"Ask review")+'</button>')+
+        '<button class="btn danger" id="o-del" type="button" title="Remove this outfit from the app. Its pieces stay in your closet. Press twice to confirm; Undo appears right after.">Remove</button></div>'+
+    '</form>';
   openSheet(o.name||"Outfit",html,root=>{
-    /* delegated: the hero is redrawn when the main image changes */
+    if(OFF)root.querySelectorAll("#o-form input,#o-form select,#o-form textarea").forEach(e=>e.disabled=true);
+    /* delegated: the hero is redrawn when the main image or the pieces change */
     root.querySelector("#o-hero").addEventListener("click",e=>{const b=e.target.closest("[data-item]");
-      if(b)openItem(b.dataset.item,navFrom(b,"item"),null,{id,items:arr(o.itemIds),nav:S.nav&&S.nav.type==="outfit"?S.nav.ids:null});});
+      if(b)openItem(b.dataset.item,navFrom(b,"item"),null,{id,items:st.itemIds.slice(),nav:S.nav&&S.nav.type==="outfit"?S.nav.ids:null});});
     fitHero();
-    root.querySelector("#o-edit").addEventListener("click",()=>editOutfit(id));
-    const rvBtn=root.querySelector("#o-review-go");
+    const redraw=()=>{root.querySelector("#o-hero").innerHTML=heroHtml();fitHero();gal.draw();
+      root.querySelector("#o-stats").textContent=stats();root.querySelector("#o-n").textContent=sel.size;root.querySelector("#o-pnote").textContent=pHint();
+      if(!rvBusy)root.querySelector("#o-review").innerHTML=reviewHtml(cur());
+      const m=root.querySelector("#o-match");if(m)m.hidden=!hasPhoto();};
+    /* pieces and images save at once; writes go one after another so fast taps land in order */
+    let q=Promise.resolve();
+    const save=(d,msg)=>q=q.then(async()=>{try{await S.db.collection("outfits").doc(id).update(Object.assign({updatedAt:Date.now()},d));Object.assign(st,d);
+        redraw();if(msg)toast(msg);return true;}catch(err){toast(errMsg(err));return false;}});
+    const savePieces=async()=>{const ids=[...sel],prev=st.itemIds.slice();
+      if(!await save({itemIds:ids,formality:outfitFormality(ids.map(itemById).filter(Boolean))})){
+        sel.clear();prev.forEach(k=>sel.add(k));root.querySelector("#o-pick").innerHTML=pickerHtml(sel);redraw();}};
+    const pe=root.querySelector("#o-pedit"),pbox=root.querySelector("#o-pbox");
+    pe.addEventListener("click",()=>{const open=pbox.hidden;pbox.hidden=!open;pe.setAttribute("aria-expanded",String(open));pe.textContent=open?"Done":"Edit pieces";
+      if(open)pbox.scrollIntoView({behavior:"smooth",block:"nearest"});});
+    root.querySelector("#o-pick").addEventListener("click",e=>{const b=e.target.closest("[data-pick]");if(!b||OFF)return;const k=b.dataset.pick;
+      sel.has(k)?sel.delete(k):sel.add(k);b.setAttribute("aria-pressed",String(sel.has(k)));root.querySelector("#o-n").textContent=sel.size;savePieces();});
+    const mb=root.querySelector("#o-match");
+    if(mb)mb.addEventListener("click",async()=>{const ph=st.images.find(x=>x.kind==="photo");if(!ph)return;const nt=root.querySelector("#o-pnote");
+      mb.disabled=true;mb.textContent="Looking…";
+      try{const m=await matchPhoto(await fetchBlob(ph.id)),add=m.ids.filter(k=>!sel.has(k));
+        add.forEach(k=>sel.add(k));root.querySelector("#o-pick").innerHTML=pickerHtml(sel);if(add.length)await savePieces();
+        nt.textContent=(m.ids.length?(add.length?"Added "+add.length+" piece"+(add.length>1?"s":"")+" from your photo.":"Every piece Claude found is already in."):"No confident matches in your photo.")+(m.missing.length?" Not in your closet yet: "+m.missing.join(", ")+".":"");
+      }catch(err){nt.textContent="Couldn't match: "+errMsg(err);}
+      mb.disabled=false;mb.textContent="Find the pieces with Claude";});
+    root.querySelector("#o-form").addEventListener("submit",async e=>{e.preventDefault();if(OFF)return;
+      const data={name:root.querySelector("#o-name").value.trim()||"Outfit",
+        occasions:[...root.querySelectorAll('input[name="o-occ"]:checked')].map(x=>x.value),
+        seasons:[...root.querySelectorAll('input[name="o-sea"]:checked')].map(x=>x.value),
+        rating:Number(root.querySelector("#o-rate").value)||0,status:root.querySelector("#o-status").value,
+        notes:root.querySelector("#o-notes").value.trim(),updatedAt:Date.now()};
+      try{await q;await S.db.collection("outfits").doc(id).update(data);toast("Saved.");closeSheet();}catch(err){toast(errMsg(err));}
+    });
+    const rvBtn=root.querySelector("#o-review-go");let rvBusy=false;
     if(rvBtn)rvBtn.addEventListener("click",async()=>{
       if(!S.sample){toast("Reviews need Claude access on this page. Open it on claude.ai while signed in.");return;}
-      rvBtn.disabled=true;rvBtn.textContent="Reviewing…";const box=root.querySelector("#o-review");
-      box.innerHTML='<p class="small muted" style="margin:0">Claude is looking at the outfit'+(st.images.some(x=>x.kind==="photo")?" and the fit in your photos":"")+'… this takes up to a minute.</p>';
-      try{const r=await reviewOutfit(Object.assign({},o,st),items);
-        await S.db.collection("outfits").doc(id).update({review:r,updatedAt:Date.now()});o.review=r;
-        box.innerHTML=reviewHtml(Object.assign({},o,st));rvBtn.textContent="Review again";
-      }catch(err){box.innerHTML=reviewHtml(o);rvBtn.textContent=o.review?"Review again":"Ask review";
+      rvBusy=true;rvBtn.disabled=true;rvBtn.textContent="Reviewing…";const box=root.querySelector("#o-review");
+      box.innerHTML='<p class="small muted" style="margin:0">Claude is looking at the outfit'+(hasPhoto()?" and the fit in your photos":"")+'… this takes up to a minute.</p>';
+      try{await q;const r=await reviewOutfit(cur(),pieces());
+        await S.db.collection("outfits").doc(id).update({review:r,updatedAt:Date.now()});o.review=r;rvBtn.textContent="Review again";
+      }catch(err){rvBtn.textContent=o.review?"Review again":"Ask review";
         toast(err&&err.code==="not_granted"?"Claude access was declined for this page.":"Review failed: "+errMsg(err));}
-      rvBtn.disabled=false;
+      rvBusy=false;box.innerHTML=reviewHtml(cur());rvBtn.disabled=false;
     });
     root.querySelector("#o-wore").addEventListener("click",async()=>{
       const d=today();if(arr(o.wears).includes(d)){toast("Already logged for today.");return;}
       try{
         await S.db.collection("outfits").doc(id).update({wears:arr(o.wears).concat(d),updatedAt:Date.now()});
-        for(const i of items){if(!arr(i.wears).includes(d))await S.db.collection("items").doc(i.id).update({wears:arr(i.wears).concat(d),wornVia:arr(i.wornVia).concat(d),updatedAt:Date.now()});}
+        for(const i of pieces()){if(!arr(i.wears).includes(d))await S.db.collection("items").doc(i.id).update({wears:arr(i.wears).concat(d),wornVia:arr(i.wornVia).concat(d),updatedAt:Date.now()});}
         toast("Logged for the outfit and its pieces.");closeSheet();
       }catch(err){toast(errMsg(err));}
     });
-    const save=async(d,msg)=>{try{await S.db.collection("outfits").doc(id).update(Object.assign({updatedAt:Date.now()},d));Object.assign(st,d);
-        root.querySelector("#o-hero").innerHTML=heroHtml();fitHero();gal.draw();if(msg)toast(msg);return true;}catch(err){toast(errMsg(err));return false;}};
-    const flat=items.slice(0,4).map(pic).join("");
     const gal=mountGallery(root.querySelector("#o-imgs"),{
-      list:()=>st.images.map(x=>({id:x.id,kind:KIND[x.kind]||"Image",img:blob(x.id)})).concat([{id:"board",kind:"Flat-lay",html:'<span class="flat-t">'+flat+'</span>',pv:boardHtml(o,true)}]),
+      list:()=>st.images.map(x=>({id:x.id,kind:KIND[x.kind]||"Image",img:blob(x.id)})).concat([{id:"board",kind:"Flat-lay",html:'<span class="flat-t">'+pieces().slice(0,4).map(pic).join("")+'</span>',pv:boardHtml(cur(),true)}]),
       main:()=>cov()||"board",
       acts:(e,isMain)=>[{act:"main",label:isMain?"Main image":"Make main",title:e.id==="board"?"Show the flat-lay of the pieces for this outfit instead of a photo":"Show this image for the outfit on its card and at the top of this panel",off:isMain}]
         .concat(e.id==="board"?[]:[{act:"rm",label:"Remove",title:"Take this image off the outfit. Press twice to confirm.",danger:true}]),
@@ -1795,6 +1854,7 @@ function openOutfit(id,navIds){
     const del=root.querySelector("#o-del");
     del.addEventListener("click",async()=>{if(del.dataset.armed!=="1"){del.dataset.armed="1";del.textContent="Tap again to remove";setTimeout(()=>{del.dataset.armed="";del.textContent="Remove";},4000);return;}
       softDelete("outfits",id,o.name||"Outfit");});
+    if(!OFF){const fm=root.querySelector("#o-form"),snap=()=>JSON.stringify([...fm.elements].filter(x=>x.matches("select,textarea,input:not([type=file])")).map(x=>x.type==="checkbox"?x.checked:x.value)),s0=snap();S.sheetDirty=()=>snap()!==s0;}
   },idLabel(o));
   drawNav("outfit",id);
 }
@@ -2032,17 +2092,17 @@ Return JSON only: {"outfits":[{"name":"short evocative name","itemIds":["id",...
         if(!outs.length)throw new Error("No usable outfits came back. Try again.");
         out.innerHTML=outs.map((x,k)=>'<div class="sugg"><b>'+esc(x.name)+'</b><div class="mini">'+x.itemIds.map(itemById).map(i=>'<span class="t" title="'+esc(i.name)+'">'+pic(i)+'</span>').join("")+'</div><span class="small">'+esc(x.why)+'</span><div><button type="button" class="btn small" data-save="'+k+'">Save this outfit</button></div></div>').join("")+
           (v.missing?'<p class="small muted" style="margin:0">Gap spotted: '+esc(String(v.missing).slice(0,200))+'</p>':"");
-        out.querySelectorAll("[data-save]").forEach(b=>b.addEventListener("click",()=>{const x=outs[Number(b.dataset.save)];editOutfit(null,{name:x.name,itemIds:x.itemIds,occasions:[occ],why:x.why});}));
+        out.querySelectorAll("[data-save]").forEach(b=>b.addEventListener("click",()=>{const x=outs[Number(b.dataset.save)];newOutfit({name:x.name,itemIds:x.itemIds,occasions:[occ],why:x.why});}));
       }catch(err){out.innerHTML='<p class="small" style="color:var(--bad)">'+esc(err&&err.code==="not_granted"?"Claude access was declined for this page.":errMsg(err))+'</p>';}
       go.disabled=false;go.textContent="Suggest 3 outfits";
     });
   });
 }
-$("new-outfit").addEventListener("click",()=>editOutfit(null));
+$("new-outfit").addEventListener("click",()=>newOutfit());
 $("new-from-photo").addEventListener("change",async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
   if(!S.db){toast("Sign in to claude.ai first.");return;}
   try{note("Uploading your photo…");const up=await uploadImage(f);note("");
-    editOutfit(null,{images:[{id:up.id,kind:"photo",at:Date.now()}],cover:up.id,_blob:up.blob,_autoMatch:true,_fromPhoto:true});
+    newOutfit({images:[{id:up.id,kind:"photo",at:Date.now()}],cover:up.id,_blob:up.blob,_autoMatch:true,_fromPhoto:true});
   }catch(err){note("");toast(errMsg(err));}});
 $("ask-stylist").addEventListener("click",openStylist);
 
