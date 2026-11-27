@@ -138,6 +138,9 @@ nav.tabs a[aria-current="page"]{color:var(--ink);background:color-mix(in oklch,v
 .head-tools{flex:1 0 auto;display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;min-width:0}
 .head-tools .search{width:180px;flex:1 1 auto;max-width:300px}
 .head-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+/* list footer under the cards (Approve all on Needs review); collapses when its button is hidden */
+.list-foot{display:flex;justify-content:flex-start;margin-top:20px}
+.list-foot:not(:has(> :not(.hidden))){display:none}
 .summary b{color:var(--ink);font-weight:600}
 .summary > span:not(:first-child)::before{content:"·";margin:0 8px;opacity:.55}
 .note{margin:16px 0 0;padding:8px 14px;border-radius:var(--r-sm);background:var(--chip);box-shadow:inset 0 0 0 1px var(--tile-edge);color:var(--ink);font-size:13px;width:fit-content;max-width:100%}
@@ -624,7 +627,6 @@ table.kv td:first-child{color:var(--muted);width:45%}
       <div class="head-tools">
         <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" id="q" placeholder="Search name, brand or #id" aria-label="Search closet by name, brand, material or id number"></label>
         <div class="head-actions">
-          <button type="button" class="btn w hidden" id="approve-all" title="Review the items Claude logged as drafts and move them all into your closet">Approve all</button>
           <button type="button" class="w btn primary" id="add-btn" title="Upload photos of a garment; Claude describes it and you check the details">+ Add item</button>
           <input type="file" id="file-items" accept="image/*" multiple class="hidden">
         </div>
@@ -647,7 +649,6 @@ table.kv td:first-child{color:var(--muted);width:45%}
       <div class="head-tools">
         <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" id="oq" placeholder="Search outfits or #id" aria-label="Search outfits by name, piece or id number"></label>
         <div class="head-actions">
-          <button type="button" class="btn w hidden" id="o-approve-all" title="Look over the outfits Claude suggested and move them all into rotation">Approve all</button>
           <button class="w btn" id="ask-stylist" type="button" title="Pick an occasion and the temperature; Claude suggests 3 outfits from your closet that you can save">Ask the stylist</button>
           <label class="w btn" for="new-from-photo" title="Upload a photo of you wearing a look. Claude finds the pieces in your closet and you save it as an outfit.">+ From my photo</label><input type="file" id="new-from-photo" accept="image/*" class="hidden">
           <button class="w btn primary" id="new-outfit" type="button" title="Build an outfit by picking pieces from your closet">+ New outfit</button>
@@ -660,6 +661,7 @@ table.kv td:first-child{color:var(--muted);width:45%}
   <main>
     <section class="view" id="v-closet">
       <div id="closet-grid" class="grid shop"></div>
+      <div class="list-foot"><button type="button" class="btn w hidden" id="approve-all" title="Review the items Claude logged as drafts and move them all into your closet">Approve all</button></div>
       <div id="closet-empty" class="empty hidden">
         <h3>Start the catalogue</h3>
         <ol>
@@ -676,6 +678,7 @@ table.kv td:first-child{color:var(--muted);width:45%}
         <div class="ostage" id="outfit-stage" hidden></div>
         <div id="outfit-grid" class="grid ogrid"></div>
       </div>
+      <div class="list-foot"><button type="button" class="btn w hidden" id="o-approve-all" title="Look over the outfits Claude suggested and move them all into rotation">Approve all</button></div>
       <p class="small muted hidden" id="outfit-none" style="margin:8px 0 0"></p>
       <div id="outfit-empty" class="empty hidden">
         <h3>No outfits yet</h3>
@@ -1077,7 +1080,7 @@ function renderCloset(){
   renderStatusTabs();
   const list=filteredItems();
   const drafts=S.items.filter(i=>i.status==="draft").length;
-  const ab=$("approve-all");ab.classList.toggle("hidden",!drafts||!!OFF);ab.textContent="Approve all ("+drafts+")";
+  const ab=$("approve-all");ab.classList.toggle("hidden",!drafts||!!OFF||S.filters.status!=="draft");ab.textContent="Approve all ("+drafts+")";
   $("closet-grid").innerHTML=list.map(i=>{
     const st=i.status||"active";
     const badge=st==="draft"?'<span class="badge draft">Review</span>':st==="wishlist"?'<span class="badge wish">Wishlist</span>':st==="retired"?'<span class="badge retired">Retired</span>':(i.suggest&&i.suggest.type==="retire")?'<span class="badge draft">Retire?</span>':"";
@@ -1582,7 +1585,7 @@ function renderOutfits(){
   const of=S.ofilters||{},occ=of.occ,sea=of.season,sort=of.sort||"rating",q=of.q||"",n=numQuery(q),ost=of.status||"active";
   $("o-tabs").innerHTML=tabsHtml(O_TABS,ost,k=>k==="all"?S.outfits.length:S.outfits.filter(o=>ostOf(o)===k).length,S.ready.outfits);
   const drafts=S.outfits.filter(o=>ostOf(o)==="draft").length,ab=$("o-approve-all");
-  ab.classList.toggle("hidden",!drafts||!!OFF);ab.textContent="Approve all ("+drafts+")";
+  ab.classList.toggle("hidden",!drafts||!!OFF||ost!=="draft");ab.textContent="Approve all ("+drafts+")";
   const hay=o=>[o.name,o.notes,arr(o.occasions).join(" "),arr(o.itemIds).map(itemById).filter(Boolean).map(i=>i.name).join(" ")].join(" ").toLowerCase();
   /* an id search finds that outfit whatever tab or filter is on */
   let list=n!=null?S.outfits.filter(o=>numOf(o)===n):
