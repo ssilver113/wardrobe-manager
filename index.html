@@ -512,8 +512,12 @@ table.kv td:first-child{color:var(--muted);width:45%}
 .small{font-size:13px}
 .hidden{display:none!important}
 
-/* below this the filter row stacks: search + actions on their own line first (search left, actions right), filters under them */
-@media (max-width:1080px){
+/* stacked filter row: search + actions on their own line first (search left, actions right), filters under them.
+   fitHeadRow() sets .stack the moment filters and tools stop fitting on one line (no in-between wrap); phones always stack. */
+.head-row.stack .head-tools{order:-1;flex:1 1 100%;justify-content:flex-start}
+.head-row.stack .head-actions{margin-left:auto}
+.head-row.stack .filters{flex:1 1 100%}
+@media (max-width:720px){
   .head-tools{order:-1;flex:1 1 100%;justify-content:flex-start}
   .head-actions{margin-left:auto}
   .head .filters{flex:1 1 100%}
@@ -1009,6 +1013,18 @@ function paintField(){
 /* glass menus on <details>. Mouse/trackpad: open on hover, close shortly after the pointer leaves.
    Touch and keyboard: tap / Enter toggles. Escape and outside clicks close. */
 function ddLabel(id,val,label,keepPlain){const d=$(id);if(!d)return;const s=d.querySelector("summary");s.innerHTML=val?ic(val)+esc(label&&keepPlain?label:cap(val)):esc(label);s.classList.toggle("on",!!val&&!keepPlain);}
+/* head filter row: stack it (CSS .head-row.stack) exactly when it would otherwise wrap. Measured, not a fixed width:
+   the width it needs depends on the view and on the filter labels. Runs in ResizeObserver, so before paint. */
+function fitHeadRow(row){
+  const f=row.querySelector(".filters"),t=row.querySelector(".head-tools");if(!f||!t||!row.offsetWidth)return;
+  row.classList.remove("stack");
+  const r=el=>el.getBoundingClientRect(),cells=[...f.children].flatMap(k=>k.classList.contains("chips")?[...k.children]:[k]).filter(k=>k.offsetWidth);
+  const lineH=Math.max(0,...cells.map(k=>r(k).height));
+  /* tools pushed under the filters, or the filters themselves running onto a second line */
+  row.classList.toggle("stack",r(t).top>=r(f).bottom-1||r(f).height>lineH+2);
+}
+const headRO=new ResizeObserver(es=>{new Set(es.map(e=>e.target.closest(".head-row"))).forEach(r=>r&&fitHeadRow(r));});
+document.querySelectorAll(".head-row").forEach(row=>{headRO.observe(row);row.querySelectorAll(".filters > *,.head-actions").forEach(el=>headRO.observe(el));});
 const HOVER=matchMedia("(hover:hover) and (pointer:fine)");
 document.querySelectorAll("details.dd").forEach(d=>{
   let t=0;
