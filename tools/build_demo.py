@@ -1,0 +1,216 @@
+"""Build the demo wardrobe in demo/: a made-up catalogue (demo/data.js) with simple drawn garments (demo/img/*.svg).
+
+index.html shows it when there is no data.js and the page is not running on claude.ai, so a fresh download
+from GitHub opens on a full, browsable app instead of an empty page. Nothing in it is real.
+
+Usage: python tools/build_demo.py   (rewrites demo/ next to index.html)
+"""
+import datetime
+import json
+import os
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+OUT = os.path.join(ROOT, "demo")
+IMG = os.path.join(OUT, "img")
+TODAY = datetime.date(2026, 11, 20)
+NOW_MS = int(datetime.datetime(2026, 11, 20, 12, 0).timestamp() * 1000)
+DAY = 86400000
+
+
+def days_ago(n):
+    return (TODAY - datetime.timedelta(days=n)).isoformat()
+
+
+def darker(hex_, f=0.72):
+    r, g, b = (int(hex_[i:i + 2], 16) for i in (1, 3, 5))
+    if r + g + b > 600:  # white-ish: a grey outline so it shows on light backgrounds
+        return "#a9a9a2"
+    return "#%02x%02x%02x" % (int(r * f), int(g * f), int(b * f))
+
+
+# ---- garment drawings (viewBox 400 x 480, transparent background, like a cut-out) ----
+TEE = "M140 70 L98 82 L40 142 L82 190 L112 162 L112 420 L288 420 L288 162 L318 190 L360 142 L302 82 L260 70 Q200 112 140 70Z"
+LONG = "M140 70 L96 82 L62 150 L44 360 L90 366 L112 200 L112 420 L288 420 L288 200 L310 366 L356 360 L338 150 L304 82 L260 70 Q200 106 140 70Z"
+COAT = "M140 50 L94 62 L60 132 L42 380 L88 386 L110 190 L106 460 L294 460 L290 190 L312 386 L358 380 L340 132 L306 62 L260 50 L200 130Z"
+TROUSERS = "M118 40 L282 40 L298 450 L214 450 L200 150 L186 450 L102 450Z"
+SNEAKER = "M46 330 L46 296 Q52 236 132 226 L196 214 Q238 168 280 184 L334 250 Q360 266 356 300 L356 330Z"
+BOOT = "M92 110 L194 110 L202 236 Q268 248 326 282 Q354 300 350 330 L92 330Z"
+
+
+def svg(shape, fill, extra=""):
+    s = darker(fill)
+    return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 480" width="800" height="960">'
+            '<path d="%s" fill="%s" stroke="%s" stroke-width="5" stroke-linejoin="round"/>%s</svg>\n'
+            % (shape, fill, s, extra.replace("STROKE", s)))
+
+
+LINE = '<path d="%s" fill="none" stroke="STROKE" stroke-width="4" stroke-linecap="round"/>'
+DRAW = {
+    "tee": lambda c: svg(TEE, c, LINE % "M150 76 Q200 104 250 76"),
+    "polo": lambda c: svg(TEE, c, LINE % "M160 74 L200 120 L240 74 M200 120 L200 170"),
+    "shirt": lambda c: svg(LONG, c, LINE % "M150 74 L200 118 L250 74 M200 118 L200 416 M44 336 L90 342 M310 342 L356 336"),
+    "sweater": lambda c: svg(LONG, c, LINE % "M146 76 Q200 112 254 76 M112 396 L288 396 M48 334 L92 340 M308 340 L352 334"),
+    "overshirt": lambda c: svg(LONG, c, LINE % "M200 104 L200 416 M128 170 L176 170 L176 214 L128 214Z M224 170 L272 170 L272 214 L224 214Z"),
+    "jacket": lambda c: svg(LONG, c, LINE % "M160 72 L200 140 L240 72 M200 140 L200 416 M128 300 L180 300 L180 360 L128 360Z M220 300 L272 300 L272 360 L220 360Z"),
+    "coat": lambda c: svg(COAT, c, LINE % "M150 54 L200 130 L250 54 M200 130 L200 456 M214 200 L214 200 M214 260 L214 260"),
+    "trousers": lambda c: svg(TROUSERS, c, LINE % "M120 70 L280 70 M150 90 L170 130 M250 90 L230 130"),
+    "jeans": lambda c: svg(TROUSERS, c, LINE % "M120 70 L280 70 M140 80 Q150 120 182 124 M260 80 Q250 120 218 124 M200 70 L200 150"),
+    "sneaker": lambda c: svg(SNEAKER, c, '<rect x="46" y="306" width="310" height="24" rx="6" fill="#e9e7e0" stroke="#a9a9a2" stroke-width="4"/>'
+                                          + LINE % "M196 214 L214 262 M222 204 L240 254 M248 196 L262 240"),
+    "boot": lambda c: svg(BOOT, c, '<rect x="92" y="310" width="258" height="22" rx="5" fill="#3a2a22"/>' + LINE % "M150 130 L150 230 M120 150 L180 150 M120 180 L180 180"),
+}
+
+# ---- items ----
+# (slug, name, category, subcategory, drawing, colours, extra fields)
+ITEMS = [
+    ("white-oxford", "White oxford shirt", "top", "oxford shirt", "shirt", [("white", "#f4f4f0")],
+     dict(brand="Demo Basics", size="M", material="100% cotton oxford", formality=3, warmth=2, pattern="solid",
+          seasons=["spring", "summer", "autumn", "winter"], occasions=["office", "smart casual", "everyday"],
+          details=["button-down collar", "chest pocket"], price=45, purchased="2025-03", fit="regular, true to size", wears=[3, 10, 17, 31, 45])),
+    ("navy-tee", "Navy crew-neck tee", "top", "t-shirt", "tee", [("navy", "#1f2a44")],
+     dict(brand="Demo Basics", size="M", material="heavy cotton jersey", formality=2, warmth=1, pattern="solid",
+          seasons=["spring", "summer", "autumn"], occasions=["everyday", "travel", "outdoor"],
+          details=["crew neck"], price=18, purchased="2025-05", fit="regular", wears=[1, 6, 12, 20, 27, 40, 52])),
+    ("grey-merino", "Grey merino crew sweater", "layer", "crew-neck sweater", "sweater", [("mid grey", "#8a8d91")],
+     dict(brand="Woolworks", size="M", material="100% merino wool", formality=3, warmth=3, pattern="solid",
+          seasons=["autumn", "winter", "spring"], occasions=["office", "smart casual", "everyday"],
+          details=["ribbed cuffs", "fine knit"], price=70, purchased="2024-10", fit="slim", wears=[2, 9, 16, 30])),
+    ("olive-overshirt", "Olive twill overshirt", "layer", "overshirt", "overshirt", [("olive", "#5d6339")],
+     dict(brand="Field & Co", size="M", material="cotton twill", formality=2, warmth=3, pattern="solid",
+          seasons=["spring", "autumn"], occasions=["everyday", "outdoor", "travel"],
+          details=["two chest pockets", "snap buttons"], price=60, purchased="2025-09", fit="relaxed", wears=[5, 19])),
+    ("navy-chore", "Navy chore jacket", "outerwear", "chore jacket", "jacket", [("navy", "#22304d")],
+     dict(brand="Field & Co", size="M", material="cotton canvas", formality=2, warmth=3, pattern="solid",
+          seasons=["spring", "autumn"], occasions=["everyday", "smart casual", "travel"],
+          details=["patch pockets", "point collar"], price=95, purchased="2025-02", fit="boxy", wears=[8, 22, 36])),
+    ("camel-coat", "Camel wool overcoat", "outerwear", "overcoat", "coat", [("camel", "#b08a5a")],
+     dict(brand="Woolworks", size="M", material="wool blend", formality=4, warmth=5, pattern="solid",
+          seasons=["winter", "autumn"], occasions=["office", "smart casual", "formal event"],
+          details=["notch lapel", "single-breasted"], price=220, purchased="2024-11", fit="regular, knee length", wears=[4, 11, 25])),
+    ("blue-jeans", "Mid-blue straight jeans", "bottom", "jeans", "jeans", [("mid blue", "#4a6a96")],
+     dict(brand="Demo Denim", size="W32 L32", material="12 oz denim", formality=2, warmth=3, pattern="solid",
+          seasons=["spring", "autumn", "winter"], occasions=["everyday", "travel", "date night"],
+          details=["five pocket", "straight leg"], price=80, purchased="2024-08", fit="straight", wears=[1, 5, 8, 13, 19, 26])),
+    ("stone-chinos", "Stone chinos", "bottom", "chinos", "trousers", [("stone", "#c5beb1")],
+     dict(brand="Demo Basics", size="W32 L32", material="cotton twill", formality=3, warmth=2, pattern="solid",
+          seasons=["spring", "summer", "autumn"], occasions=["office", "smart casual", "everyday"],
+          details=["slant pockets"], price=55, purchased="2025-04", fit="tapered", wears=[3, 10, 24])),
+    ("white-sneakers", "White leather sneakers", "shoes", "sneakers", "sneaker", [("white", "#f4f4f0")],
+     dict(brand="Courtside", size="EU 43", material="smooth leather", formality=2, warmth=2, pattern="solid",
+          seasons=["spring", "summer", "autumn"], occasions=["everyday", "travel", "smart casual"],
+          details=["minimal", "rubber cupsole"], price=110, purchased="2025-01", fit="true to size", wears=[1, 6, 12, 19, 27])),
+    ("brown-boots", "Dark brown suede boots", "shoes", "chukka boots", "boot", [("dark brown", "#4a3326")],
+     dict(brand="Demo Bootmakers", size="EU 43", material="suede", formality=3, warmth=4, pattern="solid",
+          seasons=["autumn", "winter"], occasions=["office", "smart casual", "date night"],
+          details=["two eyelets", "crepe sole"], price=140, purchased="2024-09", fit="true to size", wears=[2, 9, 16, 30])),
+    ("charcoal-flannel", "Charcoal flannel trousers", "bottom", "trousers", "trousers", [("charcoal", "#3d4045")],
+     dict(brand="Woolworks", size="W32 L32", material="wool flannel", formality=4, warmth=4, pattern="solid",
+          seasons=["autumn", "winter"], occasions=["office", "formal event"], details=["flat front"],
+          status="draft", taggedBy="claude", wears=[])),
+    ("red-polo", "Bright red polo", "top", "polo shirt", "polo", [("red", "#b4282e")],
+     dict(brand="Demo Basics", size="L", material="cotton pique", formality=2, warmth=1, pattern="solid",
+          seasons=["summer"], occasions=["everyday"], details=["two-button placket"], price=25, purchased="2022-06",
+          fit="a size too big", wears=[200],
+          suggest={"type": "retire", "why": "Off your palette, a size too big and in no outfits; the navy tee does the same job.", "by": "reanalyze"})),
+    ("faded-graphic-tee", "Faded graphic tee", "top", "t-shirt", "tee", [("washed black", "#3a3a3c")],
+     dict(brand="", size="M", material="cotton jersey", formality=1, warmth=1, pattern="print",
+          seasons=["summer"], occasions=["everyday"], details=["print faded"], status="retired",
+          retiredWhy="Worn out; kept for the record.", wears=[400])),
+]
+
+
+def build():
+    os.makedirs(IMG, exist_ok=True)
+    items, photos = [], {}
+    for n, (slug, name, cat, sub, draw, cols, x) in enumerate(ITEMS, 1):
+        iid, pid = "demo-i%02d" % n, "demo-p%02d" % n
+        fn = "%02d-%s.svg" % (n, slug)
+        with open(os.path.join(IMG, fn), "w", encoding="utf-8", newline="\n") as f:
+            f.write(DRAW[draw](cols[0][1]))
+        photos[pid] = "demo/img/" + fn
+        it = {"id": iid, "num": n, "name": name, "category": cat, "subcategory": sub,
+              "colors": [{"name": c, "hex": h} for c, h in cols], "tags": [], "notes": "",
+              "photoIds": [pid], "photoInfo": {pid: {"kind": "render"}}, "mainId": pid,
+              "status": "active", "createdAt": NOW_MS - 400 * DAY, "updatedAt": NOW_MS}
+        it.update({k: v for k, v in x.items() if k != "wears"})
+        it["wears"] = [days_ago(d) for d in x.get("wears", [])]
+        if "suggest" in it:
+            it["suggest"]["at"] = NOW_MS - 3 * DAY
+        items.append(it)
+
+    by = {it["name"]: it["id"] for it in items}
+
+    def ids(*names):
+        return [by[k] for k in names]
+
+    weekend = ids("Navy crew-neck tee", "Olive twill overshirt", "Mid-blue straight jeans", "White leather sneakers")
+    outfits = [
+        {"id": "demo-o01", "num": 1, "name": "Weekend layers", "itemIds": weekend, "status": "active", "fav": True, "rating": 4,
+         "occasions": ["everyday", "travel"], "seasons": ["spring", "autumn"], "notes": "Sleeves of the overshirt rolled once.",
+         "wears": [days_ago(5), days_ago(19)], "images": [], "cover": "board", "source": "manual",
+         "review": {"at": NOW_MS - 4 * DAY, "score": 6, "verdict": "tweak",
+                    "summary": "Easy and coherent, but every piece is a casual mid-tone and nothing sharpens it.",
+                    "lenses": {"brief": {"score": 7, "text": "On brief: relaxed, practical, in the palette."},
+                               "taste": {"score": 6, "text": "Close to the boards you like, minus their contrast in texture."},
+                               "outside": {"score": 6, "text": "Reads as a uniform; fine, forgettable."},
+                               "fit": {"score": None, "text": "No photo of you in it yet, so fit isn't judged."}},
+                    "weaknesses": ["Overshirt and tee are both flat cotton: no texture contrast.", "White sneakers are the only light note and pull the eye down."],
+                    "fixes": ["Swap the tee for the grey merino crew.", "Try the suede boots for a darker, warmer base."],
+                    "drift": "", "itemIds": weekend, "photos": 0, "renders": 0}},
+        {"id": "demo-o02", "num": 2, "name": "Office, no tie",
+         "itemIds": ids("White oxford shirt", "Grey merino crew sweater", "Stone chinos", "Dark brown suede boots"),
+         "status": "active", "rating": 4, "occasions": ["office", "smart casual"], "seasons": ["autumn", "winter", "spring"],
+         "notes": "Collar points out over the sweater.", "wears": [days_ago(9)], "images": [], "cover": "board", "source": "manual"},
+        {"id": "demo-o03", "num": 3, "name": "Cold commute",
+         "itemIds": ids("White oxford shirt", "Grey merino crew sweater", "Camel wool overcoat", "Mid-blue straight jeans", "Dark brown suede boots"),
+         "status": "draft", "rating": 0, "occasions": ["office", "everyday"], "seasons": ["winter"],
+         "notes": "Suggested by the stylist for 3 °C and dry.", "wears": [], "images": [], "cover": "board", "source": "stylist"},
+        {"id": "demo-o04", "num": 4, "name": "Chore jacket casual",
+         "itemIds": ids("Navy crew-neck tee", "Navy chore jacket", "Stone chinos", "White leather sneakers"),
+         "status": "active", "rating": 3, "occasions": ["everyday", "smart casual"], "seasons": ["spring", "autumn"],
+         "notes": "", "wears": [days_ago(22)], "images": [], "cover": "board", "source": "manual"},
+    ]
+    for o in outfits:
+        o.setdefault("createdAt", NOW_MS - 120 * DAY)
+        o["updatedAt"] = NOW_MS
+
+    gaps = [
+        {"id": "demo-g01", "name": "Navy unstructured blazer", "why": "Lifts the chinos and jeans for the office without a suit.",
+         "priority": 1, "unlocks": 6, "budget": 180, "status": "open", "links": [], "source": "manual"},
+        {"id": "demo-g02", "name": "Dark brown leather belt", "why": "Matches the suede boots; the closet has no belt yet.",
+         "priority": 2, "unlocks": 4, "budget": 50, "status": "suggested", "links": [], "source": "reanalyze"},
+        {"id": "demo-g03", "name": "Grey hooded sweatshirt", "why": "A softer layer for weekends.", "priority": 3,
+         "budget": 60, "status": "bought", "links": [], "source": "manual"},
+    ]
+    for g in gaps:
+        g["createdAt"] = NOW_MS - 60 * DAY
+        g["updatedAt"] = NOW_MS
+
+    profile = {
+        "sizes": [["Tops", "M"], ["Trousers", "W32 L32"], ["Shoes", "EU 43"]],
+        "measurements": [["Chest", "98 cm"], ["Waist", "82 cm"], ["Inseam", "81 cm"]],
+        "measuredYear": 2026,
+        "fitNotes": ["Shirts: regular fit, sleeves often a little long.", "Trousers: tapered, no break."],
+        "styleBrief": "Relaxed smart casual for a city office with no dress code. Navy, grey, olive and earth tones; "
+                      "plain fabrics with texture rather than prints. Fewer, better pieces that all work together.",
+        "palette": [{"name": "navy", "hex": "#1f2a44"}, {"name": "mid grey", "hex": "#8a8d91"}, {"name": "olive", "hex": "#5d6339"},
+                    {"name": "camel", "hex": "#b08a5a"}, {"name": "stone", "hex": "#c5beb1"}, {"name": "white", "hex": "#f4f4f0"}],
+        "guru": {"updatedAt": "2026-11-01", "sources": ["demo"],
+                 "taste": "You save outfits built on one dark base colour with a single warm accent, soft tailoring and suede.",
+                 "outside": "Current menswear leans on texture: brushed wool, suede, heavy cotton. Wider trousers are everywhere.",
+                 "drift": "Your saves drift towards all-navy outfits; they need a lighter or warmer note to avoid looking like a uniform."},
+        "refPhotoIds": [],
+        "migrations": {"details": NOW_MS},
+    }
+
+    data = {"demo": True, "items": items, "outfits": outfits, "gaps": gaps, "profile": profile, "photos": photos,
+            "syncedAt": TODAY.isoformat() + "T12:00", "appUrl": ""}
+    js = ("/* Demo wardrobe: made-up clothes, built by tools/build_demo.py. index.html shows it when there is no data.js. */\n"
+          "window.WARDROBE_OFFLINE=" + json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/") + ";\n")
+    with open(os.path.join(OUT, "data.js"), "w", encoding="utf-8", newline="\n") as f:
+        f.write(js)
+    print("demo: %d items, %d outfits, %d gaps" % (len(items), len(outfits), len(gaps)))
+
+
+if __name__ == "__main__":
+    build()

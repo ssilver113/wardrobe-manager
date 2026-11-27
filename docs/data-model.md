@@ -1,0 +1,73 @@
+# Data model
+
+Everything lives in the artifact's `db` (a small document store), with images in its asset store. The offline
+copy (`data.js`) and the JSON backup hold the same documents, with each document's `id` included.
+
+| Where | What |
+| --- | --- |
+| `items/<id>` | One garment. |
+| `outfits/<id>` | One outfit. |
+| `gaps/<id>` | One shopping gap or suggestion. |
+| `meta/profile` | Sizes, measurements, fit notes, style brief, palette, guru, reference photos. |
+| `meta/offline` | Offline sync settings: Drive `folderId`, `syncedFolderId`, `photos` (asset id → `synced/…` path), `lastSync`. |
+
+Images are stored by asset id; the page shows one at `/_blob/<id>` (offline: the path in `data.js` `photos`).
+
+## Items
+
+| Field | Meaning |
+| --- | --- |
+| `num` | The number you see and search (`#012`). Never reused, even after a delete. |
+| `name`, `category`, `subcategory` | `category` is one of `top`, `layer`, `outerwear`, `bottom`, `shoes`. |
+| `brand`, `size`, `material`, `fit`, `pattern` | `pattern`: `solid`, `stripe`, `check`, `print`, `texture`, `other`. |
+| `colors` | `[{name, hex}]`, primary first, at most two. |
+| `formality`, `warmth` | 1-5. Formality: Lounge, Casual, Smart casual, Business, Formal. |
+| `seasons`, `occasions`, `details`, `tags`, `notes` | Lists and free text. `occasion-kept` in `tags` = never suggest retiring it. |
+| `status` | `active` (In rotation), `draft` (Needs review), `wishlist`, `retired`. |
+| `taggedBy` | `"claude"` when Claude filled it in. |
+| `price`, `purchased` | Price **paid**, in your currency; month bought, `YYYY-MM`. |
+| `wears` | Dates worn, `YYYY-MM-DD`. |
+| `source` | Product page: `{url, store, sku, colorway}`. |
+| `suggest` | A pending suggestion, e.g. `{type: "retire", why, by, at}`. `keptAt` = you chose to keep it. |
+| `deletedAt` | Set when you press Delete: the item is hidden everywhere (and so is any outfit that uses it), but keeps its data. |
+
+### Item images
+
+- `photoIds`: every image of the garment you have: your own photos plus crops, cut-outs and renders.
+- `refIds`: the shop's photos. Never mixed into `photoIds`.
+- `photoInfo: {<id>: {kind, src, box}}` marks images that aren't plain photos: `kind` is `crop` (with `src` =
+  the image it was cut from and `box: {x, y, w, h}` in fractions 0-1), `cutout` or `render`. No entry = your
+  own photo. A crop or cut-out sits right after its source in the same list.
+- `mainId`: the image shown everywhere. Unset or gone → `photoIds[0]`, else `refIds[0]`.
+- `cutReq`: images waiting for a background removal ("process cut-outs").
+- Legacy `cutoutId`, `cropId` + `crop` are still read and cleared on the next image change.
+
+Photos sent to Claude (describing, fixing, reviews) are your own **uncropped** photos, the main image's source
+first; else the shop photos; else the main image (`bestPhotos` in `index.html`).
+
+## Outfits
+
+| Field | Meaning |
+| --- | --- |
+| `num`, `name`, `itemIds` | `itemIds` = the pieces. |
+| `status` | `draft` (Needs review), `active` (In rotation), `retired`. Older `idea` / `approved` / `favourite` are rewritten on load. |
+| `fav`, `rating` | Favourite star; 0-5. |
+| `occasions`, `seasons`, `notes`, `wears` | As on items. |
+| `retiredBy`, `prevStatus` | Retired because that item was retired; restoring the item puts it back to `prevStatus`. Retired by hand: `retiredBy: null`. |
+| `images` | `[{id, kind, at, src?, box?}]`, kind `photo` (you wearing it), `render`, `crop`, `cutout`. |
+| `cover` | The image id shown on the card, or `"board"` for the flat-lay. |
+| `cutReq` | Images waiting for a background removal. |
+| `review` | The latest **Ask review**: `{at, score 1-10, verdict wear/tweak/rethink, summary, lenses: {brief, taste, outside, fit}, weaknesses, fixes, drift, itemIds, photos, renders}`. Stale once `itemIds` change. |
+| `source` | `manual`, `photo`, `stylist`, `fix`. |
+| `deletedAt` | As on items. |
+
+## Gaps
+
+`{name, why, priority 1-3, unlocks, budget, status, links: [{label, url, price}], source, suggestCover}`.
+`status`: `suggested` (from a re-analysis), `open`, `bought`, `covered`, `dropped`.
+
+## Profile (`meta/profile`)
+
+`sizes` and `measurements` are `[[label, value]]`; `measuredYear`; `fitNotes` (list); `styleBrief` (text);
+`palette` (`[{name, hex}]`); `guru` (`{updatedAt, sources, taste, outside, drift}`); `refPhotoIds` (reference
+photos of you, for renders); `lastReanalysis`; `migrations`.

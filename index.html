@@ -64,7 +64,11 @@ try{var t=localStorage.getItem("wardrobe-theme");if(t==="light"||t==="dark")docu
 *{box-sizing:border-box}
 html,body{margin:0}
 html{accent-color:var(--accent);scrollbar-color:color-mix(in oklch,var(--ink) 28%,transparent) transparent}
-body.ro .w{display:none!important}
+/* read-only copy (offline or the demo): controls that write stay in place, greyed out (aria-disabled); a tap says what they do in the Claude app */
+body.ro .ro-off{opacity:.5;cursor:not-allowed}
+body.ro .btn.ro-off:hover{background:color-mix(in oklch,var(--ink) 7%,transparent)}
+body.ro .btn.primary.ro-off:hover{background:var(--accent)}
+body.ro .ro-off:active{transform:none}
 body{background:var(--bg);color:var(--ink);font:15px/1.5 var(--body);min-height:100vh;-webkit-font-smoothing:antialiased}
 ::selection{background:color-mix(in oklch,var(--accent) 24%,transparent)}
 img{max-width:100%;display:block}
@@ -679,6 +683,7 @@ table.kv td:first-child{color:var(--muted);width:45%}
           <li>Tap <b>+ Add item</b> and pick that garment's photos. Claude reads them all, fills in the details, picks the main photo and crops it. You check it and approve.</li>
           <li>Many items at once: drop all the photos in the Drive folder <b id="drive-inbox">wardrobe manager/inbox</b> (phone: Drive app, Upload) and tell Claude "process the inbox". Claude sorts them into items and shows you the grouping before logging them.</li>
         </ol>
+        <p class="small hidden" data-restore-ui style="margin:10px 0 0">Moving from an older copy of the app? <button type="button" class="btn small" data-restore title="Refill this empty app from your offline copy: data.js (or a JSON backup) and the photos in its synced folder">Restore from offline copy</button></p>
       </div>
     </section>
 
@@ -769,6 +774,7 @@ table.kv td:first-child{color:var(--muted);width:45%}
         <p class="muted small" style="margin:0 0 8px">Everything lives in this page's private database; Claude reads and edits it from chat. Copy a JSON backup any time.</p>
         <div class="row w" style="margin-bottom:8px"><button class="btn primary" id="sync-off" type="button">Sync offline copy to PC</button><span class="small muted" id="sync-st"></span></div>
         <p class="muted small w" style="margin:0 0 8px">Writes the current catalogue, outfits and any new photos to <b id="drive-folder">wardrobe manager</b> in your Google Drive; Drive for desktop puts it on your PC within a minute.</p>
+        <div class="row hidden" data-restore-ui style="margin-bottom:8px"><button class="btn" type="button" data-restore title="Refill this empty app from your offline copy: data.js (or a JSON backup) and the photos in its synced folder">Restore from offline copy</button><span class="small muted">Shown only while the closet is empty.</span></div>
         <button class="btn" id="copy-json" type="button">Copy JSON backup</button>
         <textarea id="json-out" class="hidden" aria-label="JSON backup" style="margin-top:8px;min-height:160px"></textarea>
       </div>
@@ -784,9 +790,11 @@ table.kv td:first-child{color:var(--muted);width:45%}
 <div class="toast" id="toast" role="status"></div>
 
 <!-- Both files are optional and never committed. config.js: your personal details (copy config.example.js).
-     data.js: the offline catalogue the app's "Sync offline copy" button writes. Without data.js the page runs live on claude.ai. -->
+     data.js: the offline catalogue the app's "Sync offline copy" button writes. Without data.js the page runs live on claude.ai.
+     Neither data.js nor claude.ai (a fresh download from GitHub): demo/data.js, a made-up wardrobe, shows instead. -->
 <script src="config.js"></script>
 <script src="data.js"></script>
+<script>if(!window.WARDROBE_OFFLINE&&!window.claude&&!/(^|\.)(claude\.ai|claudeusercontent\.com)$/.test(location.hostname))document.write('<script src="demo/data.js"><\/script>');</script>
 <script>
 (function(){
 "use strict";
@@ -827,9 +835,9 @@ function fireSubmit(f){if(!f)return;if(f.reportValidity&&!f.reportValidity())ret
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest('button[type="submit"],input[type="submit"]');if(b&&b.form){e.preventDefault();fireSubmit(b.form);}},true);
 document.addEventListener("keydown",e=>{if(e.key!=="Enter"||e.isComposing)return;const t=e.target;if(!t||!t.form||(t.dataset&&t.dataset.noenter)||t.tagName==="TEXTAREA"||t.tagName==="BUTTON"||(t.type&&["checkbox","radio","file","range","button"].includes(t.type)))return;e.preventDefault();fireSubmit(t.form);},true);
 /* act: optional {label, run} shown as a button in the toast (e.g. Undo); the toast then stays up longer */
-function toast(msg,act){const t=$("toast");t.textContent=msg;
+function toast(msg,act,ms){const t=$("toast");t.textContent=msg;
   if(act){const b=document.createElement("button");b.type="button";b.className="toast-act";b.textContent=act.label;b.addEventListener("click",()=>{clearTimeout(toast._t);t.classList.remove("on");act.run();});t.appendChild(b);}
-  t.classList.add("on");clearTimeout(toast._t);toast._t=setTimeout(()=>t.classList.remove("on"),act?7000:3800);}
+  t.classList.add("on");clearTimeout(toast._t);toast._t=setTimeout(()=>t.classList.remove("on"),ms||(act?7000:3800));}
 function note(msg){$("note").textContent=msg||"";}
 
 /* Tooltips: any title="" shows as a styled .tip after a short pause, and at once while moving between tipped controls.
@@ -865,6 +873,28 @@ function errMsg(e){
   if(c==="invalid_argument")return "Couldn't save: you may only have view access to this page.";
   if(c==="rate_limited"||c==="resource_exhausted")return "Too many requests at once. Wait a moment and try again.";
   return (e&&e.message)||"Something went wrong. Try again.";
+}
+
+/* ---------- read-only copy (offline or the demo): looks like the live app ----------
+   Every control that writes (class w, anything inside a .w block, and the retire/keep decision buttons) stays visible
+   but greyed out with aria-disabled; inputs inside them are disabled. Hover shows what the control does; a tap says
+   it works in the Claude app. Panels drawn later (item, outfit, gallery previews) are marked as they appear. */
+const RO_CTL="button,label.btn,summary,input,select,textarea",RO_NOTE="Works in the Claude app; this copy is read-only.";
+function roOff(c){if(c.dataset.ro)return;c.dataset.ro="1";
+  if(c.matches("input,select,textarea")){c.disabled=true;return;}
+  const t=c.getAttribute("title")||c.dataset.tip||"";c.dataset.roTip=t;
+  c.setAttribute("aria-disabled","true");c.classList.add("ro-off");c.setAttribute("title",(t?t+" ":"")+"("+RO_NOTE+")");}
+function roMark(n){if(!n||n.nodeType!==1)return;
+  const hit=new Set(),add=w=>{if(w.matches(RO_CTL))hit.add(w);w.querySelectorAll(RO_CTL).forEach(c=>hit.add(c));};
+  if(n.closest(".w,[data-dec]"))add(n);else n.querySelectorAll(".w,[data-dec]").forEach(add);
+  hit.forEach(roOff);}
+function roInit(){
+  roMark(document.body);
+  new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(roMark))).observe(document.body,{childList:true,subtree:true});
+  window.addEventListener("click",e=>{const c=e.target.closest&&e.target.closest('[aria-disabled="true"]');if(!c)return;
+    e.preventDefault();e.stopImmediatePropagation();
+    const name=(c.getAttribute("aria-label")||c.textContent||"").replace(/\s+/g," ").replace(/^[^\p{L}\p{N}+]+/u,"").trim(),what=c.dataset.roTip||"";
+    toast((name?"\u201c"+name+"\u201d works":"This works")+" in the Claude app; this copy is read-only."+(what?" "+what+(/[.!?]$/.test(what)?"":"."):""),null,Math.min(10000,4000+what.length*45));},true);
 }
 
 /* ---------- derived ---------- */
@@ -1102,7 +1132,7 @@ function renderCloset(){
   renderStatusTabs();
   const list=filteredItems();
   const drafts=S.items.filter(i=>i.status==="draft").length;
-  const ab=$("approve-all");ab.classList.toggle("hidden",!drafts||!!OFF||S.filters.status!=="draft");ab.textContent="Approve all ("+drafts+")";
+  const ab=$("approve-all");ab.classList.toggle("hidden",!drafts||S.filters.status!=="draft");ab.textContent="Approve all ("+drafts+")";
   $("closet-grid").innerHTML=list.map(i=>{
     const st=i.status||"active";
     const badge=st==="draft"?'<span class="badge draft">Review</span>':st==="wishlist"?'<span class="badge wish">Wishlist</span>':st==="retired"?'<span class="badge retired">Retired</span>':(i.suggest&&i.suggest.type==="retire")?'<span class="badge draft">Retire?</span>':"";
@@ -1367,7 +1397,7 @@ function mountGallery(box,cfg){
     if(!e){shown=null;return;}
     if(shown!==e.id){pvImg.innerHTML=e.pv||vis(e);shown=e.id;}
     pv.querySelector(".pv-k").textContent=[e.kind||"Photo",e.id===m?"main image":"",e.req?"waiting for a background removal":""].filter(Boolean).join(" · ");
-    pv.querySelector(".pv-acts").innerHTML=OFF?"":cfg.acts(e,e.id===m).map(a=>'<button type="button" class="btn small'+(a.danger?" danger":"")+'" data-act="'+a.act+'"'+(a.title?' title="'+esc(a.title)+'"':"")+(a.off?" disabled":"")+'>'+esc(a.label)+'</button>').join("");
+    pv.querySelector(".pv-acts").innerHTML=cfg.acts(e,e.id===m).map(a=>'<button type="button" class="btn small'+(a.danger?" danger":"")+'" data-act="'+a.act+'"'+(a.title?' title="'+esc(a.title)+'"':"")+(a.off?" disabled":"")+'>'+esc(a.label)+'</button>').join("");
   };
   strip.addEventListener("click",ev=>{const b=ev.target.closest("[data-g]");if(!b)return;sel=sel===b.dataset.g?null:b.dataset.g;draw();
     if(sel)pv.scrollIntoView({block:"nearest",behavior:"smooth"});if(cfg.onSelect)cfg.onSelect();});
@@ -1390,7 +1420,7 @@ function openItem(id,navIds,selId,back){
   const wears=arr(i.wears).length,price=Number(i.price)||0;
   const cpw=price&&wears?(price/wears).toFixed(2)+" "+CUR+" per wear":price?"not worn yet":"add a price to see cost per wear";
   const html='<div class="hero'+(rawPhoto(i)?" photo":"")+'">'+pic(i)+'</div>'+
-  '<div class="row"><button class="btn w" id="i-wore" type="button">Wore it today</button><span class="small muted">Worn '+wears+'× · last '+esc(lastWorn(i)||"never")+' · '+esc(cpw)+'</span></div>'+
+  '<div class="row"><button class="btn w" id="i-wore" type="button" title="Log a wear for today on this piece">Wore it today</button><span class="small muted">Worn '+wears+'× · last '+esc(lastWorn(i)||"never")+' · '+esc(cpw)+'</span></div>'+
   (i.suggest&&i.suggest.type==="retire"&&(i.status||"active")!=="retired"?'<div class="sugg"><b>Consider retiring</b><span class="small">'+esc(i.suggest.why||"")+'</span><div class="row w"><button class="btn small" type="button" data-dec="retire" data-id="'+esc(i.id)+'" title="'+TIP.retire+'">Retire</button><button class="btn small" type="button" data-dec="keep" data-id="'+esc(i.id)+'" title="'+TIP.keep+'">Keep for now</button></div></div>':"")+
   ((i.status||"active")==="retired"?'<div class="sugg"><b>Retired</b><span class="small">'+esc(i.retiredWhy||"Still logged; restore it any time.")+'</span></div>':"")+
   '<form class="form" id="i-form">'+
@@ -1420,13 +1450,13 @@ function openItem(id,navIds,selId,back){
     '<hr class="fsep full">'+'<div class="f full"><span class="tagline">Details</span><div class="chips det" id="i-det">'+arr(i.details).map(d=>'<span class="chip" data-d="'+esc(d)+'">'+esc(d)+'<button type="button" class="w" aria-label="Remove '+esc(d)+'">×</button></span>').join("")+'</div><input type="text" class="w" id="i-det-add" data-noenter="1" placeholder="Add a detail and press Enter (e.g. ribbed, camp collar)" style="margin-top:6px"></div>'+
     '<label class="f full"><span>Notes</span><textarea id="i-notes">'+esc(i.notes)+'</textarea></label>'+
     '<div class="f full imgs" id="i-imgs"><span class="tagline">Images</span>'+galHtml("Item images")+
-      (OFF?"":'<div class="row w"><label class="btn small" for="i-addphoto" title="Add more photos of this piece: front, back, care label, details">Add photos</label><input type="file" id="i-addphoto" accept="image/*" multiple class="hidden">'+
+      ('<div class="row w"><label class="btn small" for="i-addphoto" title="Add more photos of this piece: front, back, care label, details">Add photos</label><input type="file" id="i-addphoto" accept="image/*" multiple class="hidden">'+
       '<label class="btn small" for="i-addrender" title="Upload a clean product image of this piece that you generated in Gemini. It becomes the main image, so the closet looks cohesive.">Add Gemini render</label><input type="file" id="i-addrender" accept="image/*" multiple class="hidden"></div>')+
       '<span class="small muted">Tap an image to see it full size, crop it, remove its background, take it off or make it the main one. The main image is the one shown across the app.</span></div>'+
     '<div class="full row w factions"><button class="btn primary" type="submit">'+(i.status==="draft"?"Approve":"Save")+'</button>'+
       (i.status==="draft"?'<button class="btn" type="button" id="i-keep" title="Save your edits but leave it in Needs review">Save, keep in review</button>':"")+
-      ((canDescribe()&&bestPhotos(i).length)?'<button class="btn" type="button" id="i-tag" title="Claude reads your photos again (the uncropped originals) and refills the name, colours, material and other details, replacing the current ones. The images stay as they are.">Describe again</button>':"")+
-      (S.sample?'<button class="btn" type="button" id="i-fix" title="Tell Claude what is wrong (for example the real colour) and review its proposed fix, optionally for the outfits that use it too">Fix with Claude</button>':"")+
+      (((OFF||canDescribe())&&bestPhotos(i).length)?'<button class="btn" type="button" id="i-tag" title="Claude reads your photos again (the uncropped originals) and refills the name, colours, material and other details, replacing the current ones. The images stay as they are.">Describe again</button>':"")+
+      ((OFF||S.sample)?'<button class="btn" type="button" id="i-fix" title="Tell Claude what is wrong (for example the real colour) and review its proposed fix, optionally for the outfits that use it too">Fix with Claude</button>':"")+
       (i.status==="retired"?'<button class="btn" type="button" data-dec="restore" data-id="'+esc(i.id)+'" title="Move it back from Retired into your closet">Restore to rotation</button>':
         i.status==="wishlist"?"":'<button class="btn" type="button" data-dec="retire" data-id="'+esc(i.id)+'" title="'+TIP.retire+'">Retire</button>')+
       '<button class="btn danger" type="button" id="i-del" title="Remove this item from the app, along with any outfit that uses it. Press twice to confirm; Undo appears right after.">Delete</button></div>'+
@@ -1506,7 +1536,7 @@ function openItem(id,navIds,selId,back){
       list:()=>g.own.map(k=>({id:k,kind:IKIND[(g.info[k]||{}).kind]||""})).concat(g.refs.map(k=>({id:k,kind:SHOPK[(g.info[k]||{}).kind]||"Shop"}))).map(e=>Object.assign(e,{img:blob(e.id),req:g.req.includes(e.id)})),
       main:()=>g.main,
       acts:(e,isMain)=>[
-        S.assets?{act:"crop",label:"Crop the photo",title:"Cut a tighter crop of this image. It is added as a new image; if this one is the main image, the crop takes its place."}:null]
+        (OFF||S.assets)?{act:"crop",label:"Crop the photo",title:"Cut a tighter crop of this image. It is added as a new image; if this one is the main image, the crop takes its place."}:null]
         .concat((g.info[e.id]||{}).kind==="cutout"?[]:cutActs(e,e.req,cutsOf(e.id).length>0))
         .concat([{act:"main",label:isMain?"Main image":"Make main",title:"Show this image for the item everywhere: closet cards, outfit boards and this panel",off:isMain},
         {act:"rm",label:"Remove",title:"Take this image off the item, with any cut-out made from it. Press twice to confirm.",danger:true}]).filter(Boolean),
@@ -1643,7 +1673,7 @@ function renderOutfits(){
   const of=S.ofilters||{},occ=of.occ,sea=of.season,sort=of.sort||"rating",q=of.q||"",n=numQuery(q),ost=of.status||"active";
   $("o-tabs").innerHTML=tabsHtml(O_TABS,ost,k=>k==="all"?S.outfits.length:S.outfits.filter(o=>ostOf(o)===k).length,S.ready.outfits);
   const drafts=S.outfits.filter(o=>ostOf(o)==="draft").length,ab=$("o-approve-all");
-  ab.classList.toggle("hidden",!drafts||!!OFF||ost!=="draft");ab.textContent="Approve all ("+drafts+")";
+  ab.classList.toggle("hidden",!drafts||ost!=="draft");ab.textContent="Approve all ("+drafts+")";
   const hay=o=>[o.name,o.notes,arr(o.occasions).join(" "),arr(o.itemIds).map(itemById).filter(Boolean).map(i=>i.name).join(" ")].join(" ").toLowerCase();
   /* an id search finds that outfit whatever tab or filter is on */
   let list=n!=null?S.outfits.filter(o=>numOf(o)===n):
@@ -1896,7 +1926,7 @@ function openOutfit(id,navIds,selId){
   const favHtml=f=>'<span aria-hidden="true">'+(f?"★":"☆")+'</span> Favourite';
   const html='<div id="o-hero">'+heroHtml()+'</div>'+
     '<div class="row w"><button class="btn w" id="o-wore" type="button" title="Log a wear for today on the outfit and on each of its pieces">Wore it today</button>'+
-      '<button class="btn w ofav" id="o-fav" type="button" aria-pressed="'+isFav(o)+'" title="Mark it as a favourite: a star shows on its card. Saves at once."'+(OFF?" disabled":"")+'>'+favHtml(isFav(o))+'</button>'+
+      '<button class="btn w ofav" id="o-fav" type="button" aria-pressed="'+isFav(o)+'" title="Mark it as a favourite: a star shows on its card. Saves at once.">'+favHtml(isFav(o))+'</button>'+
       '<span class="small muted" id="o-stats">'+esc(stats())+'</span></div>'+
     (ost==="draft"?'<div class="sugg"><b>Needs review</b><span class="small">'+(o.source==="fix"?"Claude rethought this outfit after a fix to one of its pieces.":"Claude suggested this outfit.")+' Check it, then press Approve to move it into rotation.</span></div>':"")+
     (ost==="retired"?'<div class="sugg"><b>Retired</b><span class="small">'+(by?"Retired with "+esc(idLabel(by)+" "+(by.name||"a piece"))+". It comes back when you restore that piece.":"Still logged with its review and wears; restore it any time.")+'</span></div>':"")+
@@ -1914,13 +1944,13 @@ function openOutfit(id,navIds,selId){
           '<span class="small muted" id="o-pnote">'+pHint()+'</span><div id="o-pick">'+pickerHtml(sel)+'</div></div></div>'+
       '<hr class="fsep full">'+
       '<div class="f full imgs" id="o-imgs"><span class="tagline">Images</span>'+galHtml("Outfit images")+
-        (OFF?"":'<div class="row w"><label class="btn small" for="o-photo" title="Upload a photo of you wearing this outfit. Shows both the look and the fit.">Add my photo</label><input type="file" id="o-photo" accept="image/*" multiple class="hidden">'+
+        ('<div class="row w"><label class="btn small" for="o-photo" title="Upload a photo of you wearing this outfit. Shows both the look and the fit.">Add my photo</label><input type="file" id="o-photo" accept="image/*" multiple class="hidden">'+
         '<label class="btn small" for="o-render" title="Upload an on-body image of you in this outfit that you generated in Gemini. It is labelled as a render: good for judging the look, not the fit. Press Remove background on it to have Claude take away the backdrop.">Add Gemini render</label><input type="file" id="o-render" accept="image/*" multiple class="hidden"></div>')+
         '<span class="small muted">Tap an image to see it full size, crop it, remove its background, take it off or make it the main one. The main image is the one shown on the outfit card.</span></div>'+
       '<div class="full row w factions"><button class="btn primary" type="submit">'+(ost==="draft"?"Approve":"Save")+'</button>'+
         (ost==="draft"?'<button class="btn" type="button" id="o-keep" title="Save your edits but leave it in Needs review">Save, keep in review</button>':"")+
-        (OFF?"":'<button class="btn" id="o-review-go" type="button" title="Claude judges this outfit against your brief, your taste and an outside eye, and the fit if there is a photo of you in it. Honest, not flattering. Saved here.">'+(o.review?"Review again":"Ask review")+'</button>')+
-        (OFF?"":ost==="retired"?'<button class="btn" type="button" id="o-restore" title="Move it back from Retired into rotation">Restore to rotation</button>':
+        ('<button class="btn" id="o-review-go" type="button" title="Claude judges this outfit against your brief, your taste and an outside eye, and the fit if there is a photo of you in it. Honest, not flattering. Saved here.">'+(o.review?"Review again":"Ask review")+'</button>')+
+        (ost==="retired"?'<button class="btn" type="button" id="o-restore" title="Move it back from Retired into rotation">Restore to rotation</button>':
           '<button class="btn" type="button" id="o-retire" title="'+TIP.oretire+'">Retire</button>')+
         '<button class="btn danger" id="o-del" type="button" title="Delete this outfit: it disappears from the app. Its pieces stay in your closet. Press twice to confirm; Undo appears right after.">Delete</button></div>'+
     '</form>';
@@ -2005,7 +2035,7 @@ function openOutfit(id,navIds,selId){
       main:()=>cov()||"board",
       /* crop and background removal: your photos, renders and their crops; never the flat-lay or a cut-out */
       acts:(e,isMain)=>{const x=imgOf(e.id),own=!!x&&!isCut(x);
-        return (own&&S.assets?[{act:"crop",label:"Crop",title:"Cut a tighter crop of this image. It is added as a new image; if this one is the main image, the crop takes its place."}]:[])
+        return (own&&(OFF||S.assets)?[{act:"crop",label:"Crop",title:"Cut a tighter crop of this image. It is added as a new image; if this one is the main image, the crop takes its place."}]:[])
         .concat(own?cutActs(e,e.req,cutsOf(e.id).length>0):[])
         .concat([{act:"main",label:isMain?"Main image":"Make main",title:e.id==="board"?"Show the flat-lay of the pieces for this outfit instead of a photo":"Show this image for the outfit on its card and at the top of this panel",off:isMain}])
         .concat(e.id==="board"?[]:[{act:"rm",label:"Remove",title:"Take this image off the outfit, with any cut-out made from it. Press twice to confirm.",danger:true}]);},
@@ -2402,6 +2432,80 @@ $("copy-json").addEventListener("click",async()=>{
 });
 
 
+/* ---------- restore from the offline copy ----------
+   Refills an EMPTY app (a new artifact, or one whose data was lost) from data.js or a "Copy JSON backup" file, plus the
+   photos in the offline copy's synced/ folder. Photos get new asset ids on upload; every id in the docs is swapped for
+   its new one. Docs keep their ids. Only offered while the closet has no items, so it never overwrites anything. */
+function canRestore(){return !OFF&&!!S.db&&S.ready.items&&S.allItems.length===0;}
+function renderRestore(){const on=canRestore();document.querySelectorAll("[data-restore-ui]").forEach(e=>e.classList.toggle("hidden",!on));}
+function parseBackup(text){
+  text=String(text).replace(/^\uFEFF/,"").trim();
+  /* data.js is "window.WARDROBE_OFFLINE={…};", maybe after a comment; a JSON backup is the bare object */
+  const k=text.indexOf("WARDROBE_OFFLINE");if(k>=0&&text[0]!=="{")text=text.slice(text.indexOf("=",k)+1).trim().replace(/;$/,"");
+  const d=JSON.parse(text);
+  if(!d||typeof d!=="object"||!Array.isArray(d.items))throw new Error("That file isn't a wardrobe backup: it has no items list.");
+  return d;
+}
+document.addEventListener("click",e=>{if(e.target.closest("[data-restore]"))openRestore();});
+function openRestore(){
+  if(!canRestore()){toast("Restore only runs while the closet is empty.");return;}
+  let data=null,files=[];
+  openSheet("Restore from offline copy",
+    '<p style="margin:0">Refills this empty app from your offline copy: the catalogue in <b>data.js</b> (or a JSON backup) and the photos in its <b>synced</b> folder. Items, outfits, gaps, your profile, reviews and the guru all come back; photos are uploaded again.</p>'+
+    '<div class="row"><label class="btn" for="rs-data">1. Pick data.js</label><input type="file" id="rs-data" accept=".js,.json,application/json,text/javascript" class="hidden"><span class="small muted" id="rs-data-st">No file yet.</span></div>'+
+    '<div class="row"><label class="btn" for="rs-photos">2. Pick the synced folder</label><input type="file" id="rs-photos" multiple class="hidden"><span class="small muted" id="rs-photos-st">Optional, but without it nothing has an image.</span></div>'+
+    '<div class="row"><button type="button" class="btn primary" id="rs-go" disabled>Restore</button><span class="small muted" id="rs-prog"></span></div>',
+    root=>{
+      const $r=q=>root.querySelector(q),go=$r("#rs-go"),prog=t=>{$r("#rs-prog").textContent=t;},pin=$r("#rs-photos");
+      if("webkitdirectory" in pin)pin.setAttribute("webkitdirectory","");else{pin.accept="image/*";$r('label[for="rs-photos"]').textContent="2. Pick the synced photos";}
+      $r("#rs-data").addEventListener("change",async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
+        try{data=parseBackup(await f.text());
+          $r("#rs-data-st").textContent=f.name+": "+data.items.length+" items, "+arr(data.outfits).length+" outfits, "+arr(data.gaps).length+" gaps, "+allPhotoIds(data.items,data.outfits,data.profile).size+" images"+(data.syncedAt?", synced "+String(data.syncedAt).slice(0,10):"")+".";
+          go.disabled=false;}
+        catch(err){data=null;go.disabled=true;$r("#rs-data-st").textContent=err instanceof SyntaxError?"Couldn't read "+f.name+": it isn't data.js or a JSON backup.":errMsg(err);}});
+      pin.addEventListener("change",e=>{files=[...e.target.files].filter(f=>/^image\//.test(f.type)||/\.(jpe?g|png|webp|gif|avif|svg)$/i.test(f.name));e.target.value="";
+        $r("#rs-photos-st").textContent=files.length+" image file"+(files.length===1?"":"s")+" picked.";});
+      go.addEventListener("click",async()=>{
+        if(!data)return;if(!canRestore()){prog("The closet isn't empty any more, so nothing was restored.");return;}
+        go.disabled=true;S.sheetDirty=()=>true;
+        try{
+          const d=data,need=[...allPhotoIds(d.items,d.outfits,d.profile)];
+          const byName=new Map(),byStem=new Map();
+          files.forEach(f=>{const n=f.name.toLowerCase();byName.set(n,f);byStem.set(n.replace(/\.[^.]+$/,""),f);});
+          const fileFor=id=>{const p=d.photos&&d.photos[id];return (p&&byName.get(String(p).split("/").pop().toLowerCase()))||byStem.get(String(id).toLowerCase())||null;};
+          const todo=need.map(id=>[id,fileFor(id)]).filter(x=>x[1]);
+          const map={},paths={};let up=0,failed=0;
+          if(todo.length&&!S.assets)throw new Error("Photo uploads aren't available in this view. Open the page on claude.ai while signed in.");
+          for(const [id,f] of todo){
+            prog("Uploading image "+(up+failed+1)+" of "+todo.length+"…");
+            try{const a=await S.assets.upload(f);map[id]=a.id;if(d.photos&&d.photos[id])paths[a.id]=d.photos[id];up++;}
+            catch(err){failed++;if(err&&err.code==="quota_exceeded")throw err;}
+          }
+          const swap=v=>Array.isArray(v)?v.map(swap):v&&typeof v==="object"?Object.fromEntries(Object.entries(v).map(([k,x])=>[map[k]||k,swap(x)])):typeof v==="string"&&map[v]?map[v]:v;
+          let docs=0,bad=0;
+          const put=async(col,list)=>{for(const x of arr(list)){if(!x||!x.id)continue;const y=swap(x),id=String(y.id);delete y.id;
+            prog("Writing "+col+"… ("+(++docs)+")");try{await S.db.collection(col).doc(id).set(y);}catch(err){bad++;}}};
+          if(d.profile&&typeof d.profile==="object"){const pr=swap(d.profile);delete pr.id;await S.db.doc("meta/profile").set(pr);}
+          await put("gaps",d.gaps);await put("outfits",d.outfits);await put("items",d.items);
+          /* tell the offline sync these photos are already in synced/, so it doesn't copy them all again */
+          if(Object.keys(paths).length){const ref=S.db.doc("meta/offline"),snap=await ref.get();
+            if(snap.exists)await ref.update({photos:Object.assign({},snap.data().photos||{},paths),updatedAt:Date.now()});else await ref.set({photos:paths,updatedAt:Date.now()});}
+          const missing=need.length-up;
+          S.sheetDirty=null;
+          prog("Done: "+(docs-bad)+" records and "+up+" images restored."+(missing?" "+missing+" image"+(missing>1?"s":"")+" had no file"+(failed?" or failed to upload":"")+"; those pieces show a colour swatch until you add a photo.":"")+(bad?" "+bad+" records couldn't be written; ask Claude to finish from data.js.":""));
+          toast("Restored from the offline copy.");
+        }catch(err){S.sheetDirty=null;go.disabled=false;prog("Restore stopped: "+errMsg(err));}
+      });
+    });
+}
+
+/* every image id the catalogue points at: item photos and shop photos, outfit images, reference photos of you */
+function allPhotoIds(items,outfits,profile){const ids=new Set();
+  arr(items).forEach(i=>{const g=itemGal(i);g.own.concat(g.refs).forEach(x=>x&&ids.add(x));});
+  arr(outfits).forEach(o=>outfitImages(o).forEach(x=>x.id&&ids.add(x.id)));
+  arr(profile&&profile.refPhotoIds).forEach(x=>x&&ids.add(x));
+  return ids;}
+
 /* ---------- offline sync via the viewer's Google Drive connector ---------- */
 const GD="Google Drive";
 async function gd(tool,input){const m=await window.claude.use("mcp");if(!m)throw {code:"capability_disabled"};const r=await m.callTool(GD,tool,input,{cache:false});return r.payload;}
@@ -2424,10 +2528,7 @@ $("sync-off").addEventListener("click",async()=>{
     const ref=S.db.doc("meta/offline"),snap=await ref.get(),cfg=snap.exists?snap.data():{};
     const folder=cfg.folderId,photos=Object.assign({},cfg.photos||{});
     if(!folder)throw {message:"no Drive folder is set up yet (ask Claude)"};
-    const ids=new Set();
-    S.items.forEach(i=>{const g=itemGal(i);g.own.concat(g.refs).forEach(x=>ids.add(x));});
-    S.outfits.forEach(o=>outfitImages(o).forEach(x=>ids.add(x.id)));
-    arr(S.profile&&S.profile.refPhotoIds).forEach(x=>ids.add(x));
+    const ids=allPhotoIds(S.items,S.outfits,S.profile);
     const missing=[...ids].filter(x=>x&&!photos[x]);let skipped=0,added=0;
     if(missing.length){
       const m=await window.claude.use("mcp");let fileArgs=false;try{fileArgs=!!(await m.listTools()).fileArgs;}catch(e){}
@@ -2510,7 +2611,7 @@ async function maybeSeedNums(){
     for(const x of miss)await S.db.collection(col).doc(x.id).update({num:numOf(x)||next++});
   }}catch(e){/* view-only access: ids still show where the doc id has one */}
 }
-function renderAll(){paintField();renderStats();renderCloset();renderOutfits();renderGaps();renderProfile();maybeSeedDetails();maybeSeedNums();upkeepOutfits();}
+function renderAll(){paintField();renderStats();renderCloset();renderOutfits();renderGaps();renderProfile();renderRestore();maybeSeedDetails();maybeSeedNums();upkeepOutfits();}
 
 /* ---------- data ---------- */
 function applyConfig(){
@@ -2524,12 +2625,20 @@ function applyConfig(){
 async function init(){
   applyConfig();buildFilters();route();
   if(OFF){
-    document.body.classList.add("ro");
+    document.body.classList.add("ro");roInit();
     S.allItems=arr(OFF.items);S.allOutfits=arr(OFF.outfits);applyHidden();S.gaps=arr(OFF.gaps);S.profile=OFF.profile||null;
     S.ready={items:true,outfits:true,gaps:true,profile:true};renderAll();
-    const n=$("note");n.textContent="Offline copy, synced "+String(OFF.syncedAt||"").slice(0,16).replace("T"," ")+". Read-only: add and edit in the ";
+    const n=$("note"),link=(href,text)=>{const a=document.createElement("a");a.href=href;a.textContent=text;a.target="_blank";a.rel="noopener";n.appendChild(a);};
+    if(OFF.demo){n.textContent="Demo wardrobe: made-up clothes, read-only. To catalogue your own, see the ";link("README.md","README");n.appendChild(document.createTextNode("."));return;}
+    const when=String(OFF.syncedAt||"").slice(0,16).replace("T"," ");
+    n.textContent="Offline copy, synced "+when+". Read-only: add and edit in the ";
     const appUrl=urlOk(OFF.appUrl)?OFF.appUrl:cfgStr("appUrl","");
-    if(urlOk(appUrl)){const a=document.createElement("a");a.href=appUrl;a.textContent="Claude app";a.target="_blank";a.rel="noopener";n.appendChild(a);n.appendChild(document.createTextNode("."));}
+    if(urlOk(appUrl))link(appUrl,"Claude app");else n.appendChild(document.createTextNode("Claude app"));
+    n.appendChild(document.createTextNode("."));
+    /* images the catalogue points at that this copy has no file for (sync skipped them or they came later) */
+    const miss=[...allPhotoIds(S.items,S.outfits,S.profile)].filter(id=>!(OFF.photos&&OFF.photos[id])).length;
+    if(miss)n.appendChild(document.createTextNode(" "+miss+" image"+(miss>1?"s aren't":" isn't")+" in this copy yet: sync again from the Claude app, or ask Claude to copy them."));
+    $("sync-st").textContent="This copy: "+when+(miss?" · "+miss+" image"+(miss>1?"s":"")+" missing":"");
     return;
   }
   renderAll();
