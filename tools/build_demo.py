@@ -116,6 +116,24 @@ ITEMS = [
      dict(brand="", size="M", material="cotton jersey", formality=1, warmth=1, pattern="print",
           seasons=["summer"], occasions=["everyday"], details=["print faded"], status="retired",
           retiredWhy="Worn out; kept for the record.", wears=[400])),
+    # wishlist candidates (status "wishlist"): two for the blazer gap, one on its own
+    ("navy-blazer", "Navy unstructured wool blazer", "layer", "blazer", "jacket", [("navy", "#25314f")],
+     dict(brand="Demo Tailors", size="50", material="wool hopsack", formality=4, warmth=3, pattern="solid",
+          seasons=["spring", "autumn", "winter"], occasions=["office", "smart casual", "date night"],
+          details=["unstructured", "patch pockets", "two buttons"], status="wishlist", gapId="demo-g01", listPrice=169,
+          source={"url": "https://example.com/products/navy-unstructured-wool-blazer", "store": "example.com"},
+          worth={"score": 8, "text": "Lifts four of your outfits into the office without a suit and nothing you own does that job. "
+                                      "At this price it earns its place quickly.", "outfits": 1},
+          notes="Soft shoulder; wear it open over a knit or an oxford.", taggedBy="claude")),
+    ("olive-cord-blazer", "Olive corduroy sport coat", "layer", "sport coat", None, [("olive", "#5f6440")],
+     dict(material="needlecord", formality=3, warmth=3, pattern="texture", seasons=["autumn", "winter"],
+          occasions=["smart casual", "date night"], details=["patch pockets", "soft shoulder"], status="wishlist",
+          gapId="demo-g01", wishReq="find", wishNote="Price 150-220 €. Look at Demo Tailors, Field & Co",
+          notes="The sharper option: texture instead of a flat navy.", taggedBy="claude")),
+    ("ecru-knit", "Ecru fisherman knit", "layer", "crew-neck sweater", "sweater", [("ecru", "#e9e2d1")],
+     dict(material="wool", formality=2, warmth=4, pattern="texture", seasons=["autumn", "winter"],
+          occasions=["everyday", "outdoor"], details=["cable knit"], status="wishlist", listPrice=89,
+          source={"url": "https://example.com/products/ecru-fisherman-knit", "store": "example.com"})),
 ]
 
 
@@ -124,18 +142,21 @@ def build():
     items, photos = [], {}
     for n, (slug, name, cat, sub, draw, cols, x) in enumerate(ITEMS, 1):
         iid, pid = "demo-i%02d" % n, "demo-p%02d" % n
-        fn = "%02d-%s.svg" % (n, slug)
-        with open(os.path.join(IMG, fn), "w", encoding="utf-8", newline="\n") as f:
-            f.write(DRAW[draw](cols[0][1]))
-        photos[pid] = "demo/img/" + fn
         it = {"id": iid, "num": n, "name": name, "category": cat, "subcategory": sub,
               "colors": [{"name": c, "hex": h} for c, h in cols], "tags": [], "notes": "",
-              "photoIds": [pid], "photoInfo": {pid: {"kind": "render"}}, "mainId": pid,
-              "status": "active", "createdAt": NOW_MS - 400 * DAY, "updatedAt": NOW_MS}
+              "photoIds": [], "status": "active", "createdAt": NOW_MS - 400 * DAY, "updatedAt": NOW_MS}
+        if draw:  # no drawing = a candidate with no image yet (an idea from Claude): the app shows a colour swatch
+            fn = "%02d-%s.svg" % (n, slug)
+            with open(os.path.join(IMG, fn), "w", encoding="utf-8", newline="\n") as f:
+                f.write(DRAW[draw](cols[0][1]))
+            photos[pid] = "demo/img/" + fn
+            it.update({"photoIds": [pid], "photoInfo": {pid: {"kind": "render"}}, "mainId": pid})
         it.update({k: v for k, v in x.items() if k != "wears"})
         it["wears"] = [days_ago(d) for d in x.get("wears", [])]
         if "suggest" in it:
             it["suggest"]["at"] = NOW_MS - 3 * DAY
+        if "worth" in it:
+            it["worth"]["at"] = NOW_MS - 2 * DAY
         items.append(it)
 
     by = {it["name"]: it["id"] for it in items}
@@ -169,6 +190,11 @@ def build():
          "itemIds": ids("Navy crew-neck tee", "Navy chore jacket", "Stone chinos", "White leather sneakers"),
          "status": "active", "rating": 3, "occasions": ["everyday", "smart casual"], "seasons": ["spring", "autumn"],
          "notes": "", "wears": [days_ago(22)], "images": [], "cover": "board", "source": "manual"},
+        # a potential outfit: it uses the wishlist blazer, so it shows under Outfits → Potential until that is bought
+        {"id": "demo-o05", "num": 5, "name": "Blazer without the suit",
+         "itemIds": ids("White oxford shirt", "Navy unstructured wool blazer", "Stone chinos", "Dark brown suede boots"),
+         "status": "draft", "rating": 0, "occasions": ["office", "smart casual"], "seasons": ["spring", "autumn"],
+         "notes": "Blazer open, no tie, collar outside.", "wears": [], "images": [], "cover": "board", "source": "wishlist"},
     ]
     for o in outfits:
         o.setdefault("createdAt", NOW_MS - 120 * DAY)
