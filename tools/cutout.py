@@ -10,7 +10,7 @@ Writes <name>-cutout.webp next to each image (or into --out): lossy WebP with al
 small margin above and at the sides and a tight one under the feet, so every cut-out stands on the same floor line.
 The app draws it on the card with a soft floor shadow.
 
-The model (BiRefNet, about 1 GB) downloads on first use into %LOCALAPPDATA%/wardrobe-cutout/models
+The model (BiRefNet, about 1 GB) downloads on first use into C:/scripts/wardrobe-cutout/models on Windows
 (~/.cache/wardrobe-cutout/models elsewhere), or into U2NET_HOME when that is set. Runs on the CPU, ~15 s per image.
 """
 import argparse
@@ -23,8 +23,9 @@ from pathlib import Path
 def model_home() -> Path:
     if os.environ.get("U2NET_HOME"):
         return Path(os.environ["U2NET_HOME"])
-    base = os.environ.get("LOCALAPPDATA") or os.path.join(Path.home(), ".cache")
-    return Path(base) / "wardrobe-cutout" / "models"
+    # A visible folder on Windows rather than AppData, so a 1 GB download can't hide (README.txt sits beside it).
+    base = Path("C:/scripts") if os.name == "nt" else Path.home() / ".cache"
+    return base / "wardrobe-cutout" / "models"
 
 
 def main() -> int:
