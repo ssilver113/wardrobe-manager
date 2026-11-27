@@ -6,7 +6,8 @@ offline copy you open by double-clicking `index.html`.
 
 - **Closet**: every garment with a cut-out photo, colours, formality, warmth, seasons and occasions.
   Add an item with several photos (front, label, details); Claude describes it, picks the main
-  photo and crops it.
+  photo and crops it. Any image can be cropped in the app, or marked for Claude to take its
+  background off with `tools/cutout.py`.
 - **Outfits**: build them from your closet, from a photo of yourself, or ask the stylist for three
   ideas for an occasion and temperature.
 - **Gaps**: pieces worth buying, suggestions for what to retire, orphans and unworn items.

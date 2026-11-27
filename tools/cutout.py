@@ -2,7 +2,7 @@
 # requires-python = ">=3.10"
 # dependencies = ["rembg[cpu]>=2.0.60", "pillow>=10"]
 # ///
-"""Cut the person out of outfit renders (or photos): transparent background, trimmed to the person.
+"""Cut the person (or a garment) out of renders and photos: transparent background, trimmed to the subject.
 
     uv run tools/cutout.py IMAGE [IMAGE ...] [--out DIR] [--height 1600] [--model birefnet-general]
 

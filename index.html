@@ -320,6 +320,10 @@ details.dd[open] > summary::after{transform:translateY(1px) rotate(-135deg)}
 .mini.gal .t.sel::after{box-shadow:inset 0 0 0 2px var(--ink),inset 0 0 0 4px var(--bg)}
 .mini.gal .t .flat-t img{object-fit:contain}
 .gal .t .kb{position:absolute;top:4px;left:4px;max-width:calc(100% - 8px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 9px/1.5 Geist,system-ui,sans-serif;padding:0 5px;border-radius:6px;background:var(--solid);color:var(--ink);box-shadow:0 0 0 1px var(--line)}
+/* waiting for a background removal by Claude */
+.gal .t .qb{position:absolute;right:4px;bottom:4px;font:600 9px/1.5 Geist,system-ui,sans-serif;padding:0 5px;border-radius:6px;background:var(--ink);color:var(--bg)}
+.gal-note{margin:0;cursor:help}
+.gal-note[hidden]{display:none}
 .gal .flat-t{display:flex;flex-wrap:wrap;justify-content:center;align-content:center;gap:2px;width:72px;height:90px;padding:3px}
 .mini.gal .t .flat-t img,.gal .flat-t .swatch{width:calc(50% - 1px);height:calc(50% - 1px);object-fit:contain}
 .mini.gal .t .flat-t img:only-child{width:100%;height:100%}
@@ -344,9 +348,10 @@ details.dd[open] > summary::after{transform:translateY(1px) rotate(-135deg)}
 }
 .pv{display:grid;gap:8px}
 .pv[hidden]{display:none}
-.pv-img{background:var(--studio);box-shadow:inset 0 0 0 1px var(--tile-edge);border-radius:16px;display:grid;place-items:center;height:min(80vw,380px);overflow:hidden;padding:4%}
-.pv-img > img{width:100%;height:100%;object-fit:contain}
-.pv-img > .board{width:100%;height:100%;box-shadow:none;background:none}
+.pv-img{background:var(--studio);box-shadow:inset 0 0 0 1px var(--tile-edge);border-radius:16px;display:grid;place-items:center;overflow:hidden;padding:4%}
+/* the picked image at full panel width and its own height: the whole picture, as big as the panel allows */
+.pv-img > img{display:block;width:100%;height:auto}
+.pv-img > .board{width:100%;height:auto;box-shadow:none;background:none}
 .pv-img.pick{cursor:crosshair;box-shadow:0 0 0 2px var(--accent)}
 .pv-bar{justify-content:space-between;gap:8px}
 
@@ -924,10 +929,11 @@ function itemGal(i){
   if(i.cropId&&c&&own.includes(c.src)&&!own.includes(i.cropId)){own.splice(own.indexOf(c.src)+1,0,i.cropId);info[i.cropId]={kind:"crop",src:c.src,box:{x:c.x,y:c.y,w:c.w,h:c.h}};if(c.src===arr(i.photoIds)[0])legacy=i.cropId;}
   if(i.cutoutId&&!own.includes(i.cutoutId)){own.push(i.cutoutId);info[i.cutoutId]={kind:"cutout"};legacy=i.cutoutId;}
   if(!main||!own.includes(main)&&!refs.includes(main))main=legacy||own[0]||refs[0]||"";
-  return {own,refs,info,main};
+  /* req = images waiting for a background removal (cutReq, see CUT_TIP) */
+  return {own,refs,info,main,req:arr(i.cutReq).filter(k=>own.includes(k)||refs.includes(k))};
 }
 function galDoc(g){const ids=new Set(g.own.concat(g.refs)),info={};Object.keys(g.info).forEach(k=>{if(ids.has(k))info[k]=g.info[k];});
-  return {photoIds:g.own,refIds:g.refs,photoInfo:info,mainId:ids.has(g.main)?g.main:null,cutoutId:null,cropId:null,crop:null,updatedAt:Date.now()};}
+  return {photoIds:g.own,refIds:g.refs,photoInfo:info,mainId:ids.has(g.main)?g.main:null,cutReq:arr(g.req).filter(k=>ids.has(k)),cutoutId:null,cropId:null,crop:null,updatedAt:Date.now()};}
 /* the photos worth sending to Claude or Gemini: your own uncropped photos (the main one's source first), else the shop's, else the main image */
 function bestPhotos(i,n){
   const g=itemGal(i),src=(g.info[g.main]||{}).src||g.main,orig=g.own.filter(k=>!g.info[k]);
@@ -1338,19 +1344,29 @@ $("sheet-body").addEventListener("touchend",e=>{if(!navSw)return;const t=e.chang
 /* ---------- image gallery (item and outfit panels): thumbnails; tapping one opens a preview above them with its own actions ---------- */
 /* cfg.list() → [{id, kind (badge text, "" for none), img (url) | html, pv (preview html, optional)}], cfg.main() → id, cfg.acts(e, isMain) → [{act,label,title,danger,off}],
    cfg.onAct(act, e, button), cfg.onSelect() after the preview opens or closes */
-function galHtml(label){return '<div class="pv" hidden><div class="pv-img"></div><div class="row w pv-bar"><span class="small muted pv-k"></span><span class="row w pv-acts"></span></div></div><div class="mini gal" role="list" aria-label="'+esc(label||"Images")+'"></div>';}
+function galHtml(label){return '<div class="pv" hidden><div class="pv-img"></div><div class="row w pv-bar"><span class="small muted pv-k"></span><span class="row w pv-acts"></span></div></div><div class="mini gal" role="list" aria-label="'+esc(label||"Images")+'"></div><p class="small gal-note" hidden></p>';}
+/* background removal: the app can't run the cut-out tool, so "Remove background" puts the image id in the doc's cutReq
+   and Claude makes the cut-outs (tools/cutout.py) when the user says "process cut-outs" in Claude Code */
+const CUT_TIP='Waiting for Claude. In Claude Code, open the wardrobe manager project and say "process cut-outs". Claude takes the background off with the cut-out tool and adds the result right after this image, marked Cut-out. It does not become the main image by itself: press Make main on it if you want it.';
+const cutNote=n=>n?"✂ "+n+(n>1?" images are":" image is")+' waiting for a background removal. Say "process cut-outs" to Claude in Claude Code.':"";
+function cutActs(e,req,hasCut){
+  if(req)return [{act:"uncut",label:"Cancel background removal",title:CUT_TIP}];
+  if(hasCut)return [];
+  return [{act:"cut",label:"Remove background",title:"Ask Claude to take the background off this image. It is marked as waiting until you say \"process cut-outs\" to Claude in Claude Code; the cut-out then appears as a new image next to this one."}];
+}
 function mountGallery(box,cfg){
   let sel=null,shown=null;
-  const pv=box.querySelector(".pv"),pvImg=pv.querySelector(".pv-img"),strip=box.querySelector(".gal");
+  const pv=box.querySelector(".pv"),pvImg=pv.querySelector(".pv-img"),strip=box.querySelector(".gal"),gn=box.querySelector(".gal-note");
   const vis=e=>e.img?'<img src="'+e.img+'" alt="">':e.html;
   const draw=()=>{
     const L=cfg.list(),m=cfg.main();if(sel&&!L.some(e=>e.id===sel))sel=null;
-    strip.innerHTML=L.map((e,k)=>'<button type="button" role="listitem" class="t'+(e.id===m?" on":"")+(e.id===sel?" sel":"")+'" data-g="'+esc(e.id)+'" aria-pressed="'+(e.id===sel)+'" title="'+esc((e.kind||"Photo")+(e.id===m?" · main image":"")+". Tap to preview")+'">'+vis(e)+
-      (e.id===m?'<span class="lab">Main</span>':e.kind?'<span class="kb">'+esc(e.kind)+'</span>':"")+'</button>').join("")||'<span class="small muted">No images yet.</span>';
+    strip.innerHTML=L.map((e,k)=>'<button type="button" role="listitem" class="t'+(e.id===m?" on":"")+(e.id===sel?" sel":"")+'" data-g="'+esc(e.id)+'" aria-pressed="'+(e.id===sel)+'" title="'+esc((e.kind||"Photo")+(e.id===m?" · main image":"")+(e.req?" · waiting for a background removal":"")+". Tap to preview")+'">'+vis(e)+
+      (e.id===m?'<span class="lab">Main</span>':e.kind?'<span class="kb">'+esc(e.kind)+'</span>':"")+(e.req?'<span class="qb" title="'+esc(CUT_TIP)+'">✂ Waiting</span>':"")+'</button>').join("")||'<span class="small muted">No images yet.</span>';
+    const nq=L.filter(x=>x.req).length;gn.hidden=!nq;gn.textContent=cutNote(nq);gn.title=nq?CUT_TIP:"";
     const e=sel&&L.find(x=>x.id===sel);pv.hidden=!e;
     if(!e){shown=null;return;}
     if(shown!==e.id){pvImg.innerHTML=e.pv||vis(e);shown=e.id;}
-    pv.querySelector(".pv-k").textContent=[e.kind||"Photo",e.id===m?"main image":""].filter(Boolean).join(" · ");
+    pv.querySelector(".pv-k").textContent=[e.kind||"Photo",e.id===m?"main image":"",e.req?"waiting for a background removal":""].filter(Boolean).join(" · ");
     pv.querySelector(".pv-acts").innerHTML=OFF?"":cfg.acts(e,e.id===m).map(a=>'<button type="button" class="btn small'+(a.danger?" danger":"")+'" data-act="'+a.act+'"'+(a.title?' title="'+esc(a.title)+'"':"")+(a.off?" disabled":"")+'>'+esc(a.label)+'</button>').join("");
   };
   strip.addEventListener("click",ev=>{const b=ev.target.closest("[data-g]");if(!b)return;sel=sel===b.dataset.g?null:b.dataset.g;draw();
@@ -1406,7 +1422,7 @@ function openItem(id,navIds,selId,back){
     '<div class="f full imgs" id="i-imgs"><span class="tagline">Images</span>'+galHtml("Item images")+
       (OFF?"":'<div class="row w"><label class="btn small" for="i-addphoto" title="Add more photos of this piece: front, back, care label, details">Add photos</label><input type="file" id="i-addphoto" accept="image/*" multiple class="hidden">'+
       '<label class="btn small" for="i-addrender" title="Upload a clean product image of this piece that you generated in Gemini. It becomes the main image, so the closet looks cohesive.">Add Gemini render</label><input type="file" id="i-addrender" accept="image/*" multiple class="hidden"></div>')+
-      '<span class="small muted">Tap an image to preview, crop or remove it, or make it the main one. The main image is the one shown across the app.</span></div>'+
+      '<span class="small muted">Tap an image to see it full size, crop it, remove its background, take it off or make it the main one. The main image is the one shown across the app.</span></div>'+
     '<div class="full row w factions"><button class="btn primary" type="submit">'+(i.status==="draft"?"Approve":"Save")+'</button>'+
       (i.status==="draft"?'<button class="btn" type="button" id="i-keep" title="Save your edits but leave it in Needs review">Save, keep in review</button>':"")+
       ((canDescribe()&&bestPhotos(i).length)?'<button class="btn" type="button" id="i-tag" title="Claude reads your photos again (the uncropped originals) and refills the name, colours, material and other details, replacing the current ones. The images stay as they are.">Describe again</button>':"")+
@@ -1484,20 +1500,26 @@ function openItem(id,navIds,selId,back){
     /* images: changes save at once and redraw in place, so unsaved form edits survive */
     const save=async(next,msg)=>{try{await S.db.collection("items").doc(id).update(galDoc(next));Object.assign(g,next);
         const cur=Object.assign({},i,galDoc(g));hero.innerHTML=pic(cur);hero.classList.toggle("photo",rawPhoto(cur));gal.draw();fillSug();if(msg)toast(msg);return true;}catch(err){toast(errMsg(err));return false;}};
-    const copy=()=>({own:g.own.slice(),refs:g.refs.slice(),info:JSON.parse(JSON.stringify(g.info)),main:g.main});
+    const copy=()=>({own:g.own.slice(),refs:g.refs.slice(),info:JSON.parse(JSON.stringify(g.info)),main:g.main,req:g.req.slice()});
+    const SHOPK={crop:"Shop crop",cutout:"Shop cut-out"},cutsOf=k=>Object.keys(g.info).filter(c=>g.info[c].kind==="cutout"&&g.info[c].src===k);
     gal=mountGallery(root.querySelector("#i-imgs"),{
-      list:()=>g.own.map(k=>({id:k,kind:IKIND[(g.info[k]||{}).kind]||""})).concat(g.refs.map(k=>({id:k,kind:(g.info[k]||{}).kind==="crop"?"Shop crop":"Shop"}))).map(e=>Object.assign(e,{img:blob(e.id)})),
+      list:()=>g.own.map(k=>({id:k,kind:IKIND[(g.info[k]||{}).kind]||""})).concat(g.refs.map(k=>({id:k,kind:SHOPK[(g.info[k]||{}).kind]||"Shop"}))).map(e=>Object.assign(e,{img:blob(e.id),req:g.req.includes(e.id)})),
       main:()=>g.main,
       acts:(e,isMain)=>[
-        S.assets?{act:"crop",label:"Crop the photo",title:"Cut a tighter crop of this image. It is added as a new image; if this one is the main image, the crop takes its place."}:null,
-        {act:"main",label:isMain?"Main image":"Make main",title:"Show this image for the item everywhere: closet cards, outfit boards and this panel",off:isMain},
-        {act:"rm",label:"Remove",title:"Take this image off the item. Press twice to confirm.",danger:true}].filter(Boolean),
+        S.assets?{act:"crop",label:"Crop the photo",title:"Cut a tighter crop of this image. It is added as a new image; if this one is the main image, the crop takes its place."}:null]
+        .concat((g.info[e.id]||{}).kind==="cutout"?[]:cutActs(e,e.req,cutsOf(e.id).length>0))
+        .concat([{act:"main",label:isMain?"Main image":"Make main",title:"Show this image for the item everywhere: closet cards, outfit boards and this panel",off:isMain},
+        {act:"rm",label:"Remove",title:"Take this image off the item, with any cut-out made from it. Press twice to confirm.",danger:true}]).filter(Boolean),
       onAct:async(act,e,b)=>{
         if(act==="crop"){if(S.sheetDirty&&S.sheetDirty()){toast("Save or undo your edits first: cropping opens another screen.");return;}openCrop(id,e.id);return;}
         const n=copy();
         if(act==="main"){n.main=e.id;await save(n,"Main image changed.");return;}
-        if(act==="rm"){if(!armed(b))return;n.own=n.own.filter(k=>k!==e.id);n.refs=n.refs.filter(k=>k!==e.id);delete n.info[e.id];
-          if(n.main===e.id)n.main=n.own[0]||n.refs[0]||"";if(await save(n,n.own.length+n.refs.length?"Image removed.":"Image removed. The item has no images now."))gal.select(null);}
+        if(act==="cut"){n.req=n.req.concat(e.id);await save(n,'Marked for background removal. Say "process cut-outs" to Claude in Claude Code.');return;}
+        if(act==="uncut"){n.req=n.req.filter(k=>k!==e.id);await save(n,"Background removal cancelled.");return;}
+        /* an image's cut-outs go with it */
+        if(act==="rm"){if(!armed(b))return;const gone=new Set([e.id].concat(cutsOf(e.id)));
+          n.own=n.own.filter(k=>!gone.has(k));n.refs=n.refs.filter(k=>!gone.has(k));n.req=n.req.filter(k=>!gone.has(k));gone.forEach(k=>delete n.info[k]);
+          if(gone.has(n.main))n.main=n.own[0]||n.refs[0]||"";if(await save(n,n.own.length+n.refs.length?(gone.size>1?"Image and its cut-out removed.":"Image removed."):"Image removed. The item has no images now."))gal.select(null);}
       },
       onSelect:()=>{if(picking)stopPick();fillSug();}
     });
@@ -1522,15 +1544,34 @@ function openItem(id,navIds,selId,back){
 
 /* ---------- crop an item image into a new image: drag the box or its corners, or drag outside it to draw a new one ---------- */
 const CROP_PROMPT=`The photo shows one garment, pair of shoes or accessory. Return JSON only: {"crop": {"left","top","right","bottom"}}: the edges of a box around the WHOLE item, each a fraction 0-1 of the photo's width or height measured from the top-left corner. Include every part of it (sleeves, laces, hems) with a small margin.`;
+const CROP_PROMPT_OUTFIT=`The photo shows a person wearing an outfit. Return JSON only: {"crop": {"left","top","right","bottom"}}: the edges of a box around the WHOLE person from head to shoes, each a fraction 0-1 of the photo's width or height measured from the top-left corner. Include every part of the outfit (hat, bag, shoes) with a small margin.`;
+const rbox=b=>{const r=v=>Math.round(v*10000)/10000;return {x:r(b.x),y:r(b.y),w:r(b.w),h:r(b.h)};};
+/* outfit version of addCrop: a new {id, kind:"crop", src, box} image right after `after`; takes over the cover if `after` had it */
+async function addOutfitCrop(id,src,box,after){
+  const o=S.outfits.find(x=>x.id===id);if(!o)throw new Error("The outfit is gone.");
+  const b=await cropBlob(await fetchBlob(src),box),a=await S.assets.upload(b);
+  const im=outfitImages(o).slice(),k=im.findIndex(x=>x.id===after);
+  im.splice(k<0?im.length:k+1,0,{id:a.id,kind:"crop",src,box:rbox(box),at:Date.now()});
+  const d={images:im,updatedAt:Date.now()};if(coverOf(o)===after)d.cover=a.id;
+  await S.db.collection("outfits").doc(id).update(d);Object.assign(o,d);/* show it before the snapshot lands */
+  return a.id;
+}
+/* what the crop editor works on: an item's images, or an outfit's photos and renders (never its cut-outs or the flat-lay) */
+function cropSpot(type,id){
+  if(type==="outfit"){const o=S.outfits.find(x=>x.id===id);if(!o)return null;const im=outfitImages(o).filter(x=>!isCut(x)),get=k=>im.find(x=>x.id===k);
+    return {has:k=>!!get(k),inf:k=>get(k)||{},main:coverOf(o),back:sel=>openOutfit(id,null,sel),prompt:CROP_PROMPT_OUTFIT,add:(src,box,after)=>addOutfitCrop(id,src,box,after)};}
+  const i=itemById(id);if(!i)return null;const g=itemGal(i);
+  return {has:k=>g.own.includes(k)||g.refs.includes(k),inf:k=>g.info[k]||{},main:g.main,back:sel=>openItem(id,null,sel),prompt:CROP_PROMPT,add:(src,box,after)=>addCrop(id,g,src,box,null,after)};
+}
 /* imgId = the gallery image to crop. Re-cropping a crop opens the photo it was cut from, with its box, so the new crop can be wider too. */
-function openCrop(id,imgId){
-  const i=itemById(id);if(!i||!S.assets)return;const g=itemGal(i);
-  if(!imgId||!g.own.includes(imgId)&&!g.refs.includes(imgId))imgId=g.main;if(!imgId)return;
-  const inf=g.info[imgId]||{},fromSrc=inf.kind==="crop"&&inf.box&&(g.own.includes(inf.src)||g.refs.includes(inf.src));
+function openCrop(id,imgId,type){
+  const sp=cropSpot(type||"item",id);if(!sp||!S.assets)return;
+  if(!imgId||!sp.has(imgId))imgId=sp.main;if(!imgId||!sp.has(imgId))return;
+  const inf=sp.inf(imgId),fromSrc=inf.kind==="crop"&&inf.box&&sp.has(inf.src);
   const src=fromSrc?inf.src:imgId,c=fromSrc?inf.box:null;let box=c?{x:c.x,y:c.y,w:c.w,h:c.h}:{x:0,y:0,w:1,h:1};
-  const back=sel=>openItem(id,null,sel);
+  const back=sp.back;
   const html='<div class="crop-wrap"><div class="crop-stage" id="cr-stage"><img id="cr-img" src="'+blob(src)+'" alt="Photo to crop"><div class="crop-box" id="cr-box"><i data-h="nw"></i><i data-h="ne"></i><i data-h="sw"></i><i data-h="se"></i></div></div></div>'+
-    '<p class="small muted" style="margin:0">Drag the box or its corners. Drag outside it to draw a new box. The crop is added as a new image'+(g.main===imgId?" and becomes the main image":"")+'; the original stays.</p>'+
+    '<p class="small muted" style="margin:0">Drag the box or its corners. Drag outside it to draw a new box. The crop is added as a new image'+(sp.main===imgId?" and becomes the main image":"")+'; the original stays.</p>'+
     '<div class="row w"><button type="button" class="btn primary" id="cr-save">Save crop</button>'+
     (canDescribe()?'<button type="button" class="btn" id="cr-auto">Let Claude crop</button>':"")+
     '<button type="button" class="btn" id="cr-full">Reset box</button><button type="button" class="btn" id="cr-back">Back</button><span class="small muted" id="cr-prog"></span></div>';
@@ -1560,12 +1601,12 @@ function openCrop(id,imgId){
     root.querySelector("#cr-save").addEventListener("click",async()=>{
       if(box.w>0.98&&box.h>0.98){toast("Draw a smaller box first; this one covers the whole photo.");return;}
       busy(true);prog.textContent="Saving…";
-      try{const was=g.main===imgId,nid=await addCrop(id,g,src,box,null,imgId);toast(was?"Crop added and set as the main image.":"Crop added.");setTimeout(()=>back(nid),300);}
+      try{const was=sp.main===imgId,nid=await sp.add(src,box,imgId);toast(was?"Crop added and set as the main image.":"Crop added.");setTimeout(()=>back(nid),300);}
       catch(err){toast(errMsg(err));busy(false);prog.textContent="";}});
     root.querySelector("#cr-full").addEventListener("click",()=>{box={x:0,y:0,w:1,h:1};draw();});
     const au=root.querySelector("#cr-auto");
     if(au)au.addEventListener("click",async()=>{busy(true);prog.textContent="Claude is cropping…";
-      try{const v=await S.sample.json(CROP_PROMPT,{images:[await fetchBlob(src)],modelTier:"default"});const b=cleanBox(v&&v.crop,0.03);
+      try{const v=await S.sample.json(sp.prompt,{images:[await fetchBlob(src)],modelTier:"default"});const b=cleanBox(v&&v.crop,0.03);
         if(b){box=b;draw();prog.textContent="Check the box, then Save crop.";}else prog.textContent="Claude says the whole photo is fine.";}
       catch(err){prog.textContent="";toast(err&&err.code==="rate_limited"?"Claude is busy. Try again in a moment.":errMsg(err));}
       busy(false);});
@@ -1575,12 +1616,13 @@ function openCrop(id,imgId){
 /* ---------- outfits ---------- */
 /* outfit images {id, kind, at}: self-taken photos ("photo"), Gemini renders ("render") and cut-outs ("cutout", with src =
    the image it was cut from, listed right after it): the person without the backdrop, made by Claude with tools/cutout.py.
-   Legacy renderIds count as renders. */
+   Crops ("crop", with src and box like an item's) are cut in the app from a photo or render. Legacy renderIds count as renders.
+   cutReq = ids of images waiting for a background removal (see CUT_TIP). */
 function outfitImages(o){const im=arr(o&&o.images).filter(x=>x&&x.id);if(im.length||o&&o.images)return im;return arr(o&&o.renderIds).map(id=>({id,kind:"render"}));}
 function coverImg(o){if(o.cover==="board")return null;const im=outfitImages(o);return im.find(x=>x.id===o.cover)||im[0]||null;}
 function coverOf(o){const c=coverImg(o);return c?c.id:null;}
 const isCut=x=>!!x&&x.kind==="cutout";
-const KIND={photo:"📷 Photo",render:"✨ Render",cutout:"✂ Cut-out"};
+const KIND={photo:"📷 Photo",render:"✨ Render",cutout:"✂ Cut-out",crop:"Crop"};
 function boardHtml(o,big){
   const ci=coverImg(o),r=ci&&ci.id;
   if(r&&!big)return isCut(ci)?'<div class="board has-cut"><img src="'+blob(r)+'" alt="'+esc(o.name||"Outfit")+' on you" loading="lazy"></div>':
@@ -1832,9 +1874,9 @@ Each lens text: one to three sentences.`;
 }
 /* the outfit panel works like the item panel: the fields are a form saved with Save; the pieces (behind Edit pieces)
    and the images save on every tap and redraw in place, so unsaved form edits survive */
-function openOutfit(id,navIds){
+function openOutfit(id,navIds,selId){
   const o=S.outfits.find(x=>x.id===id);if(!o)return;setNav("outfit",id,navIds);S.sheetFor={type:"outfit",id};S.back=null;
-  const st={images:outfitImages(o),cover:o.cover,itemIds:arr(o.itemIds).slice(),formality:o.formality};
+  const st={images:outfitImages(o),cover:o.cover,itemIds:arr(o.itemIds).slice(),formality:o.formality,cutReq:arr(o.cutReq)};
   const cur=()=>Object.assign({},o,st);
   const pieces=()=>st.itemIds.map(itemById).filter(Boolean).sort(bySlot);
   const cov=()=>coverOf(cur());
@@ -1873,8 +1915,8 @@ function openOutfit(id,navIds){
       '<hr class="fsep full">'+
       '<div class="f full imgs" id="o-imgs"><span class="tagline">Images</span>'+galHtml("Outfit images")+
         (OFF?"":'<div class="row w"><label class="btn small" for="o-photo" title="Upload a photo of you wearing this outfit. Shows both the look and the fit.">Add my photo</label><input type="file" id="o-photo" accept="image/*" multiple class="hidden">'+
-        '<label class="btn small" for="o-render" title="Upload an on-body image of you in this outfit that you generated in Gemini. It is labelled as a render: good for judging the look, not the fit. Ask Claude to cut out the outfit renders to take away the backdrop.">Add Gemini render</label><input type="file" id="o-render" accept="image/*" multiple class="hidden"></div>')+
-        '<span class="small muted">Tap an image to preview it, remove it or make it the main one. The main image is the one shown on the outfit card.</span></div>'+
+        '<label class="btn small" for="o-render" title="Upload an on-body image of you in this outfit that you generated in Gemini. It is labelled as a render: good for judging the look, not the fit. Press Remove background on it to have Claude take away the backdrop.">Add Gemini render</label><input type="file" id="o-render" accept="image/*" multiple class="hidden"></div>')+
+        '<span class="small muted">Tap an image to see it full size, crop it, remove its background, take it off or make it the main one. The main image is the one shown on the outfit card.</span></div>'+
       '<div class="full row w factions"><button class="btn primary" type="submit">'+(ost==="draft"?"Approve":"Save")+'</button>'+
         (ost==="draft"?'<button class="btn" type="button" id="o-keep" title="Save your edits but leave it in Needs review">Save, keep in review</button>':"")+
         (OFF?"":'<button class="btn" id="o-review-go" type="button" title="Claude judges this outfit against your brief, your taste and an outside eye, and the fit if there is a photo of you in it. Honest, not flattering. Saved here.">'+(o.review?"Review again":"Ask review")+'</button>')+
@@ -1957,19 +1999,28 @@ function openOutfit(id,navIds){
         toast("Logged for the outfit and its pieces.");closeSheet();
       }catch(err){toast(errMsg(err));}
     });
+    const imgOf=k=>st.images.find(x=>x.id===k),cutsOf=k=>st.images.filter(x=>isCut(x)&&x.src===k).map(x=>x.id);
     const gal=mountGallery(root.querySelector("#o-imgs"),{
-      list:()=>st.images.map(x=>({id:x.id,kind:KIND[x.kind]||"Image",img:blob(x.id)})).concat([{id:"board",kind:"Flat-lay",html:'<span class="flat-t">'+pieces().slice(0,4).map(pic).join("")+'</span>',pv:boardHtml(cur(),true)}]),
+      list:()=>st.images.map(x=>({id:x.id,kind:KIND[x.kind]||"Image",img:blob(x.id),req:st.cutReq.includes(x.id)})).concat([{id:"board",kind:"Flat-lay",html:'<span class="flat-t">'+pieces().slice(0,4).map(pic).join("")+'</span>',pv:boardHtml(cur(),true)}]),
       main:()=>cov()||"board",
-      acts:(e,isMain)=>[{act:"main",label:isMain?"Main image":"Make main",title:e.id==="board"?"Show the flat-lay of the pieces for this outfit instead of a photo":"Show this image for the outfit on its card and at the top of this panel",off:isMain}]
-        .concat(e.id==="board"?[]:[{act:"rm",label:"Remove",title:"Take this image off the outfit. Press twice to confirm.",danger:true}]),
+      /* crop and background removal: your photos, renders and their crops; never the flat-lay or a cut-out */
+      acts:(e,isMain)=>{const x=imgOf(e.id),own=!!x&&!isCut(x);
+        return (own&&S.assets?[{act:"crop",label:"Crop",title:"Cut a tighter crop of this image. It is added as a new image; if this one is the main image, the crop takes its place."}]:[])
+        .concat(own?cutActs(e,e.req,cutsOf(e.id).length>0):[])
+        .concat([{act:"main",label:isMain?"Main image":"Make main",title:e.id==="board"?"Show the flat-lay of the pieces for this outfit instead of a photo":"Show this image for the outfit on its card and at the top of this panel",off:isMain}])
+        .concat(e.id==="board"?[]:[{act:"rm",label:"Remove",title:"Take this image off the outfit, with any cut-out made from it. Press twice to confirm.",danger:true}]);},
       onAct:async(act,e,b)=>{
+        if(act==="crop"){if(S.sheetDirty&&S.sheetDirty()){toast("Save or undo your edits first: cropping opens another screen.");return;}await q;Object.assign(o,{images:st.images,cover:st.cover,cutReq:st.cutReq});/* the crop screen reads o; the snapshot may not have landed yet */openCrop(id,e.id,"outfit");return;}
         if(act==="main"){await save({cover:e.id},"Main image changed.");return;}
-        /* a render's cut-outs go with it */
-        if(act==="rm"){if(!armed(b))return;const gone=new Set([e.id].concat(st.images.filter(x=>isCut(x)&&x.src===e.id).map(x=>x.id)));
-          const left=st.images.filter(x=>!gone.has(x.id)),d={images:left};if(gone.has(cov()))d.cover=left[0]?left[0].id:"board";
+        if(act==="cut"){await save({cutReq:st.cutReq.concat(e.id)},'Marked for background removal. Say "process cut-outs" to Claude in Claude Code.');return;}
+        if(act==="uncut"){await save({cutReq:st.cutReq.filter(k=>k!==e.id)},"Background removal cancelled.");return;}
+        /* an image's cut-outs go with it */
+        if(act==="rm"){if(!armed(b))return;const gone=new Set([e.id].concat(cutsOf(e.id)));
+          const left=st.images.filter(x=>!gone.has(x.id)),d={images:left,cutReq:st.cutReq.filter(k=>!gone.has(k))};if(gone.has(cov()))d.cover=left[0]?left[0].id:"board";
           if(await save(d,gone.size>1?"Image and its cut-out removed.":"Image removed."))gal.select(null);}
       }
     });
+    if(selId)gal.select(selId);
     const addImgs=async(files,kind)=>{const fs=[...files];if(!fs.length)return;
       try{const added=[];for(const f of fs){note("Uploading "+(added.length+1)+" of "+fs.length+"…");const up=await uploadImage(f);added.push({id:up.id,kind,at:Date.now()});}note("");
         const d={images:st.images.concat(added)};if(!cov()&&st.cover!=="board")d.cover=added[0].id;
