@@ -66,7 +66,7 @@ ITEMS = [
     ("white-oxford", "White oxford shirt", "top", "oxford shirt", "shirt", [("white", "#f4f4f0")],
      dict(brand="Demo Basics", size="M", material="100% cotton oxford", formality=3, warmth=2, pattern="solid",
           seasons=["spring", "summer", "autumn", "winter"], occasions=["office", "smart casual", "everyday"],
-          details=["button-down collar", "chest pocket"], price=45, purchased="2025-03", fit="regular, true to size", wears=[3, 10, 17, 31, 45])),
+          details=["button-down collar", "chest pocket"], price=45, purchased="2025-03", fit="regular, true to size", fav=True, wears=[3, 10, 17, 31, 45])),
     ("navy-tee", "Navy crew-neck tee", "top", "t-shirt", "tee", [("navy", "#1f2a44")],
      dict(brand="Demo Basics", size="M", material="heavy cotton jersey", formality=2, warmth=1, pattern="solid",
           seasons=["spring", "summer", "autumn"], occasions=["everyday", "travel", "outdoor"],

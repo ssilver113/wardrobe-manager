@@ -25,6 +25,7 @@ Images are stored by asset id; the page shows one at `/_blob/<id>` (offline: the
 | `seasons`, `occasions`, `details`, `tags`, `notes` | Lists and free text. `occasion-kept` in `tags` = never suggest retiring it. |
 | `status` | `active` (In rotation), `draft` (Needs review), `wishlist`, `retired`. |
 | `taggedBy` | `"claude"` when Claude filled it in. |
+| `fav` | Favourite: the star beside the name in the item panel; also shows on its closet card. |
 | `price`, `purchased` | Price **paid**, in your currency; month bought, `YYYY-MM`. |
 | `wears` | Dates worn, `YYYY-MM-DD`. |
 | `source` | Product page: `{url, store, sku, colorway}`. |
@@ -56,7 +57,7 @@ first; else the shop photos; else the main image (`bestPhotos` in `index.html`).
 | --- | --- |
 | `num`, `name`, `itemIds` | `itemIds` = the pieces. |
 | `status` | `draft` (Needs review), `active` (In rotation), `retired`. Older `idea` / `approved` / `favourite` are rewritten on load. |
-| `fav`, `rating` | Favourite star; 0-5. |
+| `fav`, `rating` | Favourite (the star beside the name in the outfit panel); 0-5. |
 | `occasions`, `seasons`, `notes`, `wears` | As on items. |
 | `retiredBy`, `prevStatus` | Retired because that item was retired; restoring the item puts it back to `prevStatus`. Retired by hand: `retiredBy: null`. |
 | `images` | `[{id, kind, at, src?, box?}]`, kind `photo` (you wearing it), `render`, `crop`, `cutout`. |

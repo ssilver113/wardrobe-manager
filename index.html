@@ -254,7 +254,6 @@ details.dd[open] > summary::after{transform:translateY(1px) rotate(-135deg)}
 .badge.wish{color:var(--accent)}
 .badge.retired{color:var(--muted)}
 .fav{color:var(--warn);margin-right:5px}
-.ofav[aria-pressed="true"]{color:var(--warn)}
 .mini .t.off{opacity:.45}
 .dots{display:flex;gap:3px}
 .dots i{width:7px;height:7px;border-radius:50%;background:var(--line)}
@@ -476,6 +475,15 @@ table.kv td:first-child{color:var(--muted);width:45%}
 .sheet .sh{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px 14px 6px 22px}
 .sheet .sh h2{margin:0;font:700 24px/1.1 var(--display);letter-spacing:.04em;text-transform:uppercase}
 .sh-t{display:grid;gap:3px;min-width:0}
+/* favourite: an outline star beside the title, filled when on; saves at once */
+.sh-tr{display:flex;align-items:center;gap:6px;min-width:0}
+.sh-fav{flex:none;width:34px;height:34px;margin:-4px 0;padding:0;border:0;border-radius:50%;background:none;display:grid;place-items:center;color:var(--muted);cursor:pointer;
+  transition:background-color .15s,color .15s,transform .16s var(--ease)}
+.sh-fav:hover{background:color-mix(in oklch,var(--ink) 7%,transparent);color:var(--ink)}
+.sh-fav:active{transform:scale(.86)}
+.sh-fav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
+.sh-fav[aria-pressed="true"],.sh-fav[aria-pressed="true"]:hover{color:var(--warn)}
+.sh-fav[aria-pressed="true"] svg{fill:currentColor}
 /* back to the outfit an item was opened from */
 .sh-back{justify-self:start;display:inline-flex;align-items:center;gap:4px;white-space:nowrap;margin:-4px 0 6px -8px;padding:5px 12px 5px 6px;border:0;border-radius:999px;cursor:pointer;
   background:color-mix(in oklch,var(--ink) 6%,transparent);color:var(--muted);font:600 13px/1 var(--display);letter-spacing:.05em;transition:background-color .15s,color .15s}
@@ -498,6 +506,12 @@ table.kv td:first-child{color:var(--muted);width:45%}
 .chint{display:block;margin-top:2px}
 .wore{gap:12px}
 .factions{margin-top:8px;padding-top:20px;border-top:1px solid var(--line)}
+/* item and outfit panels: the actions under the image, in groups (log a wear · status · Claude) split by hairlines.
+   Every group carries its hairline and gap on the left; the row starts 13px early and .pacts clips its left edge,
+   so a group that wraps to the start of a line shows no hairline (focus rings still show on the other sides). */
+.pacts{display:grid;gap:8px;clip-path:inset(-8px -8px -8px 0)}
+.pa-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 0;margin-left:-13px}
+.pa-g{display:flex;flex-wrap:wrap;gap:6px;padding:0 12px;border-left:1px solid var(--line)}
 .form label.f > span{font:600 13px/1 var(--display);letter-spacing:.06em;text-transform:uppercase}
 .hero{background:var(--studio);box-shadow:inset 0 0 0 1px var(--tile-edge);border-radius:18px;display:grid;place-items:center;height:min(80vw,420px);overflow:hidden;padding:6%}
 .hero .swatch{width:auto;height:40%;aspect-ratio:1}
@@ -822,7 +836,7 @@ table.kv td:first-child{color:var(--muted);width:45%}
 
 <div class="scrim" id="scrim"></div>
 <aside class="sheet" id="sheet" aria-hidden="true">
-  <div class="sh"><div class="sh-t"><button class="sh-back" id="sheet-back" type="button" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg><span id="sheet-back-t"></span></button><span class="sheet-id" id="sheet-id" hidden></span><h2 id="sheet-title"></h2></div><div class="sh-act"><div class="sh-nav" id="sheet-nav" hidden><button class="ib" id="nav-prev" type="button" aria-label="Previous" title="Previous (←)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button><span class="nav-pos" id="nav-pos" aria-live="polite"></span><button class="ib" id="nav-next" type="button" aria-label="Next" title="Next (→)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></div><button class="ib" id="sheet-close" type="button" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div></div>
+  <div class="sh"><div class="sh-t"><button class="sh-back" id="sheet-back" type="button" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg><span id="sheet-back-t"></span></button><span class="sheet-id" id="sheet-id" hidden></span><div class="sh-tr"><h2 id="sheet-title"></h2><button class="sh-fav w" id="sheet-fav" type="button" hidden aria-pressed="false" aria-label="Favourite" title="Favourite: a star shows on its card. Saves at once."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2l2.7 5.5 6 .9-4.35 4.25 1.03 6L12 17l-5.38 2.85 1.03-6L3.3 9.6l6-.9z"/></svg></button></div></div><div class="sh-act"><div class="sh-nav" id="sheet-nav" hidden><button class="ib" id="nav-prev" type="button" aria-label="Previous" title="Previous (←)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button><span class="nav-pos" id="nav-pos" aria-live="polite"></span><button class="ib" id="nav-next" type="button" aria-label="Next" title="Next (→)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></div><button class="ib" id="sheet-close" type="button" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div></div>
   <div class="sb" id="sheet-body"></div>
 </aside>
 <div class="toast" id="toast" role="status"></div>
@@ -1211,7 +1225,7 @@ function renderCloset(){
     const st=i.status||"active";
     const badge=st==="draft"?'<span class="badge draft">Review</span>':st==="wishlist"?'<span class="badge wish">Wishlist</span>':st==="retired"?'<span class="badge retired">Retired</span>':(i.suggest&&i.suggest.type==="retire")?'<span class="badge draft">Retire?</span>':"";
     const sub=i.subcategory||i.category||"";
-    return '<button type="button" class="card" data-item="'+esc(i.id)+'"><div class="ph">'+badge+idTag(i)+pic(i)+'</div><div class="meta"><span class="name">'+esc(i.name||"Untitled")+'</span><span class="sub">'+cdots(i)+'<span>'+esc(sub)+'</span></span></div></button>';
+    return '<button type="button" class="card" data-item="'+esc(i.id)+'"><div class="ph">'+badge+idTag(i)+pic(i)+'</div><div class="meta"><span class="name">'+favStar(i)+esc(i.name||"Untitled")+'</span><span class="sub">'+cdots(i)+'<span>'+esc(sub)+'</span></span></div></button>';
   }).join("");
   ddLabel("dd-occ",S.filters.occ,"Occasion");ddLabel("dd-season",S.filters.season,"Season");
   $("closet-empty").classList.toggle("hidden",!(S.ready.items&&S.items.length===0));
@@ -1398,9 +1412,14 @@ function openSheet(title,html,mount,tag){
   $("sheet-title").textContent=title;$("sheet-body").innerHTML=html;
   const sid=$("sheet-id");sid.textContent=tag||"";sid.hidden=!tag;
   $("scrim").classList.add("on");$("sheet").classList.add("on");$("sheet").setAttribute("aria-hidden","false");
-  $("sheet-nav").hidden=true;$("sheet-back").hidden=true;S.sheetDirty=null;
+  $("sheet-nav").hidden=true;$("sheet-back").hidden=true;$("sheet-fav").hidden=true;S.sheetDirty=null;S.favFn=null;
   $("sheet-body").scrollTop=0;if(mount)mount($("sheet-body"));
 }
+/* the star beside the title: fn(on) saves the favourite and returns true when it worked */
+function sheetFav(on,fn){const b=$("sheet-fav");b.hidden=false;b.setAttribute("aria-pressed",String(!!on));S.favFn=fn;}
+$("sheet-fav").addEventListener("click",async()=>{const b=$("sheet-fav"),fn=S.favFn;if(OFF||!fn||b.dataset.busy)return;
+  const f=b.getAttribute("aria-pressed")!=="true";b.dataset.busy="1";b.setAttribute("aria-pressed",String(f));
+  if(!await fn(f)&&S.favFn===fn)b.setAttribute("aria-pressed",String(!f));b.dataset.busy="";});
 function closeSheet(){$("scrim").classList.remove("on");$("sheet").classList.remove("on");$("sheet").setAttribute("aria-hidden","true");S.sheetFor=null;S.back=null;}
 /* S.back = {id, items, nav}: the outfit an item panel was opened from; kept while stepping through that outfit's pieces */
 function drawBack(){const b=S.back,o=b&&S.outfits.find(x=>x.id===b.id),el=$("sheet-back");el.hidden=!o;if(!o)return;
@@ -1494,7 +1513,18 @@ function openItem(id,navIds,selId,back){
   const wears=arr(i.wears).length,price=Number(i.price)||0;
   const cpw=price&&wears?(price/wears).toFixed(2)+" "+CUR+" per wear":price?"not worn yet":"add a price to see cost per wear";
   const wish=isWish(i),gap=wish&&gapById(i.gapId),pots=wish?potOf(i):[];
+  const ist=i.status||"active",grp=b=>b.filter(Boolean).length?'<div class="pa-g">'+b.join("")+'</div>':"";
+  /* actions under the image: log a wear · status · Claude. Save and Delete stay at the bottom of the form. */
+  const acts=[
+    wish?"":grp(['<button class="btn" id="i-wore" type="button" title="Log a wear for today on this piece">Wore it today</button>']),
+    grp([ist==="draft"?'<button class="btn primary" type="button" id="i-approve" title="Save your edits and move it into rotation">Approve</button>':"",
+      ist==="retired"?'<button class="btn" type="button" data-dec="restore" data-id="'+esc(i.id)+'" title="Move it back from Retired into your closet">Restore to rotation</button>':
+        wish?"":'<button class="btn" type="button" data-dec="retire" data-id="'+esc(i.id)+'" title="'+TIP.retire+'">Retire</button>']),
+    grp([((OFF||canDescribe())&&bestPhotos(i).length)?'<button class="btn" type="button" id="i-tag" title="Claude reads your photos again (the uncropped originals) and refills the name, colours, material and other details, replacing the current ones. The images stay as they are.">Describe again</button>':"",
+      (OFF||S.sample)?'<button class="btn" type="button" id="i-fix" title="Tell Claude what is wrong (for example the real colour) and review its proposed fix, optionally for the outfits that use it too">Fix with Claude</button>':""])].join("");
   const html='<div class="hero'+(rawPhoto(i)?" photo":"")+'">'+pic(i)+'</div>'+
+  '<div class="pacts">'+(acts?'<div class="pa-row w">'+acts+'</div>':"")+
+    (wish?"":'<span class="small muted">Worn '+wears+'× · last '+esc(lastWorn(i)||"never")+' · '+esc(cpw)+'</span>')+'</div>'+
   (wish?'<div class="sugg"><b>On your wishlist'+(gapLive(gap)?' for “'+esc(gap.name)+'”':"")+'</b>'+
       (i.wishReq?'<span class="small">⏳ '+esc(WREQ[i.wishReq]||"")+'</span>':"")+
       (i.worth&&i.worth.text?'<span class="small">'+worthHtml(i.worth)+' <b>Worth it?</b> '+esc(i.worth.text)+'</span>':
@@ -1502,8 +1532,7 @@ function openItem(id,navIds,selId,back){
       '<div class="row w"><button class="btn small primary" type="button" id="i-style" title="Claude builds up to 3 outfits with this piece from your closet (saved under Outfits → Potential) and judges whether it is worth buying">'+(pots.length?"Style it again":"Style it")+'</button>'+
       '<button class="btn small" type="button" id="i-bought" title="You bought it: it moves to your closet under Needs review, its outfits become normal drafts, and the gap can close">Bought it</button>'+
       (i.wishReq?'<button class="btn small" type="button" id="i-unreq" title="Claude won&#39;t look into this one">Cancel the request</button>':shop?"":
-        '<button class="btn small" type="button" id="i-find" title="Ask Claude to find where to buy this exact piece (or the closest match) the next time you say &quot;process the wishlist&quot; in Claude Code">Find where to buy</button>')+'</div></div>':
-  '<div class="row"><button class="btn w" id="i-wore" type="button" title="Log a wear for today on this piece">Wore it today</button><span class="small muted">Worn '+wears+'× · last '+esc(lastWorn(i)||"never")+' · '+esc(cpw)+'</span></div>')+
+        '<button class="btn small" type="button" id="i-find" title="Ask Claude to find where to buy this exact piece (or the closest match) the next time you say &quot;process the wishlist&quot; in Claude Code">Find where to buy</button>')+'</div></div>':"")+
   (i.suggest&&i.suggest.type==="retire"&&(i.status||"active")!=="retired"?'<div class="sugg"><b>Consider retiring</b><span class="small">'+esc(i.suggest.why||"")+'</span><div class="row w"><button class="btn small" type="button" data-dec="retire" data-id="'+esc(i.id)+'" title="'+TIP.retire+'">Retire</button><button class="btn small" type="button" data-dec="keep" data-id="'+esc(i.id)+'" title="'+TIP.keep+'">Keep for now</button></div></div>':"")+
   ((i.status||"active")==="retired"?'<div class="sugg"><b>Retired</b><span class="small">'+esc(i.retiredWhy||"Still logged; restore it any time.")+'</span></div>':"")+
   '<form class="form" id="i-form">'+
@@ -1540,12 +1569,8 @@ function openItem(id,navIds,selId,back){
       (wish?'<label class="btn small" for="i-addinspo" title="Add someone else&#39;s photo of this piece: an influencer, a model, a street shot or a screenshot. It is kept apart from your own photos, marked Inspo.">Add someone else&#39;s photo</label><input type="file" id="i-addinspo" accept="image/*" multiple class="hidden">':"")+'</div>')+
       '<span class="small muted">Tap an image to see it full size, crop it, remove its background, take it off or make it the main one. The main image is the one shown across the app.</span></div>'+
     (pots.length?'<div class="f full"><span class="tagline">Potential outfits · '+pots.length+'</span><div class="mini">'+pots.map(o=>'<button type="button" class="t" data-outfit="'+esc(o.id)+'" title="'+esc(o.name||"Outfit")+'">'+boardThumb(o)+'</button>').join("")+'</div><span class="small muted">Open one to see it with your clothes, and press Try on in Gemini to see it on you.</span></div>':"")+
-    '<div class="full row w factions"><button class="btn primary" type="submit">'+(i.status==="draft"?"Approve":"Save")+'</button>'+
-      (i.status==="draft"?'<button class="btn" type="button" id="i-keep" title="Save your edits but leave it in Needs review">Save, keep in review</button>':"")+
-      (((OFF||canDescribe())&&bestPhotos(i).length)?'<button class="btn" type="button" id="i-tag" title="Claude reads your photos again (the uncropped originals) and refills the name, colours, material and other details, replacing the current ones. The images stay as they are.">Describe again</button>':"")+
-      ((OFF||S.sample)?'<button class="btn" type="button" id="i-fix" title="Tell Claude what is wrong (for example the real colour) and review its proposed fix, optionally for the outfits that use it too">Fix with Claude</button>':"")+
-      (i.status==="retired"?'<button class="btn" type="button" data-dec="restore" data-id="'+esc(i.id)+'" title="Move it back from Retired into your closet">Restore to rotation</button>':
-        i.status==="wishlist"?"":'<button class="btn" type="button" data-dec="retire" data-id="'+esc(i.id)+'" title="'+TIP.retire+'">Retire</button>')+
+    '<div class="full row w factions">'+(ist==="draft"?'<button class="btn" type="submit" title="Save your edits but leave it in Needs review. Approve (under the image) moves it into rotation.">Save, keep in review</button>':
+        '<button class="btn primary" type="submit" title="Save your edits">Save</button>')+
       '<button class="btn danger" type="button" id="i-del" title="Remove this item from the app, along with any outfit that uses it. Press twice to confirm; Undo appears right after.">Delete</button></div>'+
   '</form>'+
   (wish?"":use.length?'<div><span class="tagline">In '+use.length+' outfit'+(use.length>1?"s":"")+'</span><div class="mini" style="margin-top:6px">'+use.map(o=>{const st=ostOf(o);return '<button type="button" class="t'+(st==="retired"?" off":"")+'" data-outfit="'+esc(o.id)+'" title="'+esc((o.name||"Outfit")+(st==="retired"?" (retired)":st==="draft"?" (needs review)":""))+'">'+boardThumb(o)+'</button>';}).join("")+'</div></div>':'<p class="small muted" style="margin:0">Not in any outfit yet.</p>')+
@@ -1584,8 +1609,11 @@ function openItem(id,navIds,selId,back){
     detEl.addEventListener("click",e=>{const b=e.target.closest("button");if(!b||OFF)return;det.delete(b.parentElement.dataset.d);drawDet();});
     detIn.addEventListener("keydown",e=>{if(e.key!=="Enter")return;e.preventDefault();const v=detIn.value.trim().toLowerCase().slice(0,30);if(v){det.add(v);detIn.value="";drawDet();}});
     const fx=root.querySelector("#i-fix");if(fx)fx.addEventListener("click",()=>openFix(id));
-    let keepDraft=false;const kb=root.querySelector("#i-keep");
-    if(kb)kb.addEventListener("click",()=>{keepDraft=true;fireSubmit(root.querySelector("#i-form"));});
+    /* Approve saves the form like Save and also moves a draft into rotation; Save (or Enter) keeps it in review */
+    let approve=false;const apB=root.querySelector("#i-approve");
+    if(apB)apB.addEventListener("click",()=>{if(OFF)return;approve=true;fireSubmit(root.querySelector("#i-form"));approve=false;});
+    sheetFav(isFav(i),async f=>{try{await S.db.collection("items").doc(id).update({fav:f,updatedAt:Date.now()});i.fav=f;
+      toast(f?"Marked as a favourite.":"No longer a favourite.");return true;}catch(err){toast(errMsg(err));return false;}});
     root.querySelector("#i-form").addEventListener("submit",async e=>{e.preventDefault();
       const pend=detIn.value.trim().toLowerCase();if(pend)det.add(pend.slice(0,30));
       const c1=root.querySelector("#i-c1").value,n1=root.querySelector("#i-n1").value.trim()||nameFor(c1);
@@ -1603,7 +1631,7 @@ function openItem(id,navIds,selId,back){
       else{const p=root.querySelector("#i-price").value;data.price=p===""?null:Number(p);data.purchased=root.querySelector("#i-bought").value;}
       const u=root.querySelector("#i-url").value.trim();
       if(!u)data.source=null;else if(!shop||u!==shop.url){if(!urlOk(u)){toast("The shop link should start with https://");return;}data.source={url:u,store:storeOf(u)};}
-      const approving=i.status==="draft"&&data.status==="draft"&&!keepDraft;if(approving)data.status="active";keepDraft=false;
+      const approving=i.status==="draft"&&data.status==="draft"&&approve;if(approving)data.status="active";
       try{await S.db.collection("items").doc(id).update(data);toast(approving?"Approved: now in rotation.":"Saved.");closeSheet();}catch(err){toast(errMsg(err));}
     });
     const wo=root.querySelector("#i-wore");
@@ -2025,11 +2053,16 @@ function openOutfit(id,navIds,selId){
   const sel=new Set(st.itemIds),hasPhoto=()=>st.images.some(x=>x.kind==="photo"),canMatch=!OFF&&S.sample&&S.canImg;
   const pHint=()=>sel.size<2?"An outfit needs at least two pieces.":"Tap a piece to add or remove it. Each tap saves.";
   const ost=ostOf(o),by=o.retiredBy&&itemById(o.retiredBy),wl=wishIn(o),pot=ost!=="retired"&&wl.length>0;
-  const favHtml=f=>'<span aria-hidden="true">'+(f?"★":"☆")+'</span> Favourite';
+  const odr=ost==="draft"&&!pot;
+  /* actions under the image: log a wear · status · Claude. Save and Delete stay at the bottom of the form. */
   const html='<div id="o-hero">'+heroHtml()+'</div>'+
-    '<div class="row w"><button class="btn w" id="o-wore" type="button" title="Log a wear for today on the outfit and on each of its pieces">Wore it today</button>'+
-      '<button class="btn w ofav" id="o-fav" type="button" aria-pressed="'+isFav(o)+'" title="Mark it as a favourite: a star shows on its card. Saves at once.">'+favHtml(isFav(o))+'</button>'+
-      '<span class="small muted" id="o-stats">'+esc(stats())+'</span></div>'+
+    '<div class="pacts"><div class="pa-row w">'+
+      '<div class="pa-g"><button class="btn" id="o-wore" type="button" title="Log a wear for today on the outfit and on each of its pieces">Wore it today</button></div>'+
+      '<div class="pa-g">'+(odr?'<button class="btn primary" type="button" id="o-approve" title="Save your edits and move it into rotation">Approve</button>':"")+
+        (ost==="retired"?'<button class="btn" type="button" id="o-restore" title="Move it back from Retired into rotation">Restore to rotation</button>':
+          '<button class="btn" type="button" id="o-retire" title="'+TIP.oretire+'">Retire</button>')+'</div>'+
+      '<div class="pa-g"><button class="btn" id="o-review-go" type="button" title="Claude judges this outfit against your brief, your taste and an outside eye, and the fit if there is a photo of you in it. Honest, not flattering. Saved here.">'+(o.review?"Review again":"Ask review")+'</button></div>'+
+    '</div><span class="small muted" id="o-stats">'+esc(stats())+'</span></div>'+
     (pot?'<div class="sugg"><b>Potential outfit</b><span class="small">It uses '+(wl.length>1?"wishlist pieces":"a wishlist piece")+' you don&#39;t own yet: '+esc(wl.map(i=>idLabel(i)+" "+(i.name||"")).join(", "))+'. It stays under Potential and moves to Needs review once you press Bought it on '+(wl.length>1?"them":"it")+'.</span></div>':"")+
     (ost==="draft"&&!pot?'<div class="sugg"><b>Needs review</b><span class="small">'+(o.source==="fix"?"Claude rethought this outfit after a fix to one of its pieces.":"Claude suggested this outfit.")+' Check it, then press Approve to move it into rotation.</span></div>':"")+
     (ost==="retired"?'<div class="sugg"><b>Retired</b><span class="small">'+(by?"Retired with "+esc(idLabel(by)+" "+(by.name||"a piece"))+". It comes back when you restore that piece.":"Still logged with its review and wears; restore it any time.")+'</span></div>':"")+
@@ -2051,11 +2084,8 @@ function openOutfit(id,navIds,selId){
         '<label class="btn small" for="o-render" title="Upload an on-body image of you in this outfit that you generated in Gemini. It is labelled as a render: good for judging the look, not the fit. Press Remove background on it to have Claude take away the backdrop.">Add Gemini render</label><input type="file" id="o-render" accept="image/*" multiple class="hidden"></div>')+
         '<div class="row"><button type="button" class="btn small" id="o-tryon" title="Get everything Gemini needs to render you in this outfit: a ready-made prompt, your reference photos and the pieces. Then upload the result with Add Gemini render.">Try on in Gemini</button></div>'+
         '<span class="small muted">Tap an image to see it full size, crop it, remove its background, take it off or make it the main one. The main image is the one shown on the outfit card.</span></div>'+
-      '<div class="full row w factions"><button class="btn primary" type="submit">'+(ost==="draft"&&!pot?"Approve":"Save")+'</button>'+
-        (ost==="draft"&&!pot?'<button class="btn" type="button" id="o-keep" title="Save your edits but leave it in Needs review">Save, keep in review</button>':"")+
-        ('<button class="btn" id="o-review-go" type="button" title="Claude judges this outfit against your brief, your taste and an outside eye, and the fit if there is a photo of you in it. Honest, not flattering. Saved here.">'+(o.review?"Review again":"Ask review")+'</button>')+
-        (ost==="retired"?'<button class="btn" type="button" id="o-restore" title="Move it back from Retired into rotation">Restore to rotation</button>':
-          '<button class="btn" type="button" id="o-retire" title="'+TIP.oretire+'">Retire</button>')+
+      '<div class="full row w factions">'+(odr?'<button class="btn" type="submit" title="Save your edits but leave it in Needs review. Approve (under the image) moves it into rotation.">Save, keep in review</button>':
+          '<button class="btn primary" type="submit" title="Save your edits">Save</button>')+
         '<button class="btn danger" id="o-del" type="button" title="Delete this outfit: it disappears from the app. Its pieces stay in your closet. Press twice to confirm; Undo appears right after.">Delete</button></div>'+
     '</form>';
   openSheet(o.name||"Outfit",html,root=>{
@@ -2088,21 +2118,20 @@ function openOutfit(id,navIds,selId){
         nt.textContent=(m.ids.length?(add.length?"Added "+add.length+" piece"+(add.length>1?"s":"")+" from your photo.":"Every piece Claude found is already in."):"No confident matches in your photo.")+(m.missing.length?" Not in your closet yet: "+m.missing.join(", ")+".":"");
       }catch(err){nt.textContent="Couldn't match: "+errMsg(err);}
       mb.disabled=false;mb.textContent="Find the pieces with Claude";});
-    let keepDraft=false;const kb=root.querySelector("#o-keep");
-    if(kb)kb.addEventListener("click",()=>{keepDraft=true;fireSubmit(root.querySelector("#o-form"));});
+    /* Approve saves the form like Save and also moves a draft into rotation; Save (or Enter) keeps it in review */
+    let approve=false;const apB=root.querySelector("#o-approve");
+    if(apB)apB.addEventListener("click",()=>{if(OFF)return;approve=true;fireSubmit(root.querySelector("#o-form"));approve=false;});
     root.querySelector("#o-form").addEventListener("submit",async e=>{e.preventDefault();if(OFF)return;
       const data={name:root.querySelector("#o-name").value.trim()||"Outfit",
         occasions:[...root.querySelectorAll('input[name="o-occ"]:checked')].map(x=>x.value),
         seasons:[...root.querySelectorAll('input[name="o-sea"]:checked')].map(x=>x.value),
         rating:Number(root.querySelector("#o-rate").value)||0,
         notes:root.querySelector("#o-notes").value.trim(),updatedAt:Date.now()};
-      const approving=ostOf(o)==="draft"&&!pot&&!keepDraft;keepDraft=false;
+      const approving=ostOf(o)==="draft"&&!pot&&approve;
       if(approving){if(sel.size<2){toast("An outfit needs at least two pieces.");return;}data.status="active";}
       try{await q;await S.db.collection("outfits").doc(id).update(data);toast(approving?"Approved: now in rotation.":"Saved.");closeSheet();}catch(err){toast(errMsg(err));}
     });
-    const favB=root.querySelector("#o-fav");
-    favB.addEventListener("click",async()=>{if(OFF)return;const f=favB.getAttribute("aria-pressed")!=="true";
-      if(await save({fav:f},f?"Marked as a favourite.":"No longer a favourite.")){o.fav=f;favB.setAttribute("aria-pressed",String(f));favB.innerHTML=favHtml(f);}});
+    sheetFav(isFav(o),async f=>{const ok=await save({fav:f},f?"Marked as a favourite.":"No longer a favourite.");if(ok)o.fav=f;return ok;});
     const retB=root.querySelector("#o-retire"),resB=root.querySelector("#o-restore");
     if(retB)retB.addEventListener("click",async()=>{const now=Date.now();
       try{await q;await S.db.collection("outfits").doc(id).update({status:"retired",prevStatus:ostOf(o),retiredBy:null,retiredAt:now,updatedAt:now});
