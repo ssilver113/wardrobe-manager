@@ -481,13 +481,13 @@ table.kv td:first-child{color:var(--muted);width:45%}
   box-shadow:inset 0 1px 0 var(--glass-hi),0 0 0 1px var(--glass-edge),0 30px 60px -24px rgba(0,0,0,.45);
   transform:translateX(calc(100% + 24px));visibility:hidden;transition:transform .42s var(--ease-sheet),visibility 0s .42s}
 .sheet.on{transform:none;visibility:visible;transition:transform .42s var(--ease-sheet)}
-.sheet .sh{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px 14px 6px 22px}
+.sheet .sh{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:20px 14px 8px 22px}
 .sheet .sh h2{margin:0;font:700 24px/1.1 var(--display);letter-spacing:.04em;text-transform:uppercase}
-.sh-t{display:grid;gap:3px;min-width:0}
+.sh-t{display:grid;gap:8px;min-width:0}
 /* favourite: an outline star after the id above the title, filled when on; saves at once */
 .sh-tr{display:flex;align-items:center;gap:2px;min-width:0}
 .sh-tr:not(:has(> :not([hidden]))){display:none}
-.sh-fav{flex:none;width:28px;height:28px;margin:-8px 0;padding:0;border:0;border-radius:50%;background:none;display:grid;place-items:center;color:var(--muted);cursor:pointer;
+.sh-fav{flex:none;width:28px;height:28px;margin:-8px 0;position:relative;top:-2px;padding:0;border:0;border-radius:50%;background:none;display:grid;place-items:center;color:var(--muted);cursor:pointer;
   transition:background-color .15s,color .15s,transform .16s var(--ease)}
 .sh-fav:hover{background:color-mix(in oklch,var(--ink) 7%,transparent);color:var(--ink)}
 .sh-fav:active{transform:scale(.86)}
