@@ -426,7 +426,7 @@ table.kv td:first-child{color:var(--muted);width:45%}
 .gap.p1 .h b::before{background:var(--bad)}
 .gap.p2 .h b::before{background:var(--warn)}
 .gap.p3 .h b::before{background:var(--good)}
-/* wishlist candidates: closet-style tiles inside a gap row or the Wishlist panel; the dashed tile adds one */
+/* wishlist items: closet-style tiles in the Wishlist panel; the dashed tile adds one */
 .grid.cands{grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:18px 14px;margin:8px 0 6px}
 .cands .card .name{font-size:13.5px}
 .cands .card .sub{font-size:12px}
@@ -441,8 +441,23 @@ table.kv td:first-child{color:var(--muted);width:45%}
 .wtabs{display:flex;gap:6px;flex-wrap:wrap}
 .tryon .mini .t{cursor:grab}
 .tryon textarea{min-height:190px;font-size:13px;line-height:1.5}
-.opt-c{display:grid;gap:6px}
-.opt-c .row{gap:8px}
+.c-gap{display:block;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* a gap's plan: the outfits from your closet the missing piece would complete */
+.plan{display:grid;gap:10px;margin:8px 0 4px}
+.plan-row{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap}
+.plan-row .mini{overflow:visible;flex-wrap:nowrap;gap:6px}
+.plan-row .mini .t{width:44px;height:55px;flex-basis:44px;border-radius:9px;padding:3px}
+.plan-row .plus{width:44px;height:55px;flex:0 0 44px;border:1.5px dashed color-mix(in oklch,var(--ink) 25%,transparent);border-radius:9px;display:grid;place-items:center;color:var(--muted);font-size:18px}
+.plan-row .pnote{flex:1 1 220px}
+/* options Claude found for a gap */
+.opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px;margin:8px 0 4px}
+.opt{display:grid;grid-template-columns:84px minmax(0,1fr);gap:12px;align-items:start;padding:10px;border-radius:var(--r-sm);background:color-mix(in oklch,var(--ink) 4%,transparent)}
+.opt .ph{width:84px;height:105px;background:var(--studio);border-radius:10px;overflow:hidden;display:grid;place-items:center;box-shadow:inset 0 0 0 1px var(--tile-edge)}
+.opt .ph img{width:100%;height:100%;object-fit:contain}
+.opt .body{display:grid;gap:4px;min-width:0}
+.opt .body b{font-weight:600;font-size:14px;line-height:1.3}
+.opt .row{gap:6px;margin-top:4px}
+.gap .wl a,.gap .wl button.lk{color:var(--ink);background:none;border:0;padding:0;font:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:color-mix(in oklch,var(--ink) 35%,transparent)}
 .links{display:flex;flex-wrap:wrap;gap:6px 12px}
 .links a{color:var(--ink);font-size:13px;text-decoration:underline;text-decoration-color:color-mix(in oklch,var(--ink) 35%,transparent)}
 .mini{display:flex;align-items:flex-start;gap:8px;overflow-x:auto;padding:2px}
@@ -721,7 +736,7 @@ table.kv td:first-child{color:var(--muted);width:45%}
       <div class="panel">
         <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:6px"><h2 style="margin:0">Shopping gaps</h2>
           <button class="btn w" type="button" id="reanalyze" title="Claude looks at the whole wardrobe again and proposes retirements, new gaps, and gaps your clothes already cover. Nothing changes until you accept a suggestion.">Re-analyze wardrobe</button></div>
-        <p class="muted small" style="margin:0 0 10px">Pieces that would unlock the most new outfits. Under each gap sit the candidates you are weighing: add one from a shop or influencer link, a photo, or ideas from Claude. Open a candidate to style it with your clothes and see if it is worth buying. Claude finds <span id="shop-links">real shop links</span> for links and ideas.</p>
+        <p class="muted small" style="margin:0 0 10px">Pieces that would unlock the most new outfits. Open <b>The plan</b> to see which outfits each one completes. <b>Find options</b> asks Claude to look for <span id="shop-links">real shop options</span>; add the ones you like to your wishlist.</p>
         <div id="gap-list" style="display:grid;gap:8px"></div>
         <details id="gap-closed" style="margin-top:10px" hidden><summary class="small">Closed gaps <span id="gap-closed-n"></span></summary><div id="gap-closed-list" style="display:grid;gap:8px;margin-top:8px"></div></details>
         <details class="w" style="margin-top:10px">
@@ -737,7 +752,7 @@ table.kv td:first-child{color:var(--muted);width:45%}
       </div>
       <div class="panel">
         <h2>Wishlist <span class="count" id="wish-count"></span></h2>
-        <p class="muted small" style="margin:0 0 4px">Pieces you are considering that don't belong to a gap. They also show in the Closet under Wishlist.</p>
+        <p class="muted small" style="margin:0 0 4px">Pieces you are considering, each optionally the fix for a gap. Open one to <b>Style it</b> with your clothes and see if it is worth buying. They also show in the Closet under Wishlist.</p>
         <div id="wish-list" class="grid shop cands"></div>
       </div>
       <div class="panel">
@@ -944,9 +959,12 @@ function outfitUse(){const m={};for(const o of S.outfits){if(ostOf(o)==="retired
 /* ---------- wishlist ----------
    A wishlist item (status "wishlist") is a candidate you might buy, for a gap (gapId) or on its own. listPrice = the shop's
    price now (price stays the price paid, set when you press Bought it). wishReq = work waiting for Claude in chat
-   ("process the wishlist"): "link" = a pasted shop or influencer link to read, "find" = an idea to find real products for.
+   ("process the wishlist"): "link" = a pasted shop or influencer link to read, "find" = find where to buy this exact piece.
    Someone else's photos of it (influencer, model, street) sit in refIds with photoInfo kind "inspo".
-   An outfit with a wishlist piece is a potential outfit: listed under Potential, never in rotation, until you buy the piece. */
+   An outfit with a wishlist piece is a potential outfit: listed under Potential, never in rotation, until you buy the piece.
+   Gaps are text: plan = {at, outfits:[{itemIds, note}]} (closet pieces the missing piece would complete), findReq = {at, note}
+   (waiting for Claude in chat: "find options"), options = [{id, name, brand, store, url, price, imageId, desc, sku, colorway,
+   tag, at, addedId}] (what Claude found; Add to wishlist turns one into a wishlist item and sets addedId). */
 const isWish=i=>!!i&&i.status==="wishlist";
 const wishIn=o=>arr(o&&o.itemIds).map(itemById).filter(isWish);
 const isPot=o=>wishIn(o).length>0;
@@ -954,20 +972,26 @@ const isPot=o=>wishIn(o).length>0;
 const otabOf=o=>{const s=ostOf(o);return s!=="retired"&&isPot(o)?"potential":s;};
 const gapById=id=>S.gaps.find(g=>g.id===id);
 const gapLive=g=>!!g&&["open","suggested"].includes(g.status||"open");
-/* candidates for a gap; null = the loose wishlist (no gap, or its gap is closed or gone) */
-function candidates(gid){return S.items.filter(i=>isWish(i)&&(gid?i.gapId===gid:!gapLive(gapById(i.gapId))))
-  .sort((a,b)=>(picId(b)?1:0)-(picId(a)?1:0)||(a.createdAt||0)-(b.createdAt||0));}
+/* wishlist items meant to fix a gap; no gid = the whole wishlist, grouped by gap (open gaps first) */
+function candidates(gid){const gr=i=>{const g=gapById(i.gapId);return gapLive(g)?S.gaps.indexOf(g):1e6;};
+  return S.items.filter(i=>isWish(i)&&(!gid||i.gapId===gid))
+    .sort((a,b)=>(gid?0:gr(a)-gr(b))||(a.createdAt||0)-(b.createdAt||0));}
 const potOf=i=>S.outfits.filter(o=>ostOf(o)!=="retired"&&arr(o.itemIds).includes(i.id));
-const WREQ={link:'Link waiting for Claude. In Claude Code, open the wardrobe manager project and say "process the wishlist": Claude reads the page (or the post), fills in the details and adds the shop photos. For an influencer or model post it also looks for 2-3 places to buy the piece.',
-  find:'Waiting for Claude to find where to buy it. Say "process the wishlist" to Claude in Claude Code: it searches shops for 2-3 real matches, adds the best as this candidate and the others next to it.'};
+const WREQ={link:'Link waiting for Claude. In Claude Code, open the wardrobe manager project and say "process the wishlist": Claude reads the page (or the post), fills in the details and adds the shop photos. For an influencer or model post it also looks for where to buy the piece.',
+  find:'Waiting for Claude to find where to buy it. Say "process the wishlist" to Claude in Claude Code: it searches shops for this exact piece (or the closest match) and fills in the shop, price and photos.'};
+const FREQ='Waiting for Claude. In Claude Code, open the wardrobe manager project and say "find options": Claude searches shops for 3-4 real pieces that fit this gap and lists them here with a photo, price and link.';
+/* a gap's planned outfits, keeping only pieces still in the closet */
+const planOf=g=>arr(g&&g.plan&&g.plan.outfits).map(p=>({itemIds:arr(p&&p.itemIds).filter(k=>{const x=itemById(k);return x&&x.status!=="retired"&&!isWish(x);}),note:String((p&&p.note)||"")})).filter(p=>p.itemIds.length);
+const optsOf=g=>arr(g&&g.options).filter(o=>o&&o.id&&o.name);
 const money=n=>{n=Number(n);return n>0?(Math.round(n*100)/100)+" "+CUR:"";};
 function worthHtml(w){const s=Math.round(Number(w&&w.score));if(!(s>=1&&s<=10))return "";return '<span class="worth '+(s>=7?"hi":s>=5?"mid":"lo")+'" title="Worth buying? '+esc(w.text||"")+'">'+s+'/10</span>';}
 function wishCard(i){
-  const n=potOf(i).length,shop=shopOf(i),meta=[money(i.listPrice),n?n+" outfit"+(n>1?"s":""):""].filter(Boolean);
+  const n=potOf(i).length,shop=shopOf(i),meta=[money(i.listPrice),n?n+" outfit"+(n>1?"s":""):""].filter(Boolean),g=gapById(i.gapId);
   return '<button type="button" class="card" data-item="'+esc(i.id)+'"><div class="ph">'+(i.wishReq?'<span class="badge wait" title="'+esc(WREQ[i.wishReq]||"")+'">Waiting</span>':"")+idTag(i)+pic(i)+'</div>'+
     '<div class="meta"><span class="name">'+esc(i.name||"Untitled")+'</span><span class="sub">'+cdots(i)+'<span>'+esc(shop?(shop.store||storeOf(shop.url)):i.subcategory||i.category||"")+'</span></span>'+
+    (gapLive(g)?'<span class="c-gap" title="The gap it would fix: '+esc(g.name)+'">For: '+esc(g.name)+'</span>':"")+
     ((meta.length||i.worth)?'<span class="c-meta">'+esc(meta.join(" · "))+(meta.length&&worthHtml(i.worth)?" · ":"")+worthHtml(i.worth)+'</span>':"")+'</div></button>';}
-const addTile=(gid,label)=>'<button type="button" class="card add-c w" data-addwish="'+esc(gid||"")+'" title="Add a candidate from a shop or influencer link, a photo, or ideas from Claude"><div class="ph" aria-hidden="true">+</div><div class="meta"><span class="name">'+esc(label)+'</span></div></button>';
+const addTile=(gid,label)=>'<button type="button" class="card add-c w" data-addwish="'+esc(gid||"")+'" title="Add a piece you are considering, from a shop or influencer link or a photo"><div class="ph" aria-hidden="true">+</div><div class="meta"><span class="name">'+esc(label)+'</span></div></button>';
 /* ---------- outfit upkeep (on every load; writes only what changed) ----------
    - older statuses are rewritten (above)
    - an outfit in rotation or in review that has a retired piece retires with it: retiredBy = that item, prevStatus = where it was
@@ -1477,8 +1501,8 @@ function openItem(id,navIds,selId,back){
         '<span class="small muted">Press <b>Style it</b>: Claude builds outfits with it from your closet and says whether it is worth buying.</span>')+
       '<div class="row w"><button class="btn small primary" type="button" id="i-style" title="Claude builds up to 3 outfits with this piece from your closet (saved under Outfits → Potential) and judges whether it is worth buying">'+(pots.length?"Style it again":"Style it")+'</button>'+
       '<button class="btn small" type="button" id="i-bought" title="You bought it: it moves to your closet under Needs review, its outfits become normal drafts, and the gap can close">Bought it</button>'+
-      (i.wishReq?'<button class="btn small" type="button" id="i-unreq" title="Claude won&#39;t process this candidate">Cancel the request</button>':
-        '<button class="btn small" type="button" id="i-find" title="Ask Claude to search shops for 2-3 places to buy this (or close matches) the next time you say &quot;process the wishlist&quot; in Claude Code">Find where to buy</button>')+'</div></div>':
+      (i.wishReq?'<button class="btn small" type="button" id="i-unreq" title="Claude won&#39;t look into this one">Cancel the request</button>':shop?"":
+        '<button class="btn small" type="button" id="i-find" title="Ask Claude to find where to buy this exact piece (or the closest match) the next time you say &quot;process the wishlist&quot; in Claude Code">Find where to buy</button>')+'</div></div>':
   '<div class="row"><button class="btn w" id="i-wore" type="button" title="Log a wear for today on this piece">Wore it today</button><span class="small muted">Worn '+wears+'× · last '+esc(lastWorn(i)||"never")+' · '+esc(cpw)+'</span></div>')+
   (i.suggest&&i.suggest.type==="retire"&&(i.status||"active")!=="retired"?'<div class="sugg"><b>Consider retiring</b><span class="small">'+esc(i.suggest.why||"")+'</span><div class="row w"><button class="btn small" type="button" data-dec="retire" data-id="'+esc(i.id)+'" title="'+TIP.retire+'">Retire</button><button class="btn small" type="button" data-dec="keep" data-id="'+esc(i.id)+'" title="'+TIP.keep+'">Keep for now</button></div></div>':"")+
   ((i.status||"active")==="retired"?'<div class="sugg"><b>Retired</b><span class="small">'+esc(i.retiredWhy||"Still logged; restore it any time.")+'</span></div>':"")+
@@ -1502,7 +1526,7 @@ function openItem(id,navIds,selId,back){
     '<div class="f full"><span class="tagline">Occasions</span>'+checkChips("i-occ",OCC,i.occasions)+'</div>'+
     '<hr class="fsep full">'+'<label class="f"><span>Status</span><select id="i-status">'+optList(["active","draft","wishlist","retired"],i.status||"active",["In rotation","Needs review","Wishlist","Retired"])+'</select></label>'+
     (wish?'<label class="f"><span>Shop price '+esc(CUR)+'</span><input type="number" id="i-lprice" min="0" step="0.01" value="'+esc(i.listPrice??"")+'"></label>'+
-      '<label class="f"><span>For gap</span><select id="i-gap"><option value="">None: just the wishlist</option>'+S.gaps.filter(g=>gapLive(g)||g.id===i.gapId).map(g=>'<option value="'+esc(g.id)+'"'+(g.id===i.gapId?" selected":"")+'>'+esc(g.name)+'</option>').join("")+'</select></label>':
+      '<label class="f"><span>Fixes gap</span><select id="i-gap"><option value="">No gap</option>'+S.gaps.filter(g=>gapLive(g)||g.id===i.gapId).map(g=>'<option value="'+esc(g.id)+'"'+(g.id===i.gapId?" selected":"")+'>'+esc(g.name)+'</option>').join("")+'</select></label>':
     '<label class="f"><span>Price paid '+esc(CUR)+'</span><input type="number" id="i-price" min="0" step="0.01" value="'+esc(i.price??"")+'"></label>'+
     '<label class="f"><span>Bought</span><input type="month" id="i-bought" value="'+esc(i.purchased||"")+'"></label>')+
     '<label class="f"><span>Fit</span><input type="text" id="i-fit" value="'+esc(i.fit)+'" placeholder="slim, true to size"></label>'+
@@ -1775,7 +1799,7 @@ function renderOutfits(){
   if(none)$("outfit-none").textContent=n!=null?"No outfit #"+String(n).padStart(3,"0")+".":
     (inTab?"No outfits match these filters"+(ost==="all"?"":" under "+O_TABS.find(t=>t[0]===ost)[1])+".":
     ost==="active"?(drafts?"Nothing in rotation yet. Approve outfits under Needs review to move them here.":"Nothing in rotation yet."):
-    ost==="draft"?"Nothing waiting for review.":ost==="potential"?"No potential outfits yet. Open a wishlist candidate on the Shopping page and press Style it: Claude builds outfits with it from your closet.":ost==="retired"?"No retired outfits.":"No outfits.");
+    ost==="draft"?"Nothing waiting for review.":ost==="potential"?"No potential outfits yet. Open a wishlist item on the Shopping page and press Style it: Claude builds outfits with it from your closet.":ost==="retired"?"No retired outfits.":"No outfits.");
   renderStage();
 }
 /* ---------- Outfits Preview: the picked outfit large on a stage beside the list (phone: above a sideways strip).
@@ -2438,8 +2462,9 @@ Rules: ${KEEP_RULES?KEEP_RULES+" ":""}Items tagged occasion-kept are kept for a 
 Style brief: ${brief}
 Wardrobe: ${JSON.stringify(inv)}
 Open gaps: ${JSON.stringify(gaps)}
-Return JSON only: {"retire":[{"id":"item id","why":"one specific sentence"}],"gaps":[{"name":"specific piece","why":"one sentence on what it fixes","priority":1,"unlocks":6,"budget":100}],"covered":[{"gapId":"gap id","itemIds":["item id"],"why":"one sentence"}],"summary":"two sentences on the state of the wardrobe"}
-At most 10 retire suggestions, at most 4 new gaps (none that duplicate an open gap), covered only when existing items genuinely fill an open gap.`;
+Return JSON only: {"retire":[{"id":"item id","why":"one specific sentence"}],"gaps":[{"name":"specific piece","why":"one sentence on what it fixes","priority":1,"budget":100,"plan":[{"itemIds":["item id","item id"],"note":"one short sentence: the look, and the occasion"}]}],"covered":[{"gapId":"gap id","itemIds":["item id"],"why":"one sentence"}],"summary":"two sentences on the state of the wardrobe"}
+At most 10 retire suggestions, at most 4 new gaps (none that duplicate an open gap), covered only when existing items genuinely fill an open gap.
+${PLAN_RULE}`;
     const v=await S.sample.json(prompt,{modelTier:"default"});
     const ids=new Set(S.items.map(i=>i.id)),gids=new Set(S.gaps.map(g=>g.id));
     const ret=arr(v&&v.retire).filter(r=>r&&ids.has(r.id)).slice(0,10);
@@ -2448,7 +2473,8 @@ At most 10 retire suggestions, at most 4 new gaps (none that duplicate an open g
     let n=0;
     for(const r of ret){const it=itemById(r.id);if(!it||arr(it.tags).includes("occasion-kept")||it.status==="retired")continue;
       await S.db.collection("items").doc(r.id).update({suggest:{type:"retire",why:String(r.why||"").slice(0,240),by:"reanalyze",at:now},updatedAt:now});n++;}
-    for(const g of ng)await S.db.collection("gaps").doc().set({name:String(g.name).slice(0,100),why:String(g.why||"").slice(0,300),priority:Math.min(3,Math.max(1,Number(g.priority)||2)),unlocks:Number(g.unlocks)||null,budget:Number(g.budget)||null,links:[],status:"suggested",source:"reanalyze",createdAt:now,updatedAt:now});
+    for(const g of ng){const pl=cleanPlan(g.plan,now);
+      await S.db.collection("gaps").doc().set({name:String(g.name).slice(0,100),why:String(g.why||"").slice(0,300),priority:Math.min(3,Math.max(1,Number(g.priority)||2)),unlocks:pl?pl.outfits.length:Number(g.unlocks)||null,plan:pl,budget:Number(g.budget)||null,links:[],status:"suggested",source:"reanalyze",createdAt:now,updatedAt:now});}
     for(const c of cov)await S.db.collection("gaps").doc(c.gapId).update({suggestCover:{itemIds:arr(c.itemIds).filter(x=>ids.has(x)),why:String(c.why||"").slice(0,240),at:now},updatedAt:now});
     const summary=String((v&&v.summary)||"").slice(0,400);
     await S.db.doc("meta/profile").update({lastReanalysis:{at:now,summary,retire:n,gaps:ng.length,covered:cov.length}});
@@ -2466,18 +2492,27 @@ function renderGaps(){
   const GST={suggested:"suggested",open:"open",bought:"bought",covered:"covered",dropped:"not needed"};
   const row=g=>{
     const st=g.status||"open",live=gapLive(g),cs=live?candidates(g.id):[],bought=g.boughtId&&itemById(g.boughtId);
+    const pl=planOf(g),opts=live?optsOf(g):[],n=pl.length||Number(g.unlocks)||0,gid=esc(g.id);
     const links=arr(g.links).filter(l=>l&&urlOk(l.url)).map(l=>'<a href="'+esc(l.url)+'" target="_blank" rel="noopener noreferrer">'+esc(l.label||"Link")+(l.price?" · "+esc(l.price):"")+'</a>').join("");
-    return '<div class="gap p'+pri(g)+'"'+(live?"":' style="opacity:.6"')+'><div class="h"><b>'+esc(g.name)+'</b><span class="small muted">'+(g.unlocks?esc(g.unlocks)+" new outfits · ":"")+(g.budget?"≤ "+esc(g.budget)+" "+esc(CUR)+" · ":"")+(cs.length?cs.length+" candidate"+(cs.length>1?"s":"")+" · ":"")+esc(GST[st]||st)+'</span></div>'+
+    return '<div class="gap p'+pri(g)+'"'+(live?"":' style="opacity:.6"')+'><div class="h"><b>'+esc(g.name)+'</b><span class="small muted">'+(n?n+" new outfit"+(n>1?"s":"")+" · ":"")+(g.budget?"≤ "+esc(g.budget)+" "+esc(CUR)+" · ":"")+esc(GST[st]||st)+'</span></div>'+
       (g.why?'<span class="small">'+esc(g.why)+'</span>':"")+(links?'<div class="links">'+links+'</div>':"")+
+      (cs.length?'<span class="small wl">On the wishlist: '+cs.map(i=>'<button type="button" class="lk" data-item="'+esc(i.id)+'" title="Open it">'+esc((idLabel(i)+" "+(i.name||"Untitled")).trim())+'</button>').join(", ")+'</span>':"")+
       (bought?'<div class="row" style="gap:10px"><div class="mini"><button type="button" class="t" data-item="'+esc(bought.id)+'" title="'+esc(bought.name)+'">'+pic(bought)+'</button></div><span class="small muted">Bought: '+esc(idLabel(bought)+" "+(bought.name||""))+'</span></div>':"")+
-      (st==="open"?'<div class="grid shop cands">'+cs.map(wishCard).join("")+addTile(g.id,cs.length?"Add another":"Add a candidate")+'</div>':"")+
+      (pl.length?'<details><summary class="small">The plan: '+pl.length+' outfit'+(pl.length>1?"s":"")+' it completes</summary><div class="plan">'+
+        pl.map(p=>'<div class="plan-row"><div class="mini">'+p.itemIds.map(itemById).sort(bySlot).map(i=>'<button type="button" class="t" data-item="'+esc(i.id)+'" title="'+esc(idLabel(i)+" "+i.name)+'">'+pic(i)+'</button>').join("")+
+          '<span class="plus" title="Plus the missing piece: '+esc(g.name)+'" aria-label="plus the missing piece">+</span></div>'+(p.note?'<span class="small pnote">'+esc(p.note)+'</span>':"")+'</div>').join("")+
+        (g.plan&&g.plan.at?'<span class="small muted">Worked out '+esc(localIso(new Date(g.plan.at)).slice(0,10))+'.</span>':"")+'</div></details>':"")+
+      (live&&g.findReq?'<div class="sugg"><span class="small">⏳ '+esc(FREQ)+(g.findReq.note?' Your note: “'+esc(g.findReq.note)+'”':"")+'</span><div class="row w"><button class="btn small" type="button" data-gfindx="'+gid+'" title="Claude won&#39;t look for options for this gap">Cancel the request</button></div></div>':"")+
+      (opts.length?'<details open><summary class="small">Options Claude found ('+opts.length+')</summary><div class="opts">'+opts.map(o=>optCard(g,o)).join("")+'</div></details>':"")+
       (g.suggestCover&&st==="open"?'<div class="sugg"><span class="small"><b>You may already have this:</b> '+esc(g.suggestCover.why||"")+'</span><div class="mini">'+arr(g.suggestCover.itemIds).map(itemById).filter(Boolean).map(i=>'<span class="t" title="'+esc(i.name)+'">'+pic(i)+'</span>').join("")+'</div><div class="row w"><button class="btn small" data-gap="'+esc(g.id)+'" data-st="covered" type="button" title="A piece you own already does this job: close the gap">Yes, close it</button><button class="btn small" data-gap="'+esc(g.id)+'" data-st="open" data-clear="1" type="button" title="Keep the gap open and drop this suggestion">No, still need it</button></div></div>':"")+
-      '<div class="row w">'+(st==="suggested"?'<button class="btn small" data-gap="'+esc(g.id)+'" data-st="open" type="button" title="Accept Claude&#39;s suggestion into your shopping gaps">Add to gaps</button><button class="btn small" data-gap="'+esc(g.id)+'" data-st="dropped" type="button" title="Throw this suggestion away">Dismiss</button>':st==="open"?'<button class="btn small" data-gap="'+esc(g.id)+'" data-st="bought" type="button" title="'+(cs.length?"Close the gap as bought. To log what you bought, open its candidate and press Bought it there instead.":"Close the gap as bought. Add the new piece to your closet separately.")+'">Bought it</button><button class="btn small" data-gap="'+esc(g.id)+'" data-st="dropped" type="button" title="Close the gap without buying anything. Its candidates move to the Wishlist below.">Not needed</button>':'<button class="btn small" data-gap="'+esc(g.id)+'" data-st="open" type="button" title="Put it back on the open list">Reopen</button>')+'</div></div>';
+      '<div class="row w">'+(st==="suggested"?'<button class="btn small" data-gap="'+esc(g.id)+'" data-st="open" type="button" title="Accept Claude&#39;s suggestion into your shopping gaps">Add to gaps</button><button class="btn small" data-gap="'+esc(g.id)+'" data-st="dropped" type="button" title="Throw this suggestion away">Dismiss</button>':st==="open"?(g.findReq?"":'<button class="btn small primary" data-gfind="'+gid+'" type="button" title="Ask Claude to search shops for 3-4 real pieces that fit this gap. They show up here with a photo, price and link; add the ones you like to your wishlist.">'+(opts.length?"Find more options":"Find options")+'</button>')+
+        '<button class="btn small" data-gplan="'+gid+'" type="button" title="Claude works out which outfits from your closet this piece would complete">'+(pl.length?"Redo the plan":"Work out the plan")+'</button>'+
+        '<button class="btn small" data-gap="'+gid+'" data-st="bought" type="button" title="'+(cs.length?"Close the gap as bought. To log what you bought, open its wishlist item and press Bought it there instead.":"Close the gap as bought. Add the new piece to your closet separately.")+'">Bought it</button><button class="btn small" data-gap="'+gid+'" data-st="dropped" type="button" title="Close the gap without buying anything. Its wishlist items stay on the wishlist.">Not needed</button>':'<button class="btn small" data-gap="'+esc(g.id)+'" data-st="open" type="button" title="Put it back on the open list">Reopen</button>')+'</div></div>';
   };
   const liveG=list.filter(gapLive),closed=list.filter(g=>!gapLive(g));
   $("gap-list").innerHTML=liveG.length?liveG.map(row).join(""):'<p class="small muted" style="margin:0">'+(closed.length?"No open gaps. Re-analyze the wardrobe for new ideas, or add one yourself below.":"None yet. Once the closet has most of your clothes, press Re-analyze wardrobe or ask Claude in chat for a gap analysis.")+'</p>';
   $("gap-closed").hidden=!closed.length;$("gap-closed-n").textContent="("+closed.length+")";$("gap-closed-list").innerHTML=closed.map(row).join("");
-  const wl=candidates(null);$("wish-count").textContent=wl.length?"("+wl.length+")":"";
+  const wl=candidates();$("wish-count").textContent=wl.length?"("+wl.length+")":"";
   $("wish-list").innerHTML=wl.map(wishCard).join("")+addTile("","Add to wishlist");
   const use=outfitUse();
   const orph=active().filter(i=>(use[i.id]||0)<2);
@@ -2487,12 +2522,85 @@ function renderGaps(){
   const unw=tracked?active().filter(i=>old(i)&&daysAgo(lastWorn(i))>90):[];
   $("unworn").innerHTML=unw.length?unw.map(i=>'<button type="button" class="t" data-item="'+esc(i.id)+'" title="'+esc(i.name)+'">'+pic(i)+'</button>').join(""):'<span class="small muted">'+(tracked?"None.":"Not enough wear history yet.")+'</span>';
 }
-["gap-list","gap-closed-list"].forEach(k=>$(k).addEventListener("click",async e=>{const b=e.target.closest("[data-gap]");if(!b||OFF)return;const d={status:b.dataset.st,updatedAt:Date.now()};if(b.dataset.clear||b.dataset.st==="covered")d.suggestCover=null;try{await S.db.collection("gaps").doc(b.dataset.gap).update(d);}catch(err){toast(errMsg(err));}}));
+["gap-list","gap-closed-list"].forEach(k=>$(k).addEventListener("click",async e=>{
+  if(OFF)return;const x=e.target.closest("[data-gfind],[data-gfindx],[data-gplan],[data-optadd],[data-optdrop]");
+  if(x){const d=x.dataset;
+    if(d.gfind)openFindOptions(d.gfind);
+    else if(d.gplan)planGap(d.gplan,x);
+    else if(d.optadd)addOption(d.optadd,d.opt,x);
+    else if(d.optdrop)dropOption(d.optdrop,d.opt,x);
+    else if(d.gfindx){try{await S.db.collection("gaps").doc(d.gfindx).update({findReq:null,updatedAt:Date.now()});toast("Request cancelled.");}catch(err){toast(errMsg(err));}}
+    return;}
+  const b=e.target.closest("[data-gap]");if(!b)return;const d={status:b.dataset.st,updatedAt:Date.now()};if(b.dataset.clear||b.dataset.st==="covered")d.suggestCover=null;if(!["open","suggested"].includes(d.status))d.findReq=null;try{await S.db.collection("gaps").doc(b.dataset.gap).update(d);}catch(err){toast(errMsg(err));}}));
+/* one option Claude found for a gap */
+function optCard(g,o){
+  const added=o.addedId&&itemById(o.addedId),url=urlOk(o.url)?o.url:"",p=Number(o.price)||0,over=p&&g.budget&&p>Number(g.budget)*1.1;
+  const img=o.imageId?'<img src="'+esc(blob(o.imageId))+'" alt="'+esc(o.name)+'" loading="lazy">':'<span class="small muted">No photo</span>';
+  return '<div class="opt">'+(url?'<a class="ph" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer" title="Open it in the shop">'+img+'</a>':'<div class="ph">'+img+'</div>')+
+    '<div class="body"><b>'+esc(o.name)+'</b><span class="small muted">'+esc([o.brand,o.store||storeOf(url)].filter(Boolean).join(" · "))+'</span>'+
+    (p?'<span class="c-meta"><b>'+esc(money(p))+'</b>'+(over?" · over budget":"")+'</span>':"")+
+    (o.desc?'<span class="small">'+esc(o.desc)+'</span>':"")+
+    '<div class="row">'+(url?'<a class="btn small" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">Shop ↗</a>':"")+
+    (added?'<button type="button" class="btn small" data-item="'+esc(added.id)+'" title="Open it on your wishlist">On your wishlist ✓</button>':
+      '<span class="w" style="display:contents"><button type="button" class="btn small primary" data-optadd="'+esc(g.id)+'" data-opt="'+esc(o.id)+'" title="Add it to your wishlist as the fix for this gap, with its photo, price and link. Then open it and press Style it.">Add to wishlist</button>'+
+      '<button type="button" class="btn small" data-optdrop="'+esc(g.id)+'" data-opt="'+esc(o.id)+'" title="Remove this option from the list">Dismiss</button></span>')+'</div></div></div>';}
+async function addOption(gid,oid,btn){
+  const g=gapById(gid),o=optsOf(g).find(x=>x.id===oid);if(!g||!o||!S.db)return;btn.disabled=true;
+  try{const tg=o.tag&&typeof o.tag==="object"?o.tag:{},t=cleanTag(Object.assign({},tg,{name:o.name}));
+    const id=await newWish(Object.assign(t,{name:String(o.name).slice(0,80),brand:String(o.brand||tg.brand||"").slice(0,40),details:arr(tg.details).map(d=>String(d).toLowerCase().slice(0,30)).slice(0,6),
+      gapId:gid,listPrice:Number(o.price)||null,source:urlOk(o.url)?{url:o.url,store:o.store||storeOf(o.url),sku:o.sku||"",colorway:o.colorway||""}:null,
+      refIds:o.imageId?[o.imageId]:[],mainId:o.imageId||null,notes:String(o.desc||"").slice(0,300),taggedBy:"claude"}));
+    const cur=gapById(gid)||g;
+    await S.db.collection("gaps").doc(gid).update({options:arr(cur.options).map(x=>x&&x.id===oid?Object.assign({},x,{addedId:id}):x),updatedAt:Date.now()});
+    toast("On your wishlist. Open it and press Style it to see outfits with it.");
+  }catch(err){toast(errMsg(err));btn.disabled=false;}}
+async function dropOption(gid,oid,btn){
+  const g=gapById(gid);if(!g||!S.db)return;btn.disabled=true;
+  try{await S.db.collection("gaps").doc(gid).update({options:arr(g.options).filter(x=>!(x&&x.id===oid)),updatedAt:Date.now()});}catch(err){toast(errMsg(err));btn.disabled=false;}}
+/* Find options: queued for Claude in chat ("find options"), because the app can't search shops */
+function openFindOptions(gid){
+  const g=gapById(gid);if(!g)return;
+  const html='<p class="small" style="margin:0">Claude searches shops'+(SHOP_REGION?" that deliver to "+esc(SHOP_REGION):"")+' for 3-4 real pieces that fit <b>'+esc(g.name)+'</b>'+(g.budget?", around your budget of "+esc(money(g.budget)):"")+'. They show up under the gap with a photo, price, link and a short description.</p>'+
+    '<form class="form" id="f-form"><label class="f full"><span>Note for Claude <span class="muted">optional</span></span><input type="text" id="f-note" maxlength="200" placeholder="e.g. merino, not too slim, under 100; or: shops like COS and Uniqlo"></label>'+
+    '<p class="small muted full" style="margin:0">The app can&#39;t browse shops itself, so this waits for you: in Claude Code, open the wardrobe manager project and say <b>find options</b>. Claude handles every gap that is waiting.</p>'+
+    '<div class="full row"><button class="btn primary" type="submit">Ask Claude</button></div></form>';
+  openSheet("Find options",html,root=>{
+    root.querySelector("#f-form").addEventListener("submit",async e=>{e.preventDefault();
+      try{await S.db.collection("gaps").doc(gid).update({findReq:{at:Date.now(),note:root.querySelector("#f-note").value.trim().slice(0,200)},updatedAt:Date.now()});
+        toast('Noted. Say "find options" to Claude in Claude Code.');closeSheet();}catch(err){toast(errMsg(err));}});});}
+/* the plan: outfits from the closet that the gap's piece would complete. Re-analyze writes it for new gaps; this button for any gap. */
+const PLAN_RULE=`For each gap, "plan": up to 6 distinct, complete outfits that become possible once ${who} owns that piece, built from the wardrobe above. List only wardrobe item ids (not the new piece itself): what goes with it to make a whole outfit (a top, a bottom and shoes, with a layer or outerwear when it suits, counting the new piece in its slot). Only outfits you would genuinely recommend; fewer is fine.`;
+function cleanPlan(v,now){const ok=k=>{const x=itemById(k);return x&&x.status!=="retired"&&!isWish(x);};
+  const outs=arr(v).map(p=>({itemIds:[...new Set(arr(p&&p.itemIds))].filter(ok).slice(0,6),note:String((p&&p.note)||"").slice(0,200)})).filter(p=>p.itemIds.length>=2).slice(0,6);
+  return outs.length?{at:now,outfits:outs}:null;}
+async function planGap(gid,btn){
+  const g=gapById(gid);if(!g)return;
+  if(!S.sample){toast("The plan needs Claude access on this page. Open it on claude.ai while signed in.");return;}
+  if(active().length<3){toast("Add a few pieces to your closet first.");return;}
+  const label=btn.textContent;btn.disabled=true;btn.textContent="Working it out…";
+  try{
+    const p=S.profile||{},gu=p.guru||{};
+    const inv=S.items.filter(i=>i.status!=="retired"&&!isWish(i)).map(i=>({id:i.id,n:i.name,c:i.category,t:i.subcategory,col:arr(i.colors).map(c=>c&&c.name).join("/"),pat:i.pattern,mat:i.material,f:i.formality,w:i.warmth,s:i.seasons,o:i.occasions}));
+    const prompt=`You are ${who}'s sharp, honest ${STYLE?STYLE+" ":""}stylist.${ABOUT?" About "+who+": "+ABOUT+".":""}
+Style brief: ${p.styleBrief||"not written yet"}
+${who}'s taste: ${gu.taste||"judge from the brief"}
+Wardrobe: ${JSON.stringify(inv)}
+The gap, a piece ${who} doesn't own yet: ${JSON.stringify({name:g.name,why:g.why||""})}
+${PLAN_RULE}
+Return JSON only: {"plan":[{"itemIds":["item id","item id"],"note":"one short sentence: the look, and the occasion"}]}`;
+    const v=await S.sample.json(prompt,{modelTier:"default"});
+    const now=Date.now(),pl=cleanPlan(v&&v.plan,now);
+    if(!pl)throw new Error("Claude found no outfit it would recommend.");
+    await S.db.collection("gaps").doc(gid).update({plan:pl,unlocks:pl.outfits.length,updatedAt:now});
+    toast("Plan saved: "+pl.outfits.length+" outfit"+(pl.outfits.length>1?"s":"")+". Open The plan under the gap.");
+  }catch(err){toast(err&&err.code==="not_granted"?"Claude access was declined for this page.":err&&err.code==="rate_limited"?"Claude is busy. Try again in a moment.":"Couldn't work out the plan: "+errMsg(err));}
+  if(btn.isConnected){btn.disabled=false;btn.textContent=label;}
+}
 $("gap-form").addEventListener("submit",async e=>{e.preventDefault();if(!S.db){toast("Sign in to claude.ai first.");return;}
   const name=$("g-name").value.trim();if(!name)return;const b=$("g-budget").value;
   try{await S.db.collection("gaps").doc().set({name,why:$("g-why").value.trim(),priority:Number($("g-pri").value),budget:b===""?null:Number(b),status:"open",links:[],source:"manual",createdAt:Date.now(),updatedAt:Date.now()});e.target.reset();toast("Gap added.");}catch(err){toast(errMsg(err));}});
 
-/* ---------- add a wishlist candidate: from a link, a photo, or ideas from Claude ---------- */
+/* ---------- add to the wishlist: from a link or a photo ---------- */
 document.addEventListener("click",e=>{const b=e.target.closest("[data-addwish]");if(!b||OFF)return;openAddWish(b.dataset.addwish||null);});
 /* a readable name from a product URL's slug ("/p/navy-merino-crew-neck-123" → "Navy merino crew neck"); social posts get "Look from Instagram" */
 function nameFromUrl(u){
@@ -2507,7 +2615,7 @@ function guessCat(t){t=String(t||"").toLowerCase();
   return /jean|trouser|chino|pant|short|skirt/.test(t)?"bottom":/shoe|boot|sneaker|trainer|loafer|derby|oxford shoe|sandal/.test(t)?"shoes":
     /coat|jacket|parka|bomber|trench|anorak|gilet/.test(t)?"outerwear":/sweater|knit|cardigan|blazer|overshirt|hoodie|sweatshirt|jumper|crew|fleece/.test(t)?"layer":"top";}
 async function newWish(d){const now=Date.now(),ref=S.db.collection("items").doc();
-  await ref.set(Object.assign({name:"New candidate",num:nextNum(S.allItems),category:"top",status:"wishlist",gapId:null,photoIds:[],refIds:[],colors:[],seasons:[],occasions:[],tags:[],details:[],wears:[],createdAt:now,updatedAt:now},d));
+  await ref.set(Object.assign({name:"New wishlist item",num:nextNum(S.allItems),category:"top",status:"wishlist",gapId:null,photoIds:[],refIds:[],colors:[],seasons:[],occasions:[],tags:[],details:[],wears:[],createdAt:now,updatedAt:now},d));
   return ref.id;}
 /* after a write: wait (briefly) for the snapshot to bring the item back, then open it */
 async function openWhenLoaded(id,test){for(let t=0;t<40&&!(itemById(id)&&(!test||test()));t++)await new Promise(r=>setTimeout(r,75));if(itemById(id))openItem(id);else closeSheet();}
@@ -2534,33 +2642,28 @@ async function describeWish(id,ups,o){
   }
 }
 function openAddWish(gid){
-  if(!S.db){toast("Sign in to claude.ai to add candidates.");return;}
+  if(!S.db){toast("Sign in to claude.ai to add to the wishlist.");return;}
   const g=gid?gapById(gid):null;let mode="link";const files=[];
   const urls=new Map(),url=f=>{if(!urls.has(f))urls.set(f,URL.createObjectURL(f));return urls.get(f);},freeUrls=()=>{urls.forEach(u=>URL.revokeObjectURL(u));urls.clear();};
-  const MODES=[["link","From a link"],["photo","From a photo"],["idea","Ideas from Claude"]];
+  const MODES=[["link","From a link"],["photo","From a photo"]];
   const html='<div class="wtabs" role="tablist" aria-label="How to add it">'+MODES.map(([k,l])=>'<button type="button" class="chip" role="tab" data-wm="'+k+'" aria-pressed="'+(k===mode)+'">'+l+'</button>').join("")+'</div>'+
     '<form class="form" id="w-form">'+
-      '<label class="f full"><span>For</span><select id="w-gap"><option value="">The wishlist (no gap)</option>'+S.gaps.filter(x=>(x.status||"open")==="open").map(x=>'<option value="'+esc(x.id)+'"'+(x.id===gid?" selected":"")+'>'+esc(x.name)+'</option>').join("")+'</select></label>'+
+      '<label class="f full"><span>Fixes a gap? <span class="muted">optional</span></span><select id="w-gap"><option value="">No gap</option>'+S.gaps.filter(x=>(x.status||"open")==="open").map(x=>'<option value="'+esc(x.id)+'"'+(x.id===gid?" selected":"")+'>'+esc(x.name)+'</option>').join("")+'</select></label>'+
       '<div class="full" data-p="link" style="display:grid;gap:14px">'+
         '<label class="f"><span>Link</span><input type="url" id="w-url" placeholder="https://… a shop page, or an Instagram, Pinterest or TikTok post"></label>'+
         '<label class="f"><span>Note <span class="muted">optional</span></span><input type="text" id="w-note" placeholder="e.g. the olive one in M; or: the jacket, not the trousers"></label>'+
-        '<p class="small muted" style="margin:0">Saved at once as a candidate marked Waiting. The next time you say <b>process the wishlist</b> to Claude in Claude Code, it reads the page, fills in the details and adds the shop photos. For an influencer or model post it finds the piece and 2-3 places to buy it.</p>'+
+        '<p class="small muted" style="margin:0">Saved at once, marked Waiting. The next time you say <b>process the wishlist</b> to Claude in Claude Code, it reads the page, fills in the details and adds the shop photos. For an influencer or model post it picks out the piece and looks for where to buy it.</p>'+
         '<div class="row w"><button type="submit" class="btn primary" id="w-save">Save link</button></div></div>'+
       '<div class="full" data-p="photo" hidden style="display:grid;gap:14px">'+
         '<div class="f"><span>Whose photo?</span><div class="chips"><label class="chip"><input type="radio" name="w-who" value="inspo" checked> Someone else&#39;s: influencer, model, ad, screenshot</label><label class="chip"><input type="radio" name="w-who" value="mine"> Mine, e.g. taken in a shop</label></div></div>'+
         '<label class="f"><span>Which piece? <span class="muted">optional</span></span><input type="text" id="w-piece" placeholder="e.g. the camel coat"></label>'+
         '<div class="mini" id="w-list"><span class="small muted">No photos yet.</span></div>'+
-        '<label class="small row" style="gap:8px;flex-wrap:nowrap;align-items:flex-start"><input type="checkbox" id="w-find" checked> Ask Claude to find where to buy it (the next time you say "process the wishlist")</label>'+
-        '<div class="row w"><label class="btn" for="w-files">Pick photos</label><input type="file" id="w-files" accept="image/*" multiple class="hidden"><button type="button" class="btn primary" id="w-log" disabled>Add candidate</button><span class="small muted" id="w-prog"></span></div></div>'+
-      '<div class="full" data-p="idea" hidden style="display:grid;gap:14px">'+
-        '<label class="f"><span>What are you looking for?</span><textarea id="w-ask" placeholder="e.g. a dark crew-neck knit to wear over shirts">'+esc(g?g.name+(g.why?". "+g.why:""):"")+'</textarea></label>'+
-        '<div class="row w"><button type="button" class="btn primary" id="w-ideas" title="Claude proposes 3 specific pieces that fit your brief and closet. Add the ones you like; Claude then finds real shop links for them when you say &quot;process the wishlist&quot;.">Ask Claude for 3 options</button><span class="small muted" id="w-iprog"></span></div>'+
-        '<div id="w-opts" style="display:grid;gap:10px"></div></div>'+
+        '<p class="small muted" style="margin:0">Claude describes the piece and crops it. To have it find where to buy it, open it afterwards and press <b>Find where to buy</b>.</p>'+
+        '<div class="row w"><label class="btn" for="w-files">Pick photos</label><input type="file" id="w-files" accept="image/*" multiple class="hidden"><button type="button" class="btn primary" id="w-log" disabled>Add to wishlist</button><span class="small muted" id="w-prog"></span></div></div>'+
     '</form>';
-  openSheet(g?"Add a candidate":"Add to wishlist",html,root=>{
+  openSheet("Add to wishlist",html,root=>{
     const $w=q=>root.querySelector(q),gidNow=()=>$w("#w-gap").value||null;
-    const setMode=m=>{mode=m;root.querySelectorAll("[data-wm]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.wm===m)));root.querySelectorAll("[data-p]").forEach(p=>p.hidden=p.dataset.p!==m);
-      if(m==="idea"&&!$w("#w-opts").children.length){const gg=gapById(gidNow());if(gg&&!$w("#w-ask").value.trim())$w("#w-ask").value=gg.name+(gg.why?". "+gg.why:"");}};
+    const setMode=m=>{mode=m;root.querySelectorAll("[data-wm]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.wm===m)));root.querySelectorAll("[data-p]").forEach(p=>p.hidden=p.dataset.p!==m);};
     root.querySelector(".wtabs").addEventListener("click",e=>{const b=e.target.closest("[data-wm]");if(b)setMode(b.dataset.wm);});
     S.sheetDirty=()=>!!($w("#w-url").value.trim()||files.length);
     /* link */
@@ -2578,7 +2681,6 @@ function openAddWish(gid){
       logB.disabled=!files.length;};
     listEl.addEventListener("click",e=>{const b=e.target.closest("[data-rm]");if(!b)return;const f=files.splice(Number(b.dataset.rm),1)[0];if(f&&urls.has(f)){URL.revokeObjectURL(urls.get(f));urls.delete(f);}draw();});
     $w("#w-files").addEventListener("change",e=>{files.push(...[...e.target.files].filter(f=>/^image\//.test(f.type||"image/")));e.target.value="";draw();});
-    root.querySelectorAll('input[name="w-who"]').forEach(r=>r.addEventListener("change",()=>{$w("#w-find").checked=r.value==="inspo"&&r.checked||(r.value==="mine"&&!r.checked);}));
     logB.addEventListener("click",async()=>{
       const inspo=($w('input[name="w-who"]:checked')||{}).value!=="mine",piece=$w("#w-piece").value.trim(),gg=gapById(gidNow()),prog=$w("#w-prog");
       root.querySelectorAll("button,input,select").forEach(x=>x.disabled=true);
@@ -2586,45 +2688,11 @@ function openAddWish(gid){
       try{for(const f of files){prog.textContent="Uploading "+(ups.length+1)+" of "+files.length+"…";ups.push(await uploadImage(f));}}
       catch(err){toast(errMsg(err));}
       if(!ups.length){prog.textContent="";root.querySelectorAll("button,input,select").forEach(x=>x.disabled=false);draw();return;}
-      try{const id=await newWish({name:piece?cap(piece.replace(/^the\s+/i,"")):"New candidate",category:guessCat(piece+" "+(gg?gg.name:"")),gapId:gidNow(),wishReq:$w("#w-find").checked?"find":null,wishNote:piece.slice(0,200)});
+      try{const id=await newWish({name:piece?cap(piece.replace(/^the\s+/i,"")):"New wishlist item",category:guessCat(piece+" "+(gg?gg.name:"")),gapId:gidNow(),wishReq:null,wishNote:piece.slice(0,200)});
         prog.textContent=canDescribe()?"Claude is looking at the photos…":"Saving…";
         await describeWish(id,ups,{inspo,piece});
         freeUrls();S.sheetDirty=null;await openWhenLoaded(id);}
       catch(err){toast(errMsg(err));prog.textContent="";root.querySelectorAll("button,input,select").forEach(x=>x.disabled=false);draw();}});
-    /* ideas */
-    let opts=[];
-    $w("#w-ideas").addEventListener("click",async()=>{
-      if(!S.sample){toast("Ideas need Claude access on this page. Open it on claude.ai while signed in.");return;}
-      const ask=$w("#w-ask").value.trim();if(!ask){toast("Say what you are looking for first.");return;}
-      const b=$w("#w-ideas"),pr=$w("#w-iprog"),box=$w("#w-opts");b.disabled=true;pr.textContent="Claude is thinking…";
-      try{
-        const p=S.profile||{},gu=p.guru||{},gg=gapById(gidNow());
-        const inv=active().map(i=>({n:i.name,c:i.category,col:arr(i.colors).map(c=>c&&c.name).join("/"),f:i.formality}));
-        const have=(gg?candidates(gg.id):candidates(null)).map(i=>i.name);
-        const prompt=`You are ${who}'s personal ${STYLE?STYLE+" ":""}stylist and shopper.${ABOUT?" About "+who+": "+ABOUT+".":""}
-Style brief: ${p.styleBrief||"not written yet"}
-Palette that works: ${arr(p.palette).map(c=>c&&c.name).filter(Boolean).join(", ")||"not set"}
-Fit notes: ${arr(p.fitNotes).join(" | ")||"none"}. Sizes: ${arr(p.sizes).map(r=>Array.isArray(r)?r.join(" "):"").filter(Boolean).join(", ")||USUAL_SIZES||"unknown"}
-${who}'s taste: ${gu.taste||"judge from the brief"}
-Outside eye: ${gu.outside||"use your own expert knowledge of current menswear and womenswear"}
-${gg?"The gap to fill: "+JSON.stringify({name:gg.name,why:gg.why,budget:gg.budget?gg.budget+" "+CUR:null})+"\n":""}What ${who} is looking for: ${JSON.stringify(ask)}
-Closet now (so the options complement it and don't duplicate it): ${JSON.stringify(inv)}
-Already on the list (don't repeat): ${JSON.stringify(have)}
-Propose 3 distinct, specific options: one safe, one sharper, one that stretches the taste a little while staying on brief. Name each the way a shop names a product, concrete about cut, fabric, colour and details. Prices in ${CUR}${gg&&gg.budget?", within the budget where you can":""}. "where": 2-4 brands or shops${SHOP_REGION?" that sell in "+SHOP_REGION:""} that make it well.
-Return JSON only: {"options":[{"name":"...","category":one of ["top","layer","outerwear","bottom","shoes"],"subcategory":"...","colors":[{"name":"...","hex":"#rrggbb"}],"pattern":one of ${JSON.stringify(PATTERNS)},"material":"...","details":["..."],"formality":1-5,"warmth":1-5,"seasons":subset of ${JSON.stringify(SEASONS)},"occasions":subset of ${JSON.stringify(OCC)},"why":"one or two sentences: what it does for the wardrobe","price":"e.g. 80-120","where":"brands or shops"}]}`;
-        const v=await S.sample.json(prompt,{modelTier:"default"});
-        opts=arr(v&&v.options).filter(x=>x&&x.name).slice(0,3).map(x=>{const t=cleanTag(x);return {t,details:arr(x.details).map(d=>String(d).toLowerCase().slice(0,30)).slice(0,6),why:String(x.why||"").slice(0,300),price:String(x.price||"").slice(0,30),where:String(x.where||"").slice(0,160)};});
-        if(!opts.length)throw new Error("No usable ideas came back. Try again.");
-        box.innerHTML=opts.map((x,k)=>'<div class="sugg opt-c"><div class="row"><span class="cdots">'+arr(x.t.colors).filter(c=>hexOk(c.hex)).slice(0,2).map(c=>'<i style="background:'+c.hex+'"></i>').join("")+'</span><b>'+esc(x.t.name)+'</b></div>'+
-          '<span class="small">'+esc(x.why)+'</span><span class="small muted">'+esc([x.price?x.price+" "+CUR:"",x.where?"Look at "+x.where:""].filter(Boolean).join(" · "))+'</span>'+
-          '<div class="row w"><button type="button" class="btn small" data-opt="'+k+'" title="Add it as a candidate. Claude finds real shop links for it the next time you say &quot;process the wishlist&quot;.">Add as candidate</button></div></div>').join("");
-        pr.textContent="";
-      }catch(err){pr.textContent="";toast(err&&err.code==="not_granted"?"Claude access was declined for this page.":"Couldn't get ideas: "+errMsg(err));}
-      b.disabled=false;b.textContent="Ask again";});
-    $w("#w-opts").addEventListener("click",async e=>{const b=e.target.closest("[data-opt]");if(!b||b.disabled)return;const x=opts[Number(b.dataset.opt)];if(!x)return;b.disabled=true;
-      try{await newWish(Object.assign({},x.t,{details:x.details,notes:x.why,gapId:gidNow(),wishReq:"find",wishNote:[x.price?"Price "+x.price+" "+CUR:"",x.where?"Look at "+x.where:""].filter(Boolean).join(". "),taggedBy:"claude"}));
-        b.textContent="Added ✓";toast("Added. It shows as Waiting until Claude finds where to buy it.");}
-      catch(err){b.disabled=false;toast(errMsg(err));}});
   });
 }
 
@@ -2638,7 +2706,7 @@ async function styleWish(id,btn){
     const p=S.profile||{},gu=p.guru||{},gap=gapById(i.gapId),shop=shopOf(i);
     const d=x=>({id:x.id,n:x.name,c:x.category,t:x.subcategory,col:arr(x.colors).map(c=>c&&c.name).join("/"),pat:x.pattern,mat:x.material,d:x.details,f:x.formality,w:x.warmth,s:x.seasons,o:x.occasions});
     const inv=active().map(x=>Object.assign(d(x),{worn:arr(x.wears).length}));
-    const before=potOf(i),have=before.map(o=>arr(o.itemIds));
+    const before=potOf(i),have=before.map(o=>arr(o.itemIds)),plan=gapLive(gap)?planOf(gap).map(x=>({itemIds:x.itemIds,note:x.note})):[];
     const imgs=[];if(S.canImg)for(const k of bestPhotos(i,2)){try{imgs.push(await fetchBlob(k));}catch(e){}}
     const prompt=`You are ${who}'s sharp, honest ${STYLE?STYLE+" ":""}stylist.${ABOUT?" About "+who+": "+ABOUT+".":""}
 ${Who} is thinking of buying this piece: ${JSON.stringify(Object.assign(d(i),{brand:i.brand||"",price:i.listPrice?i.listPrice+" "+CUR:null,store:shop?shop.store||storeOf(shop.url):""}))}${imgs.length?" (photos attached)":""}.
@@ -2647,7 +2715,7 @@ Palette that works: ${arr(p.palette).map(c=>c&&c.name).filter(Boolean).join(", "
 ${who}'s taste: ${gu.taste||"judge from the brief"}. Outside eye: ${gu.outside||"your own expert view"}
 Closet (only these ids, plus "${i.id}" for the new piece): ${JSON.stringify(inv)}
 Outfits with it already saved (don't repeat them): ${JSON.stringify(have)}
-1. Build up to 3 distinct, complete outfits that each include the new piece and pieces from the closet: a bottom, a top, shoes, plus a layer or outerwear when it suits. Different occasions or moods where you can. Only outfits you would genuinely recommend: fewer is fine.
+${plan.length?"The gap's plan, outfits worked out for this kind of piece (start from the best of these, adapted to this exact piece; drop any it doesn't suit): "+JSON.stringify(plan)+"\n":""}1. Build up to 3 distinct, complete outfits that each include the new piece and pieces from the closet: a bottom, a top, shoes, plus a layer or outerwear when it suits. Different occasions or moods where you can. Only outfits you would genuinely recommend: fewer is fine.
 2. Judge, harshly, whether it is worth buying: how many genuinely new, good outfits it enables, whether something in the closet already does its job, whether it suits the brief and palette, and the price. Score 1-10 (5 = only if cheap, 7 = a good buy, 9-10 rare).
 Return JSON only: {"outfits":[{"name":"2-5 words","itemIds":["${i.id}","..."],"occasions":subset of ${JSON.stringify(OCC)},"seasons":subset of ${JSON.stringify(SEASONS)},"notes":"one styling tip"}],"worth":{"score":6,"text":"two blunt sentences"}}`;
     const v=await S.sample.json(prompt,imgs.length?{images:imgs,modelTier:"default"}:{modelTier:"default"});
@@ -2672,13 +2740,13 @@ function openBought(id){
   const i=itemById(id);if(!i)return;
   const g=gapById(i.gapId),others=gapLive(g)?candidates(g.id).filter(x=>x.id!==id):[],pots=potOf(i);
   const d=new Date(),ym=d.getFullYear()+"-"+pad(d.getMonth()+1);
-  const html='<div class="row" style="gap:12px;align-items:center"><div class="mini"><span class="t">'+pic(i)+'</span></div><div style="display:grid;gap:2px"><b>'+esc(i.name||"Candidate")+'</b><span class="small muted">'+esc([idLabel(i),money(i.listPrice)&&"shop price "+money(i.listPrice)].filter(Boolean).join(" · "))+'</span></div></div>'+
+  const html='<div class="row" style="gap:12px;align-items:center"><div class="mini"><span class="t">'+pic(i)+'</span></div><div style="display:grid;gap:2px"><b>'+esc(i.name||"Wishlist item")+'</b><span class="small muted">'+esc([idLabel(i),money(i.listPrice)&&"shop price "+money(i.listPrice)].filter(Boolean).join(" · "))+'</span></div></div>'+
     '<form class="form" id="b-form">'+
       '<label class="f"><span>Price paid '+esc(CUR)+'</span><input type="number" id="b-price" min="0" step="0.01" value="'+esc(i.listPrice??"")+'"></label>'+
       '<label class="f"><span>Bought</span><input type="month" id="b-month" value="'+ym+'"></label>'+
       '<label class="f"><span>Size</span><input type="text" id="b-size" value="'+esc(i.size||"")+'" placeholder="M, 52, W34 L34"></label>'+
       (gapLive(g)?'<label class="small row full" style="gap:8px;flex-wrap:nowrap;align-items:flex-start"><input type="checkbox" id="b-gap" checked> Close the gap “'+esc(g.name)+'” as bought</label>':"")+
-      (others.length?'<label class="small row full" style="gap:8px;flex-wrap:nowrap;align-items:flex-start"><input type="checkbox" id="b-others" checked> Remove the other '+others.length+' candidate'+(others.length>1?"s":"")+' for this gap (hidden like a delete; Claude can bring one back)</label>':"")+
+      (others.length?'<label class="small row full" style="gap:8px;flex-wrap:nowrap;align-items:flex-start"><input type="checkbox" id="b-others" checked> Remove the other '+others.length+' wishlist item'+(others.length>1?"s":"")+' for this gap (hidden like a delete; Claude can bring one back)</label>':"")+
       '<p class="small muted full" style="margin:0">It moves to your closet under <b>Needs review</b>'+(pots.length?", and its "+pots.length+" potential outfit"+(pots.length>1?"s move":" moves")+" to Needs review under Outfits":"")+'. Add your own photos once you have it, then approve it.</p>'+
       '<div class="full row"><button class="btn primary" type="submit">Bought it</button><button class="btn" type="button" id="b-back">Back</button></div></form>';
   openSheet("Bought it",html,root=>{
@@ -2688,7 +2756,7 @@ function openBought(id){
       root.querySelectorAll("button").forEach(b=>b.disabled=true);
       try{
         await S.db.collection("items").doc(id).update({status:"draft",price:pr===""?null:Number(pr),purchased:root.querySelector("#b-month").value,size:root.querySelector("#b-size").value.trim(),wishReq:null,boughtAt:now,updatedAt:now});
-        if(gc&&gc.checked)await S.db.collection("gaps").doc(g.id).update({status:"bought",boughtId:id,suggestCover:null,updatedAt:now});
+        if(gc&&gc.checked)await S.db.collection("gaps").doc(g.id).update({status:"bought",boughtId:id,suggestCover:null,findReq:null,updatedAt:now});
         if(oc&&oc.checked)for(const x of others)await S.db.collection("items").doc(x.id).update({deletedAt:now,updatedAt:now});
         toast("In your closet under Needs review"+(pots.length?", with "+pots.length+" outfit"+(pots.length>1?"s":"")+" to review":"")+".");
         closeSheet();
@@ -2786,7 +2854,7 @@ function openRestore(){
       if("webkitdirectory" in pin)pin.setAttribute("webkitdirectory","");else{pin.accept="image/*";$r('label[for="rs-photos"]').textContent="2. Pick the synced photos";}
       $r("#rs-data").addEventListener("change",async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
         try{data=parseBackup(await f.text());
-          $r("#rs-data-st").textContent=f.name+": "+data.items.length+" items, "+arr(data.outfits).length+" outfits, "+arr(data.gaps).length+" gaps, "+allPhotoIds(data.items,data.outfits,data.profile).size+" images"+(data.syncedAt?", synced "+String(data.syncedAt).slice(0,10):"")+".";
+          $r("#rs-data-st").textContent=f.name+": "+data.items.length+" items, "+arr(data.outfits).length+" outfits, "+arr(data.gaps).length+" gaps, "+allPhotoIds(data.items,data.outfits,data.profile,data.gaps).size+" images"+(data.syncedAt?", synced "+String(data.syncedAt).slice(0,10):"")+".";
           go.disabled=false;}
         catch(err){data=null;go.disabled=true;$r("#rs-data-st").textContent=err instanceof SyntaxError?"Couldn't read "+f.name+": it isn't data.js or a JSON backup.":errMsg(err);}});
       pin.addEventListener("change",e=>{files=[...e.target.files].filter(f=>/^image\//.test(f.type)||/\.(jpe?g|png|webp|gif|avif|svg)$/i.test(f.name));e.target.value="";
@@ -2795,7 +2863,7 @@ function openRestore(){
         if(!data)return;if(!canRestore()){prog("The closet isn't empty any more, so nothing was restored.");return;}
         go.disabled=true;S.sheetDirty=()=>true;
         try{
-          const d=data,need=[...allPhotoIds(d.items,d.outfits,d.profile)];
+          const d=data,need=[...allPhotoIds(d.items,d.outfits,d.profile,d.gaps)];
           const byName=new Map(),byStem=new Map();
           files.forEach(f=>{const n=f.name.toLowerCase();byName.set(n,f);byStem.set(n.replace(/\.[^.]+$/,""),f);});
           const fileFor=id=>{const p=d.photos&&d.photos[id];return (p&&byName.get(String(p).split("/").pop().toLowerCase()))||byStem.get(String(id).toLowerCase())||null;};
@@ -2825,8 +2893,9 @@ function openRestore(){
     });
 }
 
-/* every image id the catalogue points at: item photos and shop photos, outfit images, reference photos of you */
-function allPhotoIds(items,outfits,profile){const ids=new Set();
+/* every image id the catalogue points at: item photos and shop photos, outfit images, reference photos of you, photos of the options Claude found for gaps */
+function allPhotoIds(items,outfits,profile,gaps){const ids=new Set();
+  arr(gaps).forEach(g=>arr(g&&g.options).forEach(o=>o&&o.imageId&&ids.add(o.imageId)));
   arr(items).forEach(i=>{const g=itemGal(i);g.own.concat(g.refs).forEach(x=>x&&ids.add(x));});
   arr(outfits).forEach(o=>outfitImages(o).forEach(x=>x.id&&ids.add(x.id)));
   arr(profile&&profile.refPhotoIds).forEach(x=>x&&ids.add(x));
@@ -2854,7 +2923,7 @@ $("sync-off").addEventListener("click",async()=>{
     const ref=S.db.doc("meta/offline"),snap=await ref.get(),cfg=snap.exists?snap.data():{};
     const folder=cfg.folderId,photos=Object.assign({},cfg.photos||{});
     if(!folder)throw {message:"no Drive folder is set up yet (ask Claude)"};
-    const ids=allPhotoIds(S.items,S.outfits,S.profile);
+    const ids=allPhotoIds(S.items,S.outfits,S.profile,S.gaps);
     const missing=[...ids].filter(x=>x&&!photos[x]);let skipped=0,added=0;
     if(missing.length){
       const m=await window.claude.use("mcp");let fileArgs=false;try{fileArgs=!!(await m.listTools()).fileArgs;}catch(e){}
@@ -2900,7 +2969,7 @@ function route(){
 }
 window.addEventListener("hashchange",route);
 document.addEventListener("click",e=>{
-  const it=e.target.closest(".grid [data-item], #orphans [data-item], #unworn [data-item], #gap-list .mini [data-item], #gap-closed-list .mini [data-item]");if(it){openItem(it.dataset.item,navFrom(it,"item"));return;}
+  const it=e.target.closest(".grid [data-item], #orphans [data-item], #unworn [data-item], #gap-list [data-item], #gap-closed-list [data-item]");if(it){openItem(it.dataset.item,navFrom(it,"item"));return;}
   const ou=e.target.closest(".grid [data-outfit]");if(!ou)return;
   /* Outfits in Preview: the first tap shows the outfit on the stage, a tap on the one shown opens it */
   if(ou.closest("#outfit-grid")&&S.opv&&!$("outfit-stage").hidden&&ou.dataset.outfit!==S.osel){pickOutfit(ou.dataset.outfit);return;}
@@ -2946,7 +3015,7 @@ function applyConfig(){
   if(sub)$("sub").textContent=sub;else $("sub").remove();
   $("drive-inbox").textContent=DRIVE_FOLDER+"/inbox";$("drive-folder").textContent=DRIVE_FOLDER;
   $("g-budget-lab").textContent="Budget "+CUR;
-  $("shop-links").textContent=SHOP_REGION?"real "+SHOP_REGION+"-shop links":"real shop links";
+  $("shop-links").textContent=SHOP_REGION?"real options from shops that deliver to "+SHOP_REGION:"real shop options";
 }
 async function init(){
   applyConfig();buildFilters();route();
@@ -2962,7 +3031,7 @@ async function init(){
     if(urlOk(appUrl))link(appUrl,"Claude app");else n.appendChild(document.createTextNode("Claude app"));
     n.appendChild(document.createTextNode("."));
     /* images the catalogue points at that this copy has no file for (sync skipped them or they came later) */
-    const miss=[...allPhotoIds(S.items,S.outfits,S.profile)].filter(id=>!(OFF.photos&&OFF.photos[id])).length;
+    const miss=[...allPhotoIds(S.items,S.outfits,S.profile,S.gaps)].filter(id=>!(OFF.photos&&OFF.photos[id])).length;
     if(miss)n.appendChild(document.createTextNode(" "+miss+" image"+(miss>1?"s aren't":" isn't")+" in this copy yet: sync again from the Claude app, or ask Claude to copy them."));
     $("sync-st").textContent="This copy: "+when+(miss?" · "+miss+" image"+(miss>1?"s":"")+" missing":"");
     return;

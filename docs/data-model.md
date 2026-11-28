@@ -29,9 +29,9 @@ Images are stored by asset id; the page shows one at `/_blob/<id>` (offline: the
 | `wears` | Dates worn, `YYYY-MM-DD`. |
 | `source` | Product page: `{url, store, sku, colorway}`. |
 | `suggest` | A pending suggestion, e.g. `{type: "retire", why, by, at}`. `keptAt` = you chose to keep it. |
-| `gapId` | Wishlist: the gap this candidate would fill. None (or a closed gap) = the loose Wishlist. |
+| `gapId` | Wishlist: the gap this piece would fix (optional). |
 | `listPrice` | Wishlist: the shop's price now. `price` stays the price paid, set when you press **Bought it** (with `purchased`, `boughtAt`). |
-| `wishReq` | Wishlist work waiting for Claude ("process the wishlist"): `link` = read the pasted link in `source.url`, `find` = find real products for it. `wishNote` = your note or Claude's price range and where to look. |
+| `wishReq` | Wishlist work waiting for Claude ("process the wishlist"): `link` = read the pasted link in `source.url`, `find` = find where to buy this exact piece. `wishNote` = your note (colourway, size, which piece in a post). |
 | `worth` | Wishlist: **Style it**'s verdict, `{at, score 1-10, text, outfits}`. |
 | `deletedAt` | Set when you press Delete: the item is hidden everywhere (and so is any outfit that uses it), but keeps its data. |
 
@@ -71,9 +71,15 @@ Outfits → Potential (never In rotation or Needs review) until that piece is bo
 
 ## Gaps
 
-`{name, why, priority 1-3, unlocks, budget, status, links: [{label, url, price}], source, suggestCover, boughtId}`.
-`status`: `suggested` (from a re-analysis), `open`, `bought`, `covered`, `dropped`. `boughtId` = the candidate
-bought for it. A gap's candidates are the wishlist items whose `gapId` points at it.
+`{name, why, priority 1-3, unlocks, budget, status, links: [{label, url, price}], source, suggestCover, boughtId, plan, findReq, options}`.
+`status`: `suggested` (from a re-analysis), `open`, `bought`, `covered`, `dropped`. `boughtId` = the wishlist item
+bought for it. The wishlist items meant to fix a gap are the ones whose `gapId` points at it.
+
+| Field | Meaning |
+| --- | --- |
+| `plan` | `{at, outfits: [{itemIds, note}]}`: outfits from your closet the missing piece would complete (`itemIds` = the other pieces). Written by **Re-analyze** for new gaps and by **Work out the plan**. `unlocks` = how many. |
+| `findReq` | `{at, note}`: you pressed **Find options**; waiting for Claude in chat ("find options"). |
+| `options` | What Claude found: `[{id, name, brand, store, url, price, imageId, desc, sku, colorway, tag, at, addedId}]`. `price` in your currency; `imageId` = one shop photo in the asset store; `tag` = the tagger's fields (`category`, `subcategory`, `colors`, `pattern`, `material`, `details`, `formality`, `warmth`, `seasons`, `occasions`). **Add to wishlist** makes a wishlist item from it and sets `addedId`; **Dismiss** removes it. |
 
 ## Profile (`meta/profile`)
 

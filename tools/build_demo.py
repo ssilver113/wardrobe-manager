@@ -116,7 +116,7 @@ ITEMS = [
      dict(brand="", size="M", material="cotton jersey", formality=1, warmth=1, pattern="print",
           seasons=["summer"], occasions=["everyday"], details=["print faded"], status="retired",
           retiredWhy="Worn out; kept for the record.", wears=[400])),
-    # wishlist candidates (status "wishlist"): two for the blazer gap, one on its own
+    # wishlist (status "wishlist"): the blazer, added from an option Claude found for the blazer gap; a knit on its own
     ("navy-blazer", "Navy unstructured wool blazer", "layer", "blazer", "jacket", [("navy", "#25314f")],
      dict(brand="Demo Tailors", size="50", material="wool hopsack", formality=4, warmth=3, pattern="solid",
           seasons=["spring", "autumn", "winter"], occasions=["office", "smart casual", "date night"],
@@ -125,11 +125,6 @@ ITEMS = [
           worth={"score": 8, "text": "Lifts four of your outfits into the office without a suit and nothing you own does that job. "
                                       "At this price it earns its place quickly.", "outfits": 1},
           notes="Soft shoulder; wear it open over a knit or an oxford.", taggedBy="claude")),
-    ("olive-cord-blazer", "Olive corduroy sport coat", "layer", "sport coat", None, [("olive", "#5f6440")],
-     dict(material="needlecord", formality=3, warmth=3, pattern="texture", seasons=["autumn", "winter"],
-          occasions=["smart casual", "date night"], details=["patch pockets", "soft shoulder"], status="wishlist",
-          gapId="demo-g01", wishReq="find", wishNote="Price 150-220 €. Look at Demo Tailors, Field & Co",
-          notes="The sharper option: texture instead of a flat navy.", taggedBy="claude")),
     ("ecru-knit", "Ecru fisherman knit", "layer", "crew-neck sweater", "sweater", [("ecru", "#e9e2d1")],
      dict(material="wool", formality=2, warmth=4, pattern="texture", seasons=["autumn", "winter"],
           occasions=["everyday", "outdoor"], details=["cable knit"], status="wishlist", listPrice=89,
@@ -145,7 +140,7 @@ def build():
         it = {"id": iid, "num": n, "name": name, "category": cat, "subcategory": sub,
               "colors": [{"name": c, "hex": h} for c, h in cols], "tags": [], "notes": "",
               "photoIds": [], "status": "active", "createdAt": NOW_MS - 400 * DAY, "updatedAt": NOW_MS}
-        if draw:  # no drawing = a candidate with no image yet (an idea from Claude): the app shows a colour swatch
+        if draw:  # no drawing = an item with no image yet: the app shows a colour swatch
             fn = "%02d-%s.svg" % (n, slug)
             with open(os.path.join(IMG, fn), "w", encoding="utf-8", newline="\n") as f:
                 f.write(DRAW[draw](cols[0][1]))
@@ -200,11 +195,58 @@ def build():
         o.setdefault("createdAt", NOW_MS - 120 * DAY)
         o["updatedAt"] = NOW_MS
 
+    # options Claude found for a gap ("find options"): drawn like the closet, one image each
+    def opt_img(oid, draw, hex_):
+        fn = "opt-%s.svg" % oid
+        with open(os.path.join(IMG, fn), "w", encoding="utf-8", newline="\n") as f:
+            f.write(DRAW[draw](hex_))
+        photos["demo-x-" + oid] = "demo/img/" + fn
+        return "demo-x-" + oid
+
+    def tag(cat, sub, color, hex_, mat, pattern, details, formality, warmth, seasons, occasions):
+        return {"category": cat, "subcategory": sub, "colors": [{"name": color, "hex": hex_}], "material": mat,
+                "pattern": pattern, "details": details, "formality": formality, "warmth": warmth,
+                "seasons": seasons, "occasions": occasions}
+
+    def plan(*rows):
+        return {"at": NOW_MS - 2 * DAY, "outfits": [{"itemIds": ids(*names), "note": note} for note, names in rows]}
+
+    blazer_opts = [
+        {"id": "o1", "name": "Navy unstructured wool blazer", "brand": "Demo Tailors", "store": "example.com",
+         "url": "https://example.com/products/navy-unstructured-wool-blazer", "price": 169, "imageId": "demo-p14",
+         "desc": "Soft-shouldered hopsack, half-lined, patch pockets. The safe pick: it works with everything you own.",
+         "addedId": by["Navy unstructured wool blazer"],
+         "tag": tag("layer", "blazer", "navy", "#25314f", "wool hopsack", "solid", ["unstructured", "patch pockets"], 4, 3,
+                    ["spring", "autumn", "winter"], ["office", "smart casual", "date night"])},
+        {"id": "o2", "name": "Olive corduroy sport coat", "brand": "Field & Co", "store": "example.org",
+         "url": "https://example.org/olive-needlecord-sport-coat", "price": 210, "imageId": opt_img("olive-cord", "jacket", "#5f6440"),
+         "desc": "Needlecord with a soft shoulder. The sharper pick: texture instead of a flat navy, best with the stone chinos.",
+         "tag": tag("layer", "sport coat", "olive", "#5f6440", "needlecord", "texture", ["patch pockets", "soft shoulder"], 3, 3,
+                    ["autumn", "winter"], ["smart casual", "date night"])},
+        {"id": "o3", "name": "Charcoal jersey blazer", "brand": "Demo Basics", "store": "example.net",
+         "url": "https://example.net/p/charcoal-jersey-blazer", "price": 129, "imageId": opt_img("charcoal-jersey", "jacket", "#3f4247"),
+         "desc": "Knitted cotton jersey, unlined, packs flat. The cheapest and comfiest, but reads more casual than wool.",
+         "tag": tag("layer", "blazer", "charcoal", "#3f4247", "cotton jersey", "solid", ["unlined", "two buttons"], 3, 2,
+                    ["spring", "autumn"], ["office", "travel", "smart casual"])},
+    ]
+    for o in blazer_opts:
+        o["at"] = NOW_MS - 2 * DAY
+
     gaps = [
         {"id": "demo-g01", "name": "Navy unstructured blazer", "why": "Lifts the chinos and jeans for the office without a suit.",
-         "priority": 1, "unlocks": 6, "budget": 180, "status": "open", "links": [], "source": "manual"},
+         "priority": 1, "unlocks": 3, "budget": 180, "status": "open", "links": [], "source": "manual", "options": blazer_opts,
+         "plan": plan(("Office without a tie: blazer open, collar outside.", ("White oxford shirt", "Stone chinos", "Dark brown suede boots")),
+                      ("Weekend smart: the blazer dresses down the tee and jeans.", ("Navy crew-neck tee", "Mid-blue straight jeans", "White leather sneakers")),
+                      ("Winter office: merino under the blazer.", ("Grey merino crew sweater", "Stone chinos", "Dark brown suede boots")))},
         {"id": "demo-g02", "name": "Dark brown leather belt", "why": "Matches the suede boots; the closet has no belt yet.",
-         "priority": 2, "unlocks": 4, "budget": 50, "status": "suggested", "links": [], "source": "reanalyze"},
+         "priority": 2, "unlocks": 2, "budget": 50, "status": "suggested", "links": [], "source": "reanalyze",
+         "plan": plan(("Belt picks up the boots.", ("White oxford shirt", "Stone chinos", "Dark brown suede boots")),
+                      ("Jeans and boots, tucked tee.", ("Navy crew-neck tee", "Mid-blue straight jeans", "Dark brown suede boots")))},
+        {"id": "demo-g04", "name": "Dark green crew-neck knit", "why": "Every knit is grey or light; a dark green one adds colour that sits in the palette.",
+         "priority": 2, "unlocks": 2, "budget": 100, "status": "open", "links": [], "source": "reanalyze",
+         "findReq": {"at": NOW_MS - DAY, "note": "merino or lambswool, not too slim"},
+         "plan": plan(("Over the oxford with chinos: easy office.", ("White oxford shirt", "Stone chinos", "Dark brown suede boots")),
+                      ("With jeans and the camel coat for cold weekends.", ("Mid-blue straight jeans", "Camel wool overcoat", "Dark brown suede boots")))},
         {"id": "demo-g03", "name": "Grey hooded sweatshirt", "why": "A softer layer for weekends.", "priority": 3,
          "budget": 60, "status": "bought", "links": [], "source": "manual"},
     ]

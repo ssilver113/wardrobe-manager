@@ -11,11 +11,12 @@ of made-up clothes, so you can look around before setting it up.
   background off with `tools/cutout.py`.
 - **Outfits**: build them from your closet, from a photo of yourself, or ask the stylist for three
   ideas for an occasion and temperature. **Ask review** gives an honest score against your style brief.
-- **Shopping**: gaps worth filling, each with the candidates you are weighing. Add a candidate from a shop
-  or influencer link, a photo, or ideas from Claude. **Style it** builds outfits with it from your closet
-  (under Outfits → Potential) and says whether it is worth buying; **Try on in Gemini** hands Gemini the
-  prompt and photos for an image of you wearing it. Also: suggestions for what to retire, orphans and
-  unworn items.
+- **Shopping**: gaps worth filling, each with its plan (the outfits it would complete). **Find options**
+  has Claude look for real pieces in shops; add the ones you like to your wishlist, or add your own from a
+  shop or influencer link or a photo, each marked as the fix for a gap. **Style it** builds outfits with a
+  wishlist piece from your closet (under Outfits → Potential) and says whether it is worth buying; **Try on
+  in Gemini** hands Gemini the prompt and photos for an image of you wearing it. Also: suggestions for what
+  to retire, orphans and unworn items.
 - **Profile**: sizes, measurements, fit notes, style brief, colour palette and the "fashion guru"
   that reviews judge against.
 

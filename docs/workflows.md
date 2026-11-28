@@ -11,7 +11,7 @@ this file into your project's `CLAUDE.md` or point it here.
 Two rules hold for all of them:
 
 - Anything Claude adds arrives as a **draft** (`status: "draft"`, items also `taggedBy: "claude"`). You approve
-  it in the app, under **Needs review**. Wishlist candidates are the exception: they stay `wishlist` until you
+  it in the app, under **Needs review**. Wishlist items are the exception: they stay `wishlist` until you
   press **Bought it**.
 - Claude never overwrites a value you set yourself, and never changes `mainId` / `cover` (the image shown
   everywhere) unless you ask.
@@ -48,31 +48,50 @@ by a note: `https://… size M, paid 39.95, bought 2026-10`. Lines starting with
 6. It keeps copies as `items/NNN-slug/shop-1.jpg`…, deletes the processed lines from `links.txt` and tells you
    what changed.
 
-Things you haven't bought go on the wishlist instead: paste them in the app (Shopping → **Add a candidate** →
-From a link) and use the next workflow.
+Things you haven't bought go on the wishlist instead: paste them in the app (Shopping → Wishlist → **Add to
+wishlist** → From a link) and use "Process the wishlist".
+
+## "Find options"
+
+For gaps. The app can't search shops, so **Find options** on a gap only queues the request (`findReq`, with your
+optional note); the gap shows "Waiting for Claude". Scope: every open gap with a `findReq`.
+
+1. Claude reads the gap (`name`, `why`, `budget`, `plan`, the note) and searches shops that deliver to you for
+   3-4 real pieces that fit: different takes where it can (a safe one, a sharper one, a cheaper one), in stock,
+   in your size where the shop shows it, around the budget.
+2. For each it reads the product page (structured data first, like "Process links") and saves **one** shop photo
+   (the packshot) to the artifact's assets.
+3. It appends them to the gap's `options`: `{id, name, brand, store, url, price, imageId, desc, sku, colorway, tag,
+   at}`. `price` is the current price in your currency; `desc` is one or two sentences on the cut and fabric and
+   how it fits the gap; `tag` holds the tagger's fields (`tagPrompt` / `cleanTag`). It never touches options that
+   are already there.
+4. It clears `findReq` and tells you which gaps got options.
+
+You look them over under the gap (photo, price, link, description) and press **Add to wishlist** on the ones you
+like (it becomes a wishlist item for that gap, with the photo, price and link) or **Dismiss**.
 
 ## "Process the wishlist"
 
-Does the web work the app can't: reading pages, finding shops, saving their photos. Scope: every wishlist item
-(`status: "wishlist"`, not deleted) with a `wishReq`. The app shows them as **Waiting**.
+Does the web work the app can't for single wishlist items: reading pages, finding shops, saving their photos.
+Scope: every wishlist item (`status: "wishlist"`, not deleted) with a `wishReq`. The app shows them as
+**Waiting**.
 
 1. **`wishReq: "link"`, a shop page** (`source.url`): Claude reads it like "Process links" (structured data
-   first) and fills the candidate: the tagger's fields (`tagPrompt` / `cleanTag`), a shop-style `name`, `brand`,
+   first) and fills the item: the tagger's fields (`tagPrompt` / `cleanTag`), a shop-style `name`, `brand`,
    `listPrice` (the current price, in your currency), `source` (`url`, `store`, `sku`, `colorway`) and up to 4
    shop photos as `refIds` (packshots first), with `mainId` = the best packshot. `wishNote` says which colourway
    or size you meant; it asks when that's unclear.
 2. **`wishReq: "link"`, a post** (Instagram, Pinterest, TikTok, a blog, a lookbook): Claude opens it (the
-   browser, signed in as you, when fetching is blocked), saves the photo to the candidate's `refIds` with
+   browser, signed in as you, when fetching is blocked), saves the photo to the item's `refIds` with
    `photoInfo[id] = {kind: "inspo"}`, crops the piece (`wishNote` says which one when there are several) as a
    `crop` right after it and makes the crop `mainId`. It describes the piece with the tagger's fields, then does
    step 3 for it.
-3. **`wishReq: "find"`** (an idea from Claude, or a photo you asked it to find): Claude searches shops that
-   deliver to you for 2-3 real products that match (cut, fabric, colour, the gap's budget). The best match fills
-   this candidate as in step 1; the others become new wishlist items next to it (same `gapId`,
-   `taggedBy: "claude"`, the next free `num`). An inspo photo stays on the original.
-4. It shows you what it found (candidate → product, price, shop) before writing any new candidates.
-5. It clears `wishReq` on each processed candidate. It never changes `status`, `gapId` or anything you typed, and
-   never makes outfits: press **Style it** in the app for those.
+3. **`wishReq: "find"`** (you pressed **Find where to buy**): Claude searches shops that deliver to you for this
+   exact piece, or the closest match, and fills `listPrice`, `source` and the shop photos as in step 1. An inspo
+   photo stays where it is.
+4. It shows you what it found (item → product, price, shop) before writing.
+5. It clears `wishReq` on each processed item. It never changes `status`, `gapId` or anything you typed, and
+   never makes outfits: press **Style it** in the app for those (it starts from the gap's plan).
 6. It saves the shop photos as `items/NNN-slug/shop-1.jpg`… and tells you what changed.
 
 ## "Process cut-outs"
