@@ -249,11 +249,20 @@ details.dd[open] > summary::after{transform:translateY(1px) rotate(-135deg)}
   padding:5px 7px;border-radius:999px;background:color-mix(in oklch,var(--solid) 86%,transparent);color:var(--muted);box-shadow:0 0 0 .5px color-mix(in oklch,var(--ink) 8%,transparent)}
 .cdots i{width:10px;height:10px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.18)}
 .tagline{font:600 13px/1.2 var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
-.badge{position:absolute;top:10px;left:10px;font:600 12px/1 var(--display);letter-spacing:.06em;text-transform:uppercase;padding:5px 8px;border-radius:999px;background:var(--solid);color:var(--ink)}
+/* status pill, top-left: same fill and hairline as .idtag, above the photos (their drop-shadows would paint over it) */
+.badge{position:absolute;top:10px;left:10px;z-index:1;font:600 12px/1 var(--display);letter-spacing:.06em;text-transform:uppercase;padding:5px 8px;border-radius:999px;pointer-events:none;
+  background:color-mix(in oklch,var(--solid) 86%,transparent);color:var(--ink);box-shadow:0 0 0 .5px color-mix(in oklch,var(--ink) 8%,transparent)}
 .badge.draft{color:var(--warn)}
 .badge.wish{color:var(--accent)}
 .badge.retired{color:var(--muted)}
-.fav{color:var(--warn);margin-right:5px}
+/* top-left corner group: the favourite star first, then the status pill */
+.corner{position:absolute;top:10px;left:10px;z-index:1;display:flex;gap:4px;pointer-events:none}
+.corner > .badge{position:static}
+.badge.fav{padding:4px 5px;color:var(--warn)}
+.badge.fav svg{display:block;width:14px;height:14px;fill:currentColor}
+.os-img > .corner{top:14px;left:14px}
+.os-img > .corner .badge.fav{padding:6px}
+.os-img > .corner .badge.fav svg{width:18px;height:18px}
 .mini .t.off{opacity:.45}
 .dots{display:flex;gap:3px}
 .dots i{width:7px;height:7px;border-radius:50%;background:var(--line)}
@@ -370,7 +379,7 @@ details.dd[open] > summary::after{transform:translateY(1px) rotate(-135deg)}
 .vtog svg{width:17px;height:17px}
 .oview.preview{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:28px;align-items:start}
 .ostage{position:sticky;top:84px;display:grid;grid-template-rows:minmax(0,1fr) auto;gap:16px;height:calc(100dvh - 296px);min-height:470px;max-height:860px}
-.os-img{container-type:size;min-height:0;display:grid;place-items:center;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:pan-y;border-radius:var(--r);
+.os-img{position:relative;container-type:size;min-height:0;display:grid;place-items:center;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:pan-y;border-radius:var(--r);
   background:var(--studio);box-shadow:inset 0 0 0 1px var(--tile-edge),inset 0 1px 0 var(--glass-hi)}
 .os-img > img{width:100%;height:100%;object-fit:contain}
 .os-img.cut{position:relative;background:radial-gradient(closest-side,var(--floor),transparent) 50% calc(100% - 30px)/34% 28px no-repeat,var(--studio)}
@@ -475,13 +484,14 @@ table.kv td:first-child{color:var(--muted);width:45%}
 .sheet .sh{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px 14px 6px 22px}
 .sheet .sh h2{margin:0;font:700 24px/1.1 var(--display);letter-spacing:.04em;text-transform:uppercase}
 .sh-t{display:grid;gap:3px;min-width:0}
-/* favourite: an outline star beside the title, filled when on; saves at once */
-.sh-tr{display:flex;align-items:center;gap:6px;min-width:0}
-.sh-fav{flex:none;width:34px;height:34px;margin:-4px 0;padding:0;border:0;border-radius:50%;background:none;display:grid;place-items:center;color:var(--muted);cursor:pointer;
+/* favourite: an outline star after the id above the title, filled when on; saves at once */
+.sh-tr{display:flex;align-items:center;gap:2px;min-width:0}
+.sh-tr:not(:has(> :not([hidden]))){display:none}
+.sh-fav{flex:none;width:28px;height:28px;margin:-8px 0;padding:0;border:0;border-radius:50%;background:none;display:grid;place-items:center;color:var(--muted);cursor:pointer;
   transition:background-color .15s,color .15s,transform .16s var(--ease)}
 .sh-fav:hover{background:color-mix(in oklch,var(--ink) 7%,transparent);color:var(--ink)}
 .sh-fav:active{transform:scale(.86)}
-.sh-fav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
+.sh-fav svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
 .sh-fav[aria-pressed="true"],.sh-fav[aria-pressed="true"]:hover{color:var(--warn)}
 .sh-fav[aria-pressed="true"] svg{fill:currentColor}
 /* back to the outfit an item was opened from */
@@ -631,6 +641,9 @@ table.kv td:first-child{color:var(--muted);width:45%}
   .oview.preview .ogrid .card .name{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .oview.preview .ogrid .card .count{display:none}
   .oview.preview .ogrid .idtag{top:6px;right:6px;font-size:11px;padding:4px 6px}
+  .oview.preview .ogrid .corner{top:6px;left:6px;gap:3px}
+  .oview.preview .ogrid .corner .badge{font-size:11px;padding:4px 6px}
+  .oview.preview .ogrid .corner .badge.fav{padding:3px 4px}
   .form,.colpick{grid-template-columns:1fr}
   .panel{padding:16px}
   .toast{bottom:calc(92px + env(safe-area-inset-bottom))}
@@ -836,7 +849,7 @@ table.kv td:first-child{color:var(--muted);width:45%}
 
 <div class="scrim" id="scrim"></div>
 <aside class="sheet" id="sheet" aria-hidden="true">
-  <div class="sh"><div class="sh-t"><button class="sh-back" id="sheet-back" type="button" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg><span id="sheet-back-t"></span></button><span class="sheet-id" id="sheet-id" hidden></span><div class="sh-tr"><h2 id="sheet-title"></h2><button class="sh-fav w" id="sheet-fav" type="button" hidden aria-pressed="false" aria-label="Favourite" title="Favourite: a star shows on its card. Saves at once."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2l2.7 5.5 6 .9-4.35 4.25 1.03 6L12 17l-5.38 2.85 1.03-6L3.3 9.6l6-.9z"/></svg></button></div></div><div class="sh-act"><div class="sh-nav" id="sheet-nav" hidden><button class="ib" id="nav-prev" type="button" aria-label="Previous" title="Previous (←)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button><span class="nav-pos" id="nav-pos" aria-live="polite"></span><button class="ib" id="nav-next" type="button" aria-label="Next" title="Next (→)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></div><button class="ib" id="sheet-close" type="button" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div></div>
+  <div class="sh"><div class="sh-t"><button class="sh-back" id="sheet-back" type="button" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg><span id="sheet-back-t"></span></button><div class="sh-tr"><span class="sheet-id" id="sheet-id" hidden></span><button class="sh-fav w" id="sheet-fav" type="button" hidden aria-pressed="false" aria-label="Favourite" title="Favourite: a star shows on its card. Saves at once."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2l2.7 5.5 6 .9-4.35 4.25 1.03 6L12 17l-5.38 2.85 1.03-6L3.3 9.6l6-.9z"/></svg></button></div><h2 id="sheet-title"></h2></div><div class="sh-act"><div class="sh-nav" id="sheet-nav" hidden><button class="ib" id="nav-prev" type="button" aria-label="Previous" title="Previous (←)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button><span class="nav-pos" id="nav-pos" aria-live="polite"></span><button class="ib" id="nav-next" type="button" aria-label="Next" title="Next (→)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></div><button class="ib" id="sheet-close" type="button" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div></div>
   <div class="sb" id="sheet-body"></div>
 </aside>
 <div class="toast" id="toast" role="status"></div>
@@ -1225,7 +1238,7 @@ function renderCloset(){
     const st=i.status||"active";
     const badge=st==="draft"?'<span class="badge draft">Review</span>':st==="wishlist"?'<span class="badge wish">Wishlist</span>':st==="retired"?'<span class="badge retired">Retired</span>':(i.suggest&&i.suggest.type==="retire")?'<span class="badge draft">Retire?</span>':"";
     const sub=i.subcategory||i.category||"";
-    return '<button type="button" class="card" data-item="'+esc(i.id)+'"><div class="ph">'+badge+idTag(i)+pic(i)+'</div><div class="meta"><span class="name">'+favStar(i)+esc(i.name||"Untitled")+'</span><span class="sub">'+cdots(i)+'<span>'+esc(sub)+'</span></span></div></button>';
+    return '<button type="button" class="card" data-item="'+esc(i.id)+'"><div class="ph">'+corner(i,badge)+idTag(i)+pic(i)+'</div><div class="meta"><span class="name">'+esc(i.name||"Untitled")+'</span><span class="sub">'+cdots(i)+'<span>'+esc(sub)+'</span></span></div></button>';
   }).join("");
   ddLabel("dd-occ",S.filters.occ,"Occasion");ddLabel("dd-season",S.filters.season,"Season");
   $("closet-empty").classList.toggle("hidden",!(S.ready.items&&S.items.length===0));
@@ -1798,7 +1811,9 @@ function boardAr(n){n=Math.max(1,Math.min(8,n));const c=n>1?2:1,r=Math.ceil(n/c)
 function boardThumb(o){const r=coverOf(o);if(r)return '<img src="'+blob(r)+'" alt="">';const i=arr(o.itemIds).map(itemById).filter(Boolean).sort((a,b)=>(SLOT[a.category]??9)-(SLOT[b.category]??9))[0];return i?pic(i):"";}
 function stars(n){n=Number(n)||0;return n?"★".repeat(n)+"☆".repeat(5-n):"unrated";}
 const OBADGE={draft:'<span class="badge draft">Review</span>',potential:'<span class="badge wish" title="Uses a wishlist piece you don&#39;t own yet">Wishlist</span>',retired:'<span class="badge retired">Retired</span>'};
-const favStar=o=>isFav(o)?'<span class="fav" title="Favourite" aria-label="Favourite">★</span>':"";
+const STAR_SVG='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2l2.7 5.5 6 .9-4.35 4.25 1.03 6L12 17l-5.38 2.85 1.03-6L3.3 9.6l6-.9z"/></svg>';
+/* top-left of a card or the stage: favourite star, then the status pill */
+const corner=(x,badge)=>{const s=(isFav(x)?'<span class="badge fav" role="img" title="Favourite" aria-label="Favourite">'+STAR_SVG+'</span>':"")+(badge||"");return s?'<span class="corner">'+s+'</span>':"";};
 function renderOutfits(){
   const of=S.ofilters||{},occ=of.occ,sea=of.season,sort=of.sort||"rating",q=of.q||"",n=numQuery(q),ost=of.status||"active";
   $("o-tabs").innerHTML=tabsHtml(O_TABS,ost,k=>k==="all"?S.outfits.length:S.outfits.filter(o=>otabOf(o)===k).length,S.ready.outfits);
@@ -1817,7 +1832,7 @@ function renderOutfits(){
   $("oview").classList.toggle("preview",pv);
   $("o-view").querySelectorAll("[data-ov]").forEach(b=>b.setAttribute("aria-pressed",String((b.dataset.ov==="preview")===!!S.opv)));
   $("outfit-grid").innerHTML=list.map(o=>{const st=otabOf(o);
-    return '<button type="button" class="card" data-outfit="'+esc(o.id)+'"'+(pv&&o.id===S.osel?' aria-current="true"':"")+'>'+(OBADGE[st]||"")+idTag(o)+boardHtml(o)+'<div class="meta"><span class="name">'+favStar(o)+esc(o.name||"Outfit")+'</span><span class="tagline">'+esc(arr(o.occasions).join(" · ")||"no occasion")+'</span>'+(Number(o.rating)>0?'<span class="count">'+stars(o.rating)+'</span>':"")+'</div></button>';}).join("");
+    return '<button type="button" class="card" data-outfit="'+esc(o.id)+'"'+(pv&&o.id===S.osel?' aria-current="true"':"")+'>'+corner(o,OBADGE[st])+idTag(o)+boardHtml(o)+'<div class="meta"><span class="name">'+esc(o.name||"Outfit")+'</span><span class="tagline">'+esc(arr(o.occasions).join(" · ")||"no occasion")+'</span>'+(Number(o.rating)>0?'<span class="count">'+stars(o.rating)+'</span>':"")+'</div></button>';}).join("");
   ddLabel("dd-oocc",occ,"Occasion");ddLabel("dd-oseason",sea,"Season");
   ddLabel("dd-osort",sort,(SORTS.find(s=>s[0]===sort)||SORTS[0])[1],true);
   const none=S.ready.outfits&&S.outfits.length>0&&list.length===0;
@@ -1842,8 +1857,8 @@ function renderStage(){
   const items=arr(o.itemIds).map(itemById).filter(Boolean).sort((a,b)=>(SLOT[a.category]??9)-(SLOT[b.category]??9));
   const ci=coverImg(o),c=ci&&ci.id,k=S.olist.indexOf(o.id),n=S.olist.length,sw=S.ostageId!==o.id;S.ostageId=o.id;
   const r=o.review&&o.review.summary?o.review:null,v=r&&(VERDICT[r.verdict]?r.verdict:"tweak"),stale=r&&!sameSet(r.itemIds,o.itemIds);
-  st.innerHTML='<div class="os-img'+(sw?" sw":"")+(isCut(ci)?" cut":"")+'" title="Double-click to open the outfit">'+(c?'<img src="'+blob(c)+'" alt="'+esc(o.name||"Outfit")+' on you">':boardHtml(o,true))+'</div>'+
-    '<div class="os-cap"><div class="os-top"><div class="os-t"><h2 class="os-name">'+favStar(o)+esc(o.name||"Outfit")+'</h2><div class="os-meta">'+
+  st.innerHTML='<div class="os-img'+(sw?" sw":"")+(isCut(ci)?" cut":"")+'" title="Double-click to open the outfit">'+corner(o)+(c?'<img src="'+blob(c)+'" alt="'+esc(o.name||"Outfit")+' on you">':boardHtml(o,true))+'</div>'+
+    '<div class="os-cap"><div class="os-top"><div class="os-t"><h2 class="os-name">'+esc(o.name||"Outfit")+'</h2><div class="os-meta">'+
       '<span class="tagline">'+esc(arr(o.occasions).join(" · ")||"no occasion")+'</span>'+
       (Number(o.rating)>0?'<span class="count">'+stars(o.rating)+'</span>':"")+
       (r?'<span class="rv-verdict '+v+(stale?" stale":"")+'" title="'+(stale?"Review of an earlier set of pieces":"Claude's review")+'">'+esc(r.score)+'/10 · '+VERDICT[v]+'</span>':"")+
