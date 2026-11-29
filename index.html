@@ -320,7 +320,7 @@ details.dd[open] > summary::after{transform:translateY(1px) rotate(-135deg)}
 .board.has-cut{position:relative;padding:0;background:radial-gradient(closest-side,var(--floor),transparent) 50% 94%/46% 6% no-repeat}
 .board.has-cut img{position:absolute;left:0;top:7%;width:100%;height:85%;object-fit:contain;object-position:50% 100%;filter:var(--lift)}
 /* image gallery in item and outfit panels: thumbnails, preview above them, per-image actions */
-.imgs{display:grid;gap:10px}
+.imgs{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
 /* thumbnails fill their tile; the ring sits on an overlay so the image can't cover it and the scroll box can't clip it.
    Main is marked by its label only, the ring marks the image being previewed. */
 .gal{padding:2px 0}
@@ -506,8 +506,9 @@ table.kv td:first-child{color:var(--muted);width:45%}
 .nav-pos{min-width:52px;text-align:center;font:600 13px/1 var(--display);letter-spacing:.07em;color:var(--muted);font-variant-numeric:tabular-nums}
 .sheet .hero,.sheet .board,.sheet .ohero{touch-action:pan-y}
 .sheet-id{font:600 13px/1 var(--display);letter-spacing:.07em;color:var(--muted);font-variant-numeric:tabular-nums}
-.sheet .sb{overflow:auto;padding:10px 24px 28px;display:grid;grid-auto-rows:max-content;gap:20px;align-content:start;overscroll-behavior:contain}
-.form{display:grid;grid-template-columns:1fr 1fr;gap:20px 16px}
+/* minmax(0,…) here, in .form and in .imgs: a long thumbnail strip scrolls by itself instead of widening the whole panel */
+.sheet .sb{overflow:auto;padding:10px 24px 28px;display:grid;grid-template-columns:minmax(0,1fr);grid-auto-rows:max-content;gap:20px;align-content:start;overscroll-behavior:contain}
+.form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 16px}
 .form .full{grid-column:1/-1}
 .form label.f,.form div.f{display:grid;gap:8px;font-size:13px;color:var(--muted);align-content:start}
 /* item sheet: hairlines split the form into groups (basics, colour, feel, when, ownership, details) */
@@ -533,15 +534,18 @@ table.kv td:first-child{color:var(--muted);width:45%}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 /* outfit panel: the pieces, behind Edit pieces */
 .op-head{justify-content:space-between}
-.op-box{display:grid;gap:10px}
+.op-box{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
 .op-box[hidden]{display:none}
-.picker{display:grid;gap:12px}
-.picker .grp{display:grid;gap:6px}
-.picker .opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px}
-.picker .opt{border:0;border-radius:14px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--tile-edge);padding:5px;cursor:pointer;display:grid;gap:4px;font-size:11px;text-align:center;color:var(--ink)}
-.picker .opt .ph{aspect-ratio:4/5;background:var(--board);border-radius:10px;display:grid;place-items:center;overflow:hidden}
-.picker .opt .ph img{width:100%;height:100%;object-fit:contain}
-.picker .opt[aria-pressed="true"]{box-shadow:inset 0 0 0 2px var(--accent)}
+.picker{display:grid;gap:18px}
+.picker .grp{display:grid;gap:10px}
+/* image cards only: the name is the tooltip. Not .opts/.opt: those are the Shopping option cards. The ring sits on an overlay so the image can't cover it. */
+.picker .pks{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+@media (max-width:720px){.picker .pks{grid-template-columns:repeat(auto-fill,minmax(72px,1fr))}}
+.picker .pk{position:relative;aspect-ratio:4/5;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);place-items:center;overflow:hidden;border:0;border-radius:14px;background:var(--studio);padding:6px;color:var(--ink);cursor:pointer}
+.picker .pk img{width:100%;height:100%;object-fit:contain}
+.picker .pk .swatch{width:50%}
+.picker .pk::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px var(--tile-edge);pointer-events:none}
+.picker .pk[aria-pressed="true"]::after{box-shadow:inset 0 0 0 2px var(--accent)}
 .sugg{background:color-mix(in oklch,var(--ink) 4%,transparent);border-radius:var(--r-sm);padding:12px 14px;display:grid;gap:8px}
 /* outfit review (Ask review): score + verdict, then one short paragraph per lens */
 .review{background:color-mix(in oklch,var(--ink) 4%,transparent);border-radius:var(--r-sm);padding:14px 16px;display:grid;gap:12px}
@@ -1916,7 +1920,7 @@ function pickerHtml(sel){
   const pool=S.items.filter(i=>(i.status||"active")==="active"||sel.has(i.id));
   if(!pool.length)return '<p class="muted small">Add items to the closet first (status In rotation).</p>';
   return '<div class="picker">'+CATS.map(([k,l])=>{const g=pool.filter(i=>i.category===k);if(!g.length)return "";
-    return '<div class="grp"><span class="tagline">'+l+'</span><div class="opts">'+g.map(i=>'<button type="button" class="opt" data-pick="'+esc(i.id)+'" aria-pressed="'+sel.has(i.id)+'"><span class="ph">'+pic(i)+'</span>'+esc(i.name||"")+'</button>').join("")+'</div></div>';}).join("")+'</div>';
+    return '<div class="grp"><span class="tagline">'+l+'</span><div class="pks">'+g.map(i=>'<button type="button" class="pk" data-pick="'+esc(i.id)+'" aria-pressed="'+sel.has(i.id)+'" title="'+esc(i.name||"")+'">'+pic(i)+'</button>').join("")+'</div></div>';}).join("")+'</div>';
 }
 /* Claude matches the garments in a photo of the user wearing an outfit to the closet */
 async function matchPhoto(b){
