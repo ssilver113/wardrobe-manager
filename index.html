@@ -863,9 +863,13 @@ table.kv td:first-child{color:var(--muted);width:45%}
 
 <!-- Both files are optional and never committed. config.js: your personal details (copy config.example.js).
      data.js: the offline catalogue the app's "Sync offline copy" button writes. Without data.js the page runs live on claude.ai.
-     Neither data.js nor claude.ai (a fresh download from GitHub): demo/data.js, a made-up wardrobe, shows instead. -->
+     "data (1).js" or data.next.js: the same file under the name it has on the PC when Drive for desktop renamed it or a sync
+     was cut short; only used when there is no data.js.
+     None of these and not claude.ai (a fresh download from GitHub): demo/data.js, a made-up wardrobe, shows instead. -->
 <script src="config.js"></script>
 <script src="data.js"></script>
+<script>if(!window.WARDROBE_OFFLINE&&!window.claude&&!/(^|\.)(claude\.ai|claudeusercontent\.com)$/.test(location.hostname))document.write('<script src="data (1).js"><\/script>');</script>
+<script>if(!window.WARDROBE_OFFLINE&&!window.claude&&!/(^|\.)(claude\.ai|claudeusercontent\.com)$/.test(location.hostname))document.write('<script src="data.next.js"><\/script>');</script>
 <script>if(!window.WARDROBE_OFFLINE&&!window.claude&&!/(^|\.)(claude\.ai|claudeusercontent\.com)$/.test(location.hostname))document.write('<script src="demo/data.js"><\/script>');</script>
 <script>
 (function(){
@@ -3041,6 +3045,8 @@ $("sync-off").addEventListener("click",async()=>{
       big?{base64Content:{$file:{data:new Blob([js],{type:"text/javascript"}),name:"data.next.js",type:"text/javascript"}}}:{textContent:js}));
     if(!made||!made.id)throw {message:"Drive didn't confirm the new file"};
     for(const f of await list("data.js"))if(f.id!==made.id)await gd("trash_file",{fileId:f.id});
+    /* let the PC drop the old data.js first: renamed straight away, Drive for desktop can save the new one as "data (1).js" */
+    say("Finishing…");await new Promise(r=>setTimeout(r,10000));
     await gd("update_file",{fileId:made.id,title:"data.js"});
     const left=need.filter(x=>!photos[x]).length;
     const now=Date.now();await ref.update({lastSync:now,lastSyncItems:S.items.length,missing:left,updatedAt:now});
