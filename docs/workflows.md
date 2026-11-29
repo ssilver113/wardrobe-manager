@@ -143,7 +143,9 @@ If the artifact is lost, or you start a fresh one:
 1. Publish `index.html` as a new artifact (see the README for the capabilities).
 2. Open it. While the closet is empty it offers **Restore from offline copy** (on the empty closet and under
    Profile → Data).
-3. Pick `data.js` (or a JSON backup), then the `synced/` folder, and press **Restore**. Items, outfits, gaps,
+3. Pick `data.js` (or a JSON backup), then the whole wardrobe folder, and press **Restore**. Photos are matched by
+   their full path in the catalogue (`synced/…`, `items/…`, `outfits/…`, `me/…`); the panel says how many it found.
+   Items, outfits, gaps,
    the profile, reviews and the guru come back. Photos are uploaded again and every reference is updated
    to the new ids.
 4. Ask Claude to set the Drive folder for the offline sync again (`meta/offline.folderId`, `syncedFolderId`).

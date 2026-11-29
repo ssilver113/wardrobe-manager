@@ -64,9 +64,9 @@ never get committed by accident.
 
 ## If the artifact is lost
 
-Your offline copy (`data.js` plus `synced/`) holds everything: items, outfits, gaps, profile, reviews
+Your offline copy (`data.js` plus the photo folders) holds everything: items, outfits, gaps, profile, reviews
 and photos. Publish `index.html` as a new artifact (step 2), open it, and press **Restore from offline
-copy** on the empty closet. Pick `data.js`, then the `synced/` folder. Details are in
+copy** on the empty closet. Pick `data.js`, then the whole wardrobe folder. Details are in
 [the workflows](docs/workflows.md#restore-into-a-new-artifact).
 
 ## Working on the app

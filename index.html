@@ -749,7 +749,7 @@ table.kv td:first-child{color:var(--muted);width:45%}
           <li>Tap <b>+ Add item</b> and pick that garment's photos. Claude reads them all, fills in the details, picks the main photo and crops it. You check it and approve.</li>
           <li>Many items at once: drop all the photos in the Drive folder <b id="drive-inbox">wardrobe manager/inbox</b> (phone: Drive app, Upload) and tell Claude "process the inbox". Claude sorts them into items and shows you the grouping before logging them.</li>
         </ol>
-        <p class="small hidden" data-restore-ui style="margin:10px 0 0">Moving from an older copy of the app? <button type="button" class="btn small" data-restore title="Refill this empty app from your offline copy: data.js (or a JSON backup) and the photos in its synced folder">Restore from offline copy</button></p>
+        <p class="small hidden" data-restore-ui style="margin:10px 0 0">Moving from an older copy of the app? <button type="button" class="btn small" data-restore title="Refill this empty app from your offline copy: data.js (or a JSON backup) and the photos next to it">Restore from offline copy</button></p>
       </div>
     </section>
 
@@ -846,7 +846,7 @@ table.kv td:first-child{color:var(--muted);width:45%}
         <p class="muted small" style="margin:0 0 8px">Everything lives in this page's private database; Claude reads and edits it from chat. Copy a JSON backup any time.</p>
         <div class="row w" style="margin-bottom:8px"><button class="btn primary" id="sync-off" type="button">Sync offline copy to PC</button><span class="small muted" id="sync-st"></span></div>
         <p class="muted small w" style="margin:0 0 8px">Writes the current catalogue, outfits and every photo that isn't there yet (yours, shop photos, crops, cut-outs, renders) to <b id="drive-folder">wardrobe manager</b> in your Google Drive; Drive for desktop puts it on your PC within a minute.</p>
-        <div class="row hidden" data-restore-ui style="margin-bottom:8px"><button class="btn" type="button" data-restore title="Refill this empty app from your offline copy: data.js (or a JSON backup) and the photos in its synced folder">Restore from offline copy</button><span class="small muted">Shown only while the closet is empty.</span></div>
+        <div class="row hidden" data-restore-ui style="margin-bottom:8px"><button class="btn" type="button" data-restore title="Refill this empty app from your offline copy: data.js (or a JSON backup) and the photos next to it">Restore from offline copy</button><span class="small muted">Shown only while the closet is empty.</span></div>
         <button class="btn" id="copy-json" type="button">Copy JSON backup</button>
         <textarea id="json-out" class="hidden" aria-label="JSON backup" style="margin-top:8px;min-height:160px"></textarea>
       </div>
@@ -2881,7 +2881,7 @@ $("file-me").addEventListener("change",async e=>{const files=[...e.target.files]
     if(snap.exists)await ref.update({refPhotoIds:cur.concat(ids),updatedAt:Date.now()});else await ref.set({refPhotoIds:ids,updatedAt:Date.now()});
     toast(ids.length+" photo"+(ids.length>1?"s":"")+" added.");}catch(err){toast(errMsg(err));}});
 $("copy-json").addEventListener("click",async()=>{
-  const data=JSON.stringify({exportedAt:new Date().toISOString(),profile:S.profile,items:S.allItems,outfits:S.allOutfits,gaps:S.gaps},null,1);
+  const data=JSON.stringify({exportedAt:new Date().toISOString(),profile:S.profile,items:S.allItems,outfits:S.allOutfits,gaps:S.gaps,photos:(OFF&&OFF.photos)||S.offPhotos||{}},null,1);
   const ta=$("json-out");ta.value=data;
   try{await navigator.clipboard.writeText(data);toast("Copied "+Math.round(data.length/1024)+" KB of JSON.");}catch(e){ta.classList.remove("hidden");ta.select();toast("Copy blocked here. The JSON is in the box below; select it and copy.");}
 });
@@ -2889,7 +2889,8 @@ $("copy-json").addEventListener("click",async()=>{
 
 /* ---------- restore from the offline copy ----------
    Refills an EMPTY app (a new artifact, or one whose data was lost) from data.js or a "Copy JSON backup" file, plus the
-   photos in the offline copy's synced/ folder. Photos get new asset ids on upload; every id in the docs is swapped for
+   photos in the offline copy's folder. They are matched by their full path in the catalogue (synced/<id>.jpg,
+   items/005-…/photo.jpg), never by file name alone: many are called photo.jpg. Photos get new asset ids on upload; every id in the docs is swapped for
    its new one. Docs keep their ids. Only offered while the closet has no items, so it never overwrites anything. */
 function canRestore(){return !OFF&&!!S.db&&S.ready.items&&S.allItems.length===0;}
 function renderRestore(){const on=canRestore();document.querySelectorAll("[data-restore-ui]").forEach(e=>e.classList.toggle("hidden",!on));}
@@ -2902,33 +2903,43 @@ function parseBackup(text){
   return d;
 }
 document.addEventListener("click",e=>{if(e.target.closest("[data-restore]"))openRestore();});
+/* picked files → asset id. By full path as data.js has it ("items/005-…/photo.jpg"), whatever folder above it was picked;
+   else a file named after the asset id. A path two files share at the same depth counts as not found. */
+function restoreIndex(files){
+  const key=s=>String(s).replace(/\\/g,"/").normalize("NFC").toLowerCase(),byPath=new Map(),byId=new Map();
+  files.forEach(f=>{const seg=key(f.webkitRelativePath||f.name).split("/"),depth=seg.length;
+    for(let k=0;k<depth-1;k++){const p=seg.slice(k).join("/"),o=byPath.get(p);
+      if(!o||depth<o.depth)byPath.set(p,{f,depth});else if(depth===o.depth)o.f=null;}
+    const m=/^([0-9a-f]{32})(-small)?\.\w+$/.exec(seg[depth-1]);if(m&&(!m[2]||!byId.has(m[1])))byId.set(m[1],f);});
+  return (d,id)=>{const p=d.photos&&d.photos[id],o=p&&byPath.get(key(p));return (o&&o.f)||byId.get(String(id).toLowerCase())||null;};
+}
 function openRestore(){
   if(!canRestore()){toast("Restore only runs while the closet is empty.");return;}
   let data=null,files=[];
   openSheet("Restore from offline copy",
-    '<p style="margin:0">Refills this empty app from your offline copy: the catalogue in <b>data.js</b> (or a JSON backup) and the photos in its <b>synced</b> folder. Items, outfits, gaps, your profile, reviews and the guru all come back; photos are uploaded again.</p>'+
+    '<p style="margin:0">Refills this empty app from your offline copy: the catalogue in <b>data.js</b> (or a JSON backup) and the photos next to it. Pick the whole wardrobe folder: photos live in <b>synced</b>, <b>items</b>, <b>outfits</b> and <b>me</b>. Items, outfits, gaps, your profile, reviews and the guru all come back; photos are uploaded again.</p>'+
     '<div class="row"><label class="btn" for="rs-data">1. Pick data.js</label><input type="file" id="rs-data" accept=".js,.json,application/json,text/javascript" class="hidden"><span class="small muted" id="rs-data-st">No file yet.</span></div>'+
-    '<div class="row"><label class="btn" for="rs-photos">2. Pick the synced folder</label><input type="file" id="rs-photos" multiple class="hidden"><span class="small muted" id="rs-photos-st">Optional, but without it nothing has an image.</span></div>'+
+    '<div class="row"><label class="btn" for="rs-photos">2. Pick the wardrobe folder</label><input type="file" id="rs-photos" multiple class="hidden"><span class="small muted" id="rs-photos-st">Optional, but without it nothing has an image.</span></div>'+
     '<div class="row"><button type="button" class="btn primary" id="rs-go" disabled>Restore</button><span class="small muted" id="rs-prog"></span></div>',
     root=>{
       const $r=q=>root.querySelector(q),go=$r("#rs-go"),prog=t=>{$r("#rs-prog").textContent=t;},pin=$r("#rs-photos");
-      if("webkitdirectory" in pin)pin.setAttribute("webkitdirectory","");else{pin.accept="image/*";$r('label[for="rs-photos"]').textContent="2. Pick the synced photos";}
+      if("webkitdirectory" in pin)pin.setAttribute("webkitdirectory","");else{pin.accept="image/*";$r('label[for="rs-photos"]').textContent="2. Pick the photos";}
+      /* say before restoring how many images the picked files cover */
+      const found=()=>{if(!files.length)return;const fileFor=restoreIndex(files),need=data?[...allPhotoIds(data.items,data.outfits,data.profile,data.gaps)]:[],n=need.filter(id=>fileFor(data,id)).length;
+        $r("#rs-photos-st").textContent=data?n+" of "+need.length+" images found."+(n<need.length?" Pick the whole wardrobe folder (the one with data.js) to find the rest.":""):files.length+" image file"+(files.length===1?"":"s")+" picked.";};
       $r("#rs-data").addEventListener("change",async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
         try{data=parseBackup(await f.text());
           $r("#rs-data-st").textContent=f.name+": "+data.items.length+" items, "+arr(data.outfits).length+" outfits, "+arr(data.gaps).length+" gaps, "+allPhotoIds(data.items,data.outfits,data.profile,data.gaps).size+" images"+(data.syncedAt?", synced "+String(data.syncedAt).slice(0,10):"")+".";
-          go.disabled=false;}
+          go.disabled=false;found();}
         catch(err){data=null;go.disabled=true;$r("#rs-data-st").textContent=err instanceof SyntaxError?"Couldn't read "+f.name+": it isn't data.js or a JSON backup.":errMsg(err);}});
-      pin.addEventListener("change",e=>{files=[...e.target.files].filter(f=>/^image\//.test(f.type)||/\.(jpe?g|png|webp|gif|avif|svg)$/i.test(f.name));e.target.value="";
-        $r("#rs-photos-st").textContent=files.length+" image file"+(files.length===1?"":"s")+" picked.";});
+      pin.addEventListener("change",e=>{files=[...e.target.files].filter(f=>/^image\//.test(f.type)||/\.(jpe?g|png|webp|gif|avif|svg)$/i.test(f.name));e.target.value="";found();});
       go.addEventListener("click",async()=>{
         if(!data)return;if(!canRestore()){prog("The closet isn't empty any more, so nothing was restored.");return;}
         go.disabled=true;S.sheetDirty=()=>true;
         try{
           const d=data,need=[...allPhotoIds(d.items,d.outfits,d.profile,d.gaps)];
-          const byName=new Map(),byStem=new Map();
-          files.forEach(f=>{const n=f.name.toLowerCase();byName.set(n,f);byStem.set(n.replace(/\.[^.]+$/,""),f);});
-          const fileFor=id=>{const p=d.photos&&d.photos[id];return (p&&byName.get(String(p).split("/").pop().toLowerCase()))||byStem.get(String(id).toLowerCase())||null;};
-          const todo=need.map(id=>[id,fileFor(id)]).filter(x=>x[1]);
+          const fileFor=restoreIndex(files);
+          const todo=need.map(id=>[id,fileFor(d,id)]).filter(x=>x[1]);
           const map={},paths={};let up=0,failed=0;
           if(todo.length&&!S.assets)throw new Error("Photo uploads aren't available in this view. Open the page on claude.ai while signed in.");
           for(const [id,f] of todo){
@@ -3154,7 +3165,7 @@ async function init(){
   },err=>{clearTimeout(timer);note("Couldn't load "+name+": "+errMsg(err));});
   sub("items");sub("outfits");sub("gaps");
   db.doc("meta/profile").onSnapshot(snap=>{S.profile=snap.exists?snap.data():null;S.ready.profile=true;renderProfile();renderCleanup();maybeSeedDetails();},()=>{});
-  db.doc("meta/offline").onSnapshot(snap=>renderSyncState(snap.exists?snap.data():null),()=>{});
+  db.doc("meta/offline").onSnapshot(snap=>{const c=snap.exists?snap.data():null;S.offPhotos=(c&&c.photos)||{};renderSyncState(c);},()=>{});
   C.use("assets").then(a=>{S.assets=a;if(!a){$("add-btn").classList.add("hidden");$("me-btn").classList.add("hidden");}}).catch(()=>{});
   C.use("sample").then(async s=>{S.sample=s;if(s){try{const l=await s.limits();S.canImg=!!(l&&l.images);S.imgMax=S.canImg?Number(l.images.maxCount)||0:0;}catch(e){S.canImg=false;}}}).catch(()=>{});
 }
