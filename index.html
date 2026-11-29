@@ -334,6 +334,9 @@ details.dd[open] > summary::after{transform:translateY(1px) rotate(-135deg)}
 .gal .t .kb{position:absolute;top:4px;left:4px;max-width:calc(100% - 8px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 9px/1.5 Geist,system-ui,sans-serif;padding:0 5px;border-radius:6px;background:var(--solid);color:var(--ink);box-shadow:0 0 0 1px var(--line)}
 /* waiting for a background removal by Claude */
 .gal .t .qb{position:absolute;right:4px;bottom:4px;font:600 9px/1.5 Geist,system-ui,sans-serif;padding:0 5px;border-radius:6px;background:var(--ink);color:var(--bg)}
+.nofile{padding:0 4px;font:500 11px/1.3 var(--body);color:var(--muted);text-align:center}
+.mini.gal .t .nofile{width:72px}
+.pv-img > .nofile{padding:48px 0;font-size:13px}
 .gal-note{margin:0;cursor:help}
 .gal-note[hidden]{display:none}
 .gal .flat-t{display:flex;flex-wrap:wrap;justify-content:center;align-content:center;gap:2px;width:72px;height:90px;padding:3px}
@@ -1499,7 +1502,8 @@ function cutActs(e,req,hasCut){
 function mountGallery(box,cfg){
   let sel=null,shown=null;
   const pv=box.querySelector(".pv"),pvImg=pv.querySelector(".pv-img"),strip=box.querySelector(".gal"),gn=box.querySelector(".gal-note");
-  const vis=e=>e.img?'<img src="'+e.img+'" alt="">':e.html;
+  /* an offline copy may not have every image's file: say so instead of drawing nothing */
+  const vis=e=>e.img?'<img src="'+e.img+'" alt="">':e.html||'<span class="nofile">Not in this copy</span>';
   const draw=()=>{
     const L=cfg.list(),m=cfg.main();if(sel&&!L.some(e=>e.id===sel))sel=null;
     strip.innerHTML=L.map((e,k)=>'<button type="button" role="listitem" class="t'+(e.id===m?" on":"")+(e.id===sel?" sel":"")+'" data-g="'+esc(e.id)+'" aria-pressed="'+(e.id===sel)+'" title="'+esc((e.kind||"Photo")+(e.id===m?" · main image":"")+(e.req?" · waiting for a background removal":"")+". Tap to preview")+'">'+vis(e)+
@@ -2585,7 +2589,7 @@ function renderGaps(){
 /* one option Claude found for a gap */
 function optCard(g,o){
   const added=o.addedId&&itemById(o.addedId),url=urlOk(o.url)?o.url:"",p=Number(o.price)||0,over=p&&g.budget&&p>Number(g.budget)*1.1;
-  const img=o.imageId?'<img src="'+esc(blob(o.imageId))+'" alt="'+esc(o.name)+'" loading="lazy">':'<span class="small muted">No photo</span>';
+  const src=o.imageId?blob(o.imageId):"",img=src?'<img src="'+esc(src)+'" alt="'+esc(o.name)+'" loading="lazy">':'<span class="small muted">No photo</span>';
   return '<div class="opt">'+(url?'<a class="ph" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer" title="Open it in the shop">'+img+'</a>':'<div class="ph">'+img+'</div>')+
     '<div class="body"><b>'+esc(o.name)+'</b><span class="small muted">'+esc([o.brand,o.store||storeOf(url),o.secondHand?"second-hand":""].filter(Boolean).join(" · "))+'</span>'+
     (p||o.size||o.condition?'<span class="c-meta">'+[p?'<b>'+esc(money(p))+'</b>'+(over?" · over budget":""):"",o.size?"size "+esc(o.size):"",o.condition?esc(o.condition):"",o.secondHand&&o.at?"seen "+esc(new Date(o.at).toISOString().slice(0,10)):""].filter(Boolean).join(" · ")+'</span>':"")+
