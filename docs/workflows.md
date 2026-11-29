@@ -58,13 +58,16 @@ optional note); the gap shows "Waiting for Claude". Scope: every open gap with a
 
 1. Claude reads the gap (`name`, `why`, `budget`, `plan`, the note) and searches shops that deliver to you for
    3-4 real pieces that fit: different takes where it can (a safe one, a sharper one, a cheaper one), in stock,
-   in your size where the shop shows it, around the budget.
+   in your size where the shop shows it, around the budget. If `secondHand` is set in `config.js` (e.g. `"Vinted"`),
+   it also searches that marketplace in your size (its site usually blocks fetching, so in the browser) and adds
+   1-2 good listings on top, unless your note says new only.
 2. For each it reads the product page (structured data first, like "Process links") and saves **one** shop photo
    (the packshot) to the artifact's assets.
 3. It appends them to the gap's `options`: `{id, name, brand, store, url, price, imageId, desc, sku, colorway, tag,
    at}`. `price` is the current price in your currency; `desc` is one or two sentences on the cut and fabric and
    how it fits the gap; `tag` holds the tagger's fields (`tagPrompt` / `cleanTag`). It never touches options that
-   are already there.
+   are already there. A second-hand listing also gets `secondHand: true`, `size` and `condition` as listed, and
+   its `price` includes the marketplace fee and shipping to you; listings sell fast, so `at` is the date seen.
 4. It clears `findReq` and tells you which gaps got options.
 
 You look them over under the gap (photo, price, link, description) and press **Add to wishlist** on the ones you
@@ -88,7 +91,8 @@ Scope: every wishlist item (`status: "wishlist"`, not deleted) with a `wishReq`.
    step 3 for it.
 3. **`wishReq: "find"`** (you pressed **Find where to buy**): Claude searches shops that deliver to you for this
    exact piece, or the closest match, and fills `listPrice`, `source` and the shop photos as in step 1. An inspo
-   photo stays where it is.
+   photo stays where it is. With `secondHand` set it checks that marketplace too and shows a clearly cheaper
+   listing in your size next to the shop option, for you to pick.
 4. It shows you what it found (item → product, price, shop) before writing.
 5. It clears `wishReq` on each processed item. It never changes `status`, `gapId` or anything you typed, and
    never makes outfits: press **Style it** in the app for those (it starts from the gap's plan).

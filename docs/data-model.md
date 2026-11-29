@@ -80,7 +80,7 @@ bought for it. The wishlist items meant to fix a gap are the ones whose `gapId` 
 | --- | --- |
 | `plan` | `{at, outfits: [{itemIds, note}]}`: outfits from your closet the missing piece would complete (`itemIds` = the other pieces). Written by **Re-analyze** for new gaps and by **Work out the plan**. `unlocks` = how many. |
 | `findReq` | `{at, note}`: you pressed **Find options**; waiting for Claude in chat ("find options"). |
-| `options` | What Claude found: `[{id, name, brand, store, url, price, imageId, desc, sku, colorway, tag, at, addedId}]`. `price` in your currency; `imageId` = one shop photo in the asset store; `tag` = the tagger's fields (`category`, `subcategory`, `colors`, `pattern`, `material`, `details`, `formality`, `warmth`, `seasons`, `occasions`). **Add to wishlist** makes a wishlist item from it and sets `addedId`; **Dismiss** removes it. |
+| `options` | What Claude found: `[{id, name, brand, store, url, price, imageId, desc, sku, colorway, tag, at, addedId, secondHand, size, condition}]`. `secondHand: true` = a one-off listing on a second-hand marketplace (`config.js` `secondHand`), with `size` and `condition` as listed; the card shows them plus the date seen, and **Add to wishlist** carries the size and condition over. `price` in your currency; `imageId` = one shop photo in the asset store; `tag` = the tagger's fields (`category`, `subcategory`, `colors`, `pattern`, `material`, `details`, `formality`, `warmth`, `seasons`, `occasions`). **Add to wishlist** makes a wishlist item from it and sets `addedId`; **Dismiss** removes it. |
 
 ## Profile (`meta/profile`)
 

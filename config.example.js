@@ -38,6 +38,9 @@ window.WARDROBE_CONFIG = {
   // Region for shop links in the gap list, e.g. "EU", "UK", "US". Empty = no region.
   shopRegion: "",
 
+  // Second-hand marketplace Claude also searches when finding options, e.g. "Vinted". Empty = new pieces only.
+  secondHand: "",
+
   // Name of the Google Drive folder that holds this app (shown in the instructions on the page).
   driveFolder: "wardrobe manager",
 

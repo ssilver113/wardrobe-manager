@@ -870,7 +870,9 @@ const NAME=cfgStr("name","");
 const who=NAME||"the user",Who=NAME||"The user";
 const ABOUT=cfgStr("about",""),GOALS=cfgStr("goals",""),KEEP_RULES=cfgStr("keepRules",""),USUAL_SIZES=cfgStr("usualSizes","");
 const STYLE=cfgStr("style","");/* "menswear", "womenswear" or empty */
-const CUR=cfgStr("currency","€"),SHOP_REGION=cfgStr("shopRegion",""),DRIVE_FOLDER=cfgStr("driveFolder","wardrobe manager");
+const CUR=cfgStr("currency","€"),SHOP_REGION=cfgStr("shopRegion",""),SECOND_HAND=cfgStr("secondHand",""),DRIVE_FOLDER=cfgStr("driveFolder","wardrobe manager");
+/* "shops that deliver to EU, plus Vinted for second-hand" */
+const shopWhere=()=>(SHOP_REGION?"shops that deliver to "+SHOP_REGION:"shops")+(SECOND_HAND?", plus "+SECOND_HAND+" for second-hand":"");
 const DEFAULT_OCC=["everyday","office","smart casual","date night","formal event","travel","outdoor"];
 const OCC=Array.isArray(CFG.occasions)&&CFG.occasions.filter(x=>typeof x==="string"&&x.trim()).length?CFG.occasions.filter(x=>typeof x==="string"&&x.trim()).map(x=>x.trim()):DEFAULT_OCC;
 const SEASONS=["spring","summer","autumn","winter"];
@@ -991,7 +993,7 @@ function outfitUse(){const m={};for(const o of S.outfits){if(ostOf(o)==="retired
    An outfit with a wishlist piece is a potential outfit: listed under Potential, never in rotation, until you buy the piece.
    Gaps are text: plan = {at, outfits:[{itemIds, note}]} (closet pieces the missing piece would complete), findReq = {at, note}
    (waiting for Claude in chat: "find options"), options = [{id, name, brand, store, url, price, imageId, desc, sku, colorway,
-   tag, at, addedId}] (what Claude found; Add to wishlist turns one into a wishlist item and sets addedId). */
+   tag, at, addedId, secondHand, size, condition}] (secondHand: a one-off listing, e.g. Vinted, with its size and condition) (what Claude found; Add to wishlist turns one into a wishlist item and sets addedId). */
 const isWish=i=>!!i&&i.status==="wishlist";
 const wishIn=o=>arr(o&&o.itemIds).map(itemById).filter(isWish);
 const isPot=o=>wishIn(o).length>0;
@@ -1006,7 +1008,7 @@ function candidates(gid){const gr=i=>{const g=gapById(i.gapId);return gapLive(g)
 const potOf=i=>S.outfits.filter(o=>ostOf(o)!=="retired"&&arr(o.itemIds).includes(i.id));
 const WREQ={link:'Link waiting for Claude. In Claude Code, open the wardrobe manager project and say "process the wishlist": Claude reads the page (or the post), fills in the details and adds the shop photos. For an influencer or model post it also looks for where to buy the piece.',
   find:'Waiting for Claude to find where to buy it. Say "process the wishlist" to Claude in Claude Code: it searches shops for this exact piece (or the closest match) and fills in the shop, price and photos.'};
-const FREQ='Waiting for Claude. In Claude Code, open the wardrobe manager project and say "find options": Claude searches shops for 3-4 real pieces that fit this gap and lists them here with a photo, price and link.';
+const FREQ='Waiting for Claude. In Claude Code, open the wardrobe manager project and say "find options": Claude searches '+shopWhere()+' for 3-4 real pieces that fit this gap and lists them here with a photo, price and link.';
 /* a gap's planned outfits, keeping only pieces still in the closet */
 const planOf=g=>arr(g&&g.plan&&g.plan.outfits).map(p=>({itemIds:arr(p&&p.itemIds).filter(k=>{const x=itemById(k);return x&&x.status!=="retired"&&!isWish(x);}),note:String((p&&p.note)||"")})).filter(p=>p.itemIds.length);
 const optsOf=g=>arr(g&&g.options).filter(o=>o&&o.id&&o.name);
@@ -2581,8 +2583,8 @@ function optCard(g,o){
   const added=o.addedId&&itemById(o.addedId),url=urlOk(o.url)?o.url:"",p=Number(o.price)||0,over=p&&g.budget&&p>Number(g.budget)*1.1;
   const img=o.imageId?'<img src="'+esc(blob(o.imageId))+'" alt="'+esc(o.name)+'" loading="lazy">':'<span class="small muted">No photo</span>';
   return '<div class="opt">'+(url?'<a class="ph" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer" title="Open it in the shop">'+img+'</a>':'<div class="ph">'+img+'</div>')+
-    '<div class="body"><b>'+esc(o.name)+'</b><span class="small muted">'+esc([o.brand,o.store||storeOf(url)].filter(Boolean).join(" · "))+'</span>'+
-    (p?'<span class="c-meta"><b>'+esc(money(p))+'</b>'+(over?" · over budget":"")+'</span>':"")+
+    '<div class="body"><b>'+esc(o.name)+'</b><span class="small muted">'+esc([o.brand,o.store||storeOf(url),o.secondHand?"second-hand":""].filter(Boolean).join(" · "))+'</span>'+
+    (p||o.size||o.condition?'<span class="c-meta">'+[p?'<b>'+esc(money(p))+'</b>'+(over?" · over budget":""):"",o.size?"size "+esc(o.size):"",o.condition?esc(o.condition):"",o.secondHand&&o.at?"seen "+esc(new Date(o.at).toISOString().slice(0,10)):""].filter(Boolean).join(" · ")+'</span>':"")+
     (o.desc?'<span class="small">'+esc(o.desc)+'</span>':"")+
     '<div class="row">'+(url?'<a class="btn small" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">Shop ↗</a>':"")+
     (added?'<button type="button" class="btn small" data-item="'+esc(added.id)+'" title="Open it on your wishlist">On your wishlist ✓</button>':
@@ -2593,7 +2595,7 @@ async function addOption(gid,oid,btn){
   try{const tg=o.tag&&typeof o.tag==="object"?o.tag:{},t=cleanTag(Object.assign({},tg,{name:o.name}));
     const id=await newWish(Object.assign(t,{name:String(o.name).slice(0,80),brand:String(o.brand||tg.brand||"").slice(0,40),details:arr(tg.details).map(d=>String(d).toLowerCase().slice(0,30)).slice(0,6),
       gapId:gid,listPrice:Number(o.price)||null,source:urlOk(o.url)?{url:o.url,store:o.store||storeOf(o.url),sku:o.sku||"",colorway:o.colorway||""}:null,
-      refIds:o.imageId?[o.imageId]:[],mainId:o.imageId||null,notes:String(o.desc||"").slice(0,300),taggedBy:"claude"}));
+      refIds:o.imageId?[o.imageId]:[],mainId:o.imageId||null,size:String(o.size||"").slice(0,30),secondHand:!!o.secondHand,notes:String((o.condition?"Second-hand, "+o.condition+". ":o.secondHand?"Second-hand. ":"")+(o.desc||"")).slice(0,300),taggedBy:"claude"}));
     const cur=gapById(gid)||g;
     await S.db.collection("gaps").doc(gid).update({options:arr(cur.options).map(x=>x&&x.id===oid?Object.assign({},x,{addedId:id}):x),updatedAt:Date.now()});
     toast("On your wishlist. Open it and press Style it to see outfits with it.");
@@ -2604,8 +2606,8 @@ async function dropOption(gid,oid,btn){
 /* Find options: queued for Claude in chat ("find options"), because the app can't search shops */
 function openFindOptions(gid){
   const g=gapById(gid);if(!g)return;
-  const html='<p class="small" style="margin:0">Claude searches shops'+(SHOP_REGION?" that deliver to "+esc(SHOP_REGION):"")+' for 3-4 real pieces that fit <b>'+esc(g.name)+'</b>'+(g.budget?", around your budget of "+esc(money(g.budget)):"")+'. They show up under the gap with a photo, price, link and a short description.</p>'+
-    '<form class="form" id="f-form"><label class="f full"><span>Note for Claude <span class="muted">optional</span></span><input type="text" id="f-note" maxlength="200" placeholder="e.g. merino, not too slim, under 100; or: shops like COS and Uniqlo"></label>'+
+  const html='<p class="small" style="margin:0">Claude searches '+esc(shopWhere())+' for 3-4 real pieces that fit <b>'+esc(g.name)+'</b>'+(g.budget?", around your budget of "+esc(money(g.budget)):"")+'. They show up under the gap with a photo, price, link and a short description.</p>'+
+    '<form class="form" id="f-form"><label class="f full"><span>Note for Claude <span class="muted">optional</span></span><input type="text" id="f-note" maxlength="200" placeholder="e.g. merino, not too slim, under 100; or: shops like COS and Uniqlo; or: new only, no second-hand"></label>'+
     '<p class="small muted full" style="margin:0">The app can&#39;t browse shops itself, so this waits for you: in Claude Code, open the wardrobe manager project and say <b>find options</b>. Claude handles every gap that is waiting.</p>'+
     '<div class="full row"><button class="btn primary" type="submit">Ask Claude</button></div></form>';
   openSheet("Find options",html,root=>{
@@ -3059,7 +3061,7 @@ function applyConfig(){
   if(sub)$("sub").textContent=sub;else $("sub").remove();
   $("drive-inbox").textContent=DRIVE_FOLDER+"/inbox";$("drive-folder").textContent=DRIVE_FOLDER;
   $("g-budget-lab").textContent="Budget "+CUR;
-  $("shop-links").textContent=SHOP_REGION?"real options from shops that deliver to "+SHOP_REGION:"real shop options";
+  $("shop-links").textContent="real options from "+shopWhere();
 }
 async function init(){
   applyConfig();buildFilters();route();
