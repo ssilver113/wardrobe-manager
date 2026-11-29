@@ -1804,10 +1804,13 @@ function openCrop(id,imgId,type){
 function outfitImages(o){const im=arr(o&&o.images).filter(x=>x&&x.id);if(im.length||o&&o.images)return im;return arr(o&&o.renderIds).map(id=>({id,kind:"render"}));}
 function coverImg(o){if(o.cover==="board")return null;const im=outfitImages(o);return im.find(x=>x.id===o.cover)||im[0]||null;}
 function coverOf(o){const c=coverImg(o);return c?c.id:null;}
+/* the image to draw for an outfit (like picId for items): the cover, but an offline copy without its file draws another of the
+   outfit's images, else the flat-lay (null). Only for drawing: the Main label and every write go by coverOf. */
+function showImg(o){const c=coverImg(o);return !OFF||!c||blob(c.id)?c:outfitImages(o).find(x=>blob(x.id))||null;}
 const isCut=x=>!!x&&x.kind==="cutout";
 const KIND={photo:"📷 Photo",render:"✨ Render",cutout:"✂ Cut-out",crop:"Crop"};
 function boardHtml(o,big){
-  const ci=coverImg(o),r=ci&&ci.id;
+  const ci=showImg(o),r=ci&&ci.id;
   if(r&&!big)return isCut(ci)?'<div class="board has-cut"><img src="'+blob(r)+'" alt="'+esc(o.name||"Outfit")+' on you" loading="lazy"></div>':
     '<div class="board has-render"><div class="cell"><img src="'+blob(r)+'" alt="'+esc(o.name||"Outfit")+' on you" loading="lazy"></div></div>';
   const items=arr(o.itemIds).map(itemById).filter(Boolean).sort((a,b)=>(SLOT[a.category]??9)-(SLOT[b.category]??9));
@@ -1818,7 +1821,7 @@ function boardHtml(o,big){
 }
 /* width / height of a flat-lay with n pieces: two 4:5 cells per row */
 function boardAr(n){n=Math.max(1,Math.min(8,n));const c=n>1?2:1,r=Math.ceil(n/c);return (c*4)/(r*5);}
-function boardThumb(o){const r=coverOf(o);if(r)return '<img src="'+blob(r)+'" alt="">';const i=arr(o.itemIds).map(itemById).filter(Boolean).sort((a,b)=>(SLOT[a.category]??9)-(SLOT[b.category]??9))[0];return i?pic(i):"";}
+function boardThumb(o){const c=showImg(o);if(c)return '<img src="'+blob(c.id)+'" alt="">';const i=arr(o.itemIds).map(itemById).filter(Boolean).sort((a,b)=>(SLOT[a.category]??9)-(SLOT[b.category]??9))[0];return i?pic(i):"";}
 function stars(n){n=Number(n)||0;return n?"★".repeat(n)+"☆".repeat(5-n):"unrated";}
 const OBADGE={draft:'<span class="badge draft">Review</span>',potential:'<span class="badge wish" title="Uses a wishlist piece you don&#39;t own yet">Wishlist</span>',retired:'<span class="badge retired">Retired</span>'};
 const STAR_SVG='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2l2.7 5.5 6 .9-4.35 4.25 1.03 6L12 17l-5.38 2.85 1.03-6L3.3 9.6l6-.9z"/></svg>';
@@ -1865,7 +1868,7 @@ function renderStage(){
   const st=$("outfit-stage"),o=S.opv&&S.outfits.find(x=>x.id===S.osel&&S.olist.includes(x.id));
   st.hidden=!o;if(!o){S.ostageId=null;st.innerHTML="";return;}
   const items=arr(o.itemIds).map(itemById).filter(Boolean).sort((a,b)=>(SLOT[a.category]??9)-(SLOT[b.category]??9));
-  const ci=coverImg(o),c=ci&&ci.id,k=S.olist.indexOf(o.id),n=S.olist.length,sw=S.ostageId!==o.id;S.ostageId=o.id;
+  const ci=showImg(o),c=ci&&ci.id,k=S.olist.indexOf(o.id),n=S.olist.length,sw=S.ostageId!==o.id;S.ostageId=o.id;
   const r=o.review&&o.review.summary?o.review:null,v=r&&(VERDICT[r.verdict]?r.verdict:"tweak"),stale=r&&!sameSet(r.itemIds,o.itemIds);
   st.innerHTML='<div class="os-img'+(sw?" sw":"")+(isCut(ci)?" cut":"")+'" title="Double-click to open the outfit">'+corner(o)+(c?'<img src="'+blob(c)+'" alt="'+esc(o.name||"Outfit")+' on you">':boardHtml(o,true))+'</div>'+
     '<div class="os-cap"><div class="os-top"><div class="os-t"><h2 class="os-name">'+esc(o.name||"Outfit")+'</h2><div class="os-meta">'+
@@ -2067,7 +2070,7 @@ function openOutfit(id,navIds,selId){
   const cov=()=>coverOf(cur());
   /* top: the main image (a photo, else the flat-lay) with the pieces beside it (tall image) or under it (wide image) */
   const thumbs=its=>its.length?'<div class="mini oh-items" style="--ic:'+(its.length>5?2:1)+'">'+its.map(i=>'<button type="button" class="t" data-item="'+esc(i.id)+'" title="'+esc(i.name)+'">'+pic(i)+'</button>').join("")+'</div>':"";
-  const heroHtml=()=>{const ci=coverImg(cur()),c=ci&&ci.id,its=pieces();
+  const heroHtml=()=>{const ci=showImg(cur()),c=ci&&ci.id,its=pieces();
     if(c)return '<div class="ohero tall"><img class="oh-img'+(isCut(ci)?" cut":"")+'" src="'+blob(c)+'" alt="'+esc(o.name)+' on you">'+thumbs(its)+'</div>';
     return '<div class="ohero '+(boardAr(its.length)>1?"wide":"tall")+'">'+boardHtml(cur(),true)+thumbs(its)+'</div>';};
   /* a photo's shape is known once it loads */
