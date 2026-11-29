@@ -1,5 +1,5 @@
 # /// script
-# requires-python = ">=3.10"
+# requires-python = ">=3.10,<3.15"  # onnxruntime has no 3.15 wheels yet
 # dependencies = ["rembg[cpu]>=2.0.60", "pillow>=10"]
 # ///
 """Cut the person (or a garment) out of renders and photos: transparent background, trimmed to the subject.
