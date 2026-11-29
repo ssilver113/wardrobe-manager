@@ -9,7 +9,7 @@ copy (`data.js`) and the JSON backup hold the same documents, with each document
 | `outfits/<id>` | One outfit. |
 | `gaps/<id>` | One shopping gap or suggestion. |
 | `meta/profile` | Sizes, measurements, fit notes, style brief, palette, guru, reference photos. |
-| `meta/offline` | Offline sync settings: Drive `folderId`, `syncedFolderId`, `photos` (asset id → `synced/…` path), `lastSync`. |
+| `meta/offline` | Offline sync settings: Drive `folderId`, `syncedFolderId`, `photos` (asset id → `synced/…` path), `small` (asset id → Drive file id of a copy made smaller to fit, replaced by the original when the view can send files), `missing` (images the last sync couldn't copy), `lastSync`. |
 
 Images are stored by asset id; the page shows one at `/_blob/<id>` (offline: the path in `data.js` `photos`).
 

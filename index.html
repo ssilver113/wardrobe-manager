@@ -845,7 +845,7 @@ table.kv td:first-child{color:var(--muted);width:45%}
         <h2>Data</h2>
         <p class="muted small" style="margin:0 0 8px">Everything lives in this page's private database; Claude reads and edits it from chat. Copy a JSON backup any time.</p>
         <div class="row w" style="margin-bottom:8px"><button class="btn primary" id="sync-off" type="button">Sync offline copy to PC</button><span class="small muted" id="sync-st"></span></div>
-        <p class="muted small w" style="margin:0 0 8px">Writes the current catalogue, outfits and any new photos to <b id="drive-folder">wardrobe manager</b> in your Google Drive; Drive for desktop puts it on your PC within a minute.</p>
+        <p class="muted small w" style="margin:0 0 8px">Writes the current catalogue, outfits and every photo that isn't there yet (yours, shop photos, crops, cut-outs, renders) to <b id="drive-folder">wardrobe manager</b> in your Google Drive; Drive for desktop puts it on your PC within a minute.</p>
         <div class="row hidden" data-restore-ui style="margin-bottom:8px"><button class="btn" type="button" data-restore title="Refill this empty app from your offline copy: data.js (or a JSON backup) and the photos in its synced folder">Restore from offline copy</button><span class="small muted">Shown only while the closet is empty.</span></div>
         <button class="btn" id="copy-json" type="button">Copy JSON backup</button>
         <textarea id="json-out" class="hidden" aria-label="JSON backup" style="margin-top:8px;min-height:160px"></textarea>
@@ -2970,29 +2970,65 @@ function syncErr(e){const c=e&&e.code;
   return "Sync stopped"+(e&&e.message?": "+String(e.message).slice(0,160):"")+". Your previous offline copy is still in place.";}
 function localIso(d){const z=-d.getTimezoneOffset(),p=n=>String(Math.floor(Math.abs(n))).padStart(2,"0");
   return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate())+"T"+p(d.getHours())+":"+p(d.getMinutes())+(z>=0?"+":"-")+p(z/60)+":"+p(z%60);}
-function renderSyncState(cfg){const st=$("sync-st");if(!st||OFF)return;st.textContent=cfg&&cfg.lastSync?"Last sync "+localIso(new Date(cfg.lastSync)).slice(0,16).replace("T"," "):"";}
+function renderSyncState(cfg){const st=$("sync-st");if(!st||OFF||S.syncing)return;st.textContent=cfg&&cfg.lastSync?"Last sync "+localIso(new Date(cfg.lastSync)).slice(0,16).replace("T"," ")+(cfg.missing?" · "+cfg.missing+" image"+(cfg.missing>1?"s":"")+" not copied yet":""):"";}
+/* connector errors that would fail every photo the same way: stop instead of trying them all */
+const SYNC_STOP=["server_not_connected","needs_reauth","approval_required","not_in_manifest","consent_required","selection_required","capability_disabled","not_granted","capability_removed"];
+/* one photo → synced/ in Drive. Where the view can send files, as it is. Elsewhere the bytes go inline in the call, which
+   takes about 1 MiB: bigger photos are re-encoded to fit (kept in meta/offline.small, replaced by the original next time files work). */
+const INLINE_MAX=740000;
+const b64=b=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).replace(/^[^,]*,/,""));r.onerror=()=>no(new Error("Couldn't read the photo."));r.readAsDataURL(b);});
+async function fitInline(b){
+  if(b.size<=INLINE_MAX)return b;
+  const im=await loadBitmap(b),W=im.width||im.naturalWidth,H=im.height||im.naturalHeight,alpha=/png|webp/.test(b.type||"");
+  for(const [side,q] of [[2000,.9],[1600,.86],[1280,.82],[1024,.78],[800,.7]]){
+    const k=Math.min(1,side/Math.max(W,H)),c=document.createElement("canvas");c.width=Math.max(1,Math.round(W*k));c.height=Math.max(1,Math.round(H*k));
+    c.getContext("2d").drawImage(im,0,0,c.width,c.height);
+    const o=await new Promise(r=>c.toBlob(r,alpha?"image/webp":"image/jpeg",q));if(o&&o.size<=INLINE_MAX)return o;}
+  throw new Error("a photo is too big to copy from this view");
+}
+async function copyPhoto(id,folder,files){
+  const r=await fetch(blob(id));if(!r.ok)throw new Error("a photo couldn't be read from the app");
+  const full=await r.blob(),b=files?full:await fitInline(full),small=b!==full;
+  const type=b.type||full.type||"image/jpeg",ext=type.includes("png")?".png":type.includes("webp")?".webp":type.includes("svg")?".svg":type.includes("gif")?".gif":type.includes("avif")?".avif":".jpg";
+  const title=id+(small?"-small":"")+ext;
+  const f=await gd("create_file",{title,parentId:folder,contentMimeType:type,disableConversionToGoogleType:true,
+    base64Content:files?{$file:{data:b,name:title,type}}:await b64(b)});
+  if(!f||!f.id)throw new Error("Drive didn't confirm a photo");
+  return {title,small,fileId:f.id};
+}
 $("sync-off").addEventListener("click",async()=>{
   const btn=$("sync-off"),say=t=>{$("sync-st").textContent=t;};
   if(!S.db){toast("Your wardrobe hasn't loaded yet.");return;}
-  btn.disabled=true;
+  btn.disabled=true;S.syncing=true;
   try{
     say("Reading settings…");
     const ref=S.db.doc("meta/offline"),snap=await ref.get(),cfg=snap.exists?snap.data():{};
     const folder=cfg.folderId,photos=Object.assign({},cfg.photos||{});
     if(!folder)throw {message:"no Drive folder is set up yet (ask Claude)"};
-    const ids=allPhotoIds(S.items,S.outfits,S.profile,S.gaps);
-    const missing=[...ids].filter(x=>x&&!photos[x]);let skipped=0,added=0;
-    if(missing.length){
-      const m=await window.claude.use("mcp");let fileArgs=false;try{fileArgs=!!(await m.listTools()).fileArgs;}catch(e){}
-      if(!fileArgs||!cfg.syncedFolderId)skipped=missing.length;
-      else for(const id of missing){
-        say("Copying photo "+(added+1)+" of "+missing.length+"…");
-        const r=await fetch(blob(id));if(!r.ok){skipped++;continue;}
-        const b=await r.blob(),type=b.type||"image/jpeg",ext=type.includes("png")?".png":type.includes("webp")?".webp":".jpg",title=id+ext;
-        await gd("create_file",{title,parentId:cfg.syncedFolderId,contentMimeType:type,disableConversionToGoogleType:true,base64Content:{$file:{data:b,name:title,type}}});
-        photos[id]="synced/"+title;added++;
-      }
-      if(added)await ref.update({photos,updatedAt:Date.now()});
+    /* deleted items and outfits too: data.js holds them, and restoring one needs its photos */
+    const need=[...allPhotoIds(S.allItems,S.allOutfits,S.profile,S.gaps)];
+    const small=Object.assign({},cfg.small||{}),m=await window.claude.use("mcp");
+    let fileArgs=false;try{fileArgs=!!(await m.listTools()).fileArgs;}catch(e){}
+    const missing=need.filter(x=>!photos[x]||(fileArgs&&small[x]));
+    let added=0,done=0,reduced=0,unsaved=0,failed=0,why="",stop=null;
+    if(missing.length&&!cfg.syncedFolderId)why="no Drive folder for photos is set up (ask Claude)";
+    else if(missing.length){
+      /* a photo is only counted once it's in Drive; the map is saved as it goes, so a stopped sync carries on where it left off */
+      const save=async()=>{if(unsaved){unsaved=0;await ref.update({photos,small,updatedAt:Date.now()});}};
+      const queue=missing.slice();let saving=Promise.resolve();
+      const worker=async()=>{while(queue.length&&!stop){const id=queue.shift();
+        try{const r=await copyPhoto(id,cfg.syncedFolderId,fileArgs);
+          const old=small[id];photos[id]="synced/"+r.title;if(r.small){small[id]=r.fileId;reduced++;}else if(old)small[id]="";
+          added++;unsaved++;
+          if(old&&!r.small)try{await gd("trash_file",{fileId:old});}catch(e){/* only leaves an extra file behind */}
+          if(unsaved>=15)saving=saving.then(save);}
+        catch(e){const c=e&&e.code;failed++;why=why||errMsg(e);
+          if(SYNC_STOP.includes(c))stop=e;}
+        done++;say("Copying photos: "+done+" of "+missing.length+(failed?" ("+failed+" failed)":"")+"…");}};
+      say("Copying photos: 0 of "+missing.length+"…");
+      try{await Promise.all([worker(),worker(),worker()]);await saving;}
+      finally{await save();}
+      if(stop&&!added)throw stop;
     }
     say("Writing catalogue…");
     const data={items:S.allItems,outfits:S.allOutfits,gaps:S.gaps,profile:S.profile,photos,syncedAt:localIso(new Date()),appUrl:cfg.appUrl||cfgStr("appUrl","")};
@@ -3006,11 +3042,12 @@ $("sync-off").addEventListener("click",async()=>{
     if(!made||!made.id)throw {message:"Drive didn't confirm the new file"};
     for(const f of await list("data.js"))if(f.id!==made.id)await gd("trash_file",{fileId:f.id});
     await gd("update_file",{fileId:made.id,title:"data.js"});
-    const now=Date.now();await ref.update({lastSync:now,lastSyncItems:S.items.length,updatedAt:now});
-    renderSyncState({lastSync:now});
-    toast("Offline copy synced: "+S.items.length+" items, "+S.outfits.length+" outfits"+(added?", "+added+" new photos":"")+". On your PC within a minute."+(skipped?" "+skipped+" photos couldn't be copied; Claude will add them.":""));
+    const left=need.filter(x=>!photos[x]).length;
+    const now=Date.now();await ref.update({lastSync:now,lastSyncItems:S.items.length,missing:left,updatedAt:now});
+    S.syncing=false;renderSyncState({lastSync:now,missing:left});
+    toast("Offline copy synced: "+S.items.length+" items, "+S.outfits.length+" outfits, "+(need.length-left)+" of "+need.length+" images"+(added?" ("+added+" new"+(reduced?", "+reduced+" made smaller to fit":"")+")":"")+". On your PC within a minute."+(left?" "+left+" couldn't be copied"+(why?": "+why:"")+". Press Sync again to retry.":""),null,9000);
   }catch(e){say("");toast(syncErr(e));}
-  finally{btn.disabled=false;}
+  finally{btn.disabled=false;S.syncing=false;}
 });
 
 /* ---------- routing ---------- */

@@ -129,9 +129,11 @@ It sets `updatedAt` and lists what it read in `sources`.
 
 ## "Sync the offline wardrobe"
 
-The app's **Sync offline copy to PC** button (Profile → Data) writes `data.js` and any new photos into
-`synced/` through your Google Drive connector. Claude can do the same from chat, or copy photos the button
-skipped (the offline page tells you how many are missing). Without Drive, export the JSON backup and run
+The app's **Sync offline copy to PC** button (Profile → Data) writes `data.js` and every image the
+offline copy doesn't have yet (photos, shop photos, crops, cut-outs, renders, shopping options, deleted items too)
+into `synced/` through your Google Drive connector. Where the view can't send files, images over about 700 KB are
+made smaller to fit; a later sync from a view that can replaces them. The button says how many photos failed and why, and retries them on the
+next press. Claude can do the same from chat. Without Drive, export the JSON backup and run
 `python tools/build_offline.py export.json`.
 
 ## Restore into a new artifact
