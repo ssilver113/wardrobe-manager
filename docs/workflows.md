@@ -8,13 +8,15 @@ in [data-model.md](data-model.md).
 Say the phrase in bold and Claude follows the steps below. To give Claude these steps in your own copy, paste
 this file into your project's `CLAUDE.md` or point it here.
 
-Two rules hold for all of them:
+Three rules hold for all of them:
 
 - Anything Claude adds arrives as a **draft** (`status: "draft"`, items also `taggedBy: "claude"`). You approve
   it in the app, under **Needs review**. Wishlist items are the exception: they stay `wishlist` until you
   press **Bought it**.
 - Claude never overwrites a value you set yourself, and never changes `mainId` / `cover` (the image shown
   everywhere) unless you ask.
+- An outfit Claude writes holds only the clothes worn indoors in `itemIds`. A coat or jacket (`outerwear`) goes
+  in `coatId` as the one to wear over it outside, never among the pieces.
 
 ## "Process the inbox"
 

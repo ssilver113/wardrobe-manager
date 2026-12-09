@@ -178,11 +178,14 @@ def build():
          "status": "active", "rating": 4, "occasions": ["office", "smart casual"], "seasons": ["autumn", "winter", "spring"],
          "notes": "Collar points out over the sweater.", "wears": [days_ago(9)], "images": [], "cover": "board", "source": "manual"},
         {"id": "demo-o03", "num": 3, "name": "Cold commute",
-         "itemIds": ids("White oxford shirt", "Grey merino crew sweater", "Camel wool overcoat", "Mid-blue straight jeans", "Dark brown suede boots"),
+         # coats are never pieces: coatId is the one pinned to wear over the outfit outside
+         "itemIds": ids("White oxford shirt", "Grey merino crew sweater", "Mid-blue straight jeans", "Dark brown suede boots"),
+         "coatId": ids("Camel wool overcoat")[0],
          "status": "draft", "rating": 0, "occasions": ["office", "everyday"], "seasons": ["winter"],
          "notes": "Suggested by the stylist for 3 °C and dry.", "wears": [], "images": [], "cover": "board", "source": "stylist"},
         {"id": "demo-o04", "num": 4, "name": "Chore jacket casual",
-         "itemIds": ids("Navy crew-neck tee", "Navy chore jacket", "Stone chinos", "White leather sneakers"),
+         "itemIds": ids("Navy crew-neck tee", "Stone chinos", "White leather sneakers"),
+         "coatId": ids("Navy chore jacket")[0],
          "status": "active", "rating": 3, "occasions": ["everyday", "smart casual"], "seasons": ["spring", "autumn"],
          "notes": "", "wears": [days_ago(22)], "images": [], "cover": "board", "source": "manual"},
         # a potential outfit: it uses the wishlist blazer, so it shows under Outfits → Potential until that is bought
@@ -246,7 +249,7 @@ def build():
          "priority": 2, "unlocks": 2, "budget": 100, "status": "open", "links": [], "source": "reanalyze",
          "findReq": {"at": NOW_MS - DAY, "note": "merino or lambswool, not too slim"},
          "plan": plan(("Over the oxford with chinos: easy office.", ("White oxford shirt", "Stone chinos", "Dark brown suede boots")),
-                      ("With jeans and the camel coat for cold weekends.", ("Mid-blue straight jeans", "Camel wool overcoat", "Dark brown suede boots")))},
+                      ("With jeans and suede boots for cold weekends.", ("Mid-blue straight jeans", "Dark brown suede boots")))},
         {"id": "demo-g03", "name": "Grey hooded sweatshirt", "why": "A softer layer for weekends.", "priority": 3,
          "budget": 60, "status": "bought", "links": [], "source": "manual"},
     ]

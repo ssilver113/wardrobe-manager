@@ -18,7 +18,7 @@ Images are stored by asset id; the page shows one at `/_blob/<id>` (offline: the
 | Field | Meaning |
 | --- | --- |
 | `num` | The number you see and search (`#012`). Never reused, even after a delete. |
-| `name`, `category`, `subcategory` | `category` is one of `top`, `layer`, `outerwear`, `bottom`, `shoes`. |
+| `name`, `category`, `subcategory` | `category` is one of `top`, `layer`, `outerwear`, `bottom`, `shoes`. `outerwear` = coats and jackets you put on to go outside: the closet shows them apart (the **Outdoor** chip, not under All) and they are never an outfit's pieces (see `coatId`). |
 | `brand`, `size`, `material`, `fit`, `pattern` | `pattern`: `solid`, `stripe`, `check`, `print`, `texture`, `other`. |
 | `colors` | `[{name, hex}]`, primary first, at most two. |
 | `formality`, `warmth` | 1-5. Formality: Lounge, Casual, Smart casual, Business, Formal. |
@@ -55,7 +55,8 @@ first; else the shop photos; else the main image (`bestPhotos` in `index.html`).
 
 | Field | Meaning |
 | --- | --- |
-| `num`, `name`, `itemIds` | `itemIds` = the pieces. |
+| `num`, `name`, `itemIds` | `itemIds` = the pieces, the clothes worn indoors. Never a coat or jacket: the app moves one it finds there to `coatId` on load. |
+| `coatId` | The coat or jacket pinned as its usual one to wear over it outside (optional). The outfit's **Outdoor** row shows it first, then the coats that suit the outfit, worked out from season, formality, warmth, occasions and the palette (`coatsFor` in `index.html`; none for summer-only outfits). **Wore it today** logs a wear on it too; **Try on in Gemini** adds it only when you tick it. |
 | `status` | `draft` (Needs review), `active` (In rotation), `retired`. Older `idea` / `approved` / `favourite` are rewritten on load. |
 | `fav`, `rating` | Favourite (the star beside the name in the outfit panel); 0-5. |
 | `occasions`, `seasons`, `notes`, `wears` | As on items. |
@@ -67,7 +68,7 @@ first; else the shop photos; else the main image (`bestPhotos` in `index.html`).
 | `source` | `manual`, `photo`, `stylist`, `fix`, `wishlist` (from **Style it**). |
 | `deletedAt` | As on items. |
 
-A **potential outfit** is one with a wishlist piece in `itemIds`. It is worked out, not stored: it shows under
+A **potential outfit** is one with a wishlist piece in `itemIds` (or a wishlist coat as `coatId`). It is worked out, not stored: it shows under
 Outfits → Potential (never In rotation or Needs review) until that piece is bought, then it is an ordinary draft.
 
 ## Gaps

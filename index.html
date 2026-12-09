@@ -739,6 +739,7 @@ table.kv td:first-child{color:var(--muted);width:45%}
 
   <main>
     <section class="view" id="v-closet">
+      <p class="small muted" id="closet-out" hidden style="margin:0 0 12px"></p>
       <div id="closet-grid" class="grid shop"></div>
       <div class="list-foot"><button type="button" class="btn w hidden" id="approve-all" title="Review the items Claude logged as drafts and move them all into your closet">Approve all</button></div>
       <div id="closet-empty" class="empty hidden">
@@ -788,6 +789,11 @@ table.kv td:first-child{color:var(--muted);width:45%}
         <h2>Wishlist <span class="count" id="wish-count"></span></h2>
         <p class="muted small" style="margin:0 0 4px">Pieces you are considering, each optionally the fix for a gap. Open one to <b>Style it</b> with your clothes and see if it is worth buying. They also show in the Closet under Wishlist.</p>
         <div id="wish-list" class="grid shop cands"></div>
+      </div>
+      <div class="panel">
+        <h2>Outdoor cover</h2>
+        <p class="muted small" style="margin:0 0 4px">Your coats and jackets in rotation by season, and the saved outfits none of them suits (by season and how smart they are). Pinned coats count.</p>
+        <div id="outdoor-cover"></div>
       </div>
       <div class="panel">
         <h2>Consider retiring <span class="count" id="cr-count"></span></h2>
@@ -983,6 +989,9 @@ function applyHidden(){
   const gone=new Set(S.allItems.filter(i=>i.deletedAt).map(i=>i.id));
   S.items=S.allItems.filter(i=>!i.deletedAt);
   S.outfits=S.allOutfits.filter(o=>!o.deletedAt&&!arr(o.itemIds).some(k=>gone.has(k)));
+  /* read-only copies can't run upkeepOutfits: show an older outfit's coat as its pinned coat, the way the live app saves it */
+  if(OFF)S.outfits=S.outfits.map(o=>{const c=arr(o.itemIds).filter(k=>isOut(itemById(k)));if(!c.length)return o;
+    const keep=arr(o.itemIds).filter(k=>!c.includes(k));return Object.assign({},o,{itemIds:keep,coatId:o.coatId||c[0],formality:outfitFormality(keep.map(itemById).filter(Boolean))});});
 }
 async function softDelete(col,id,label){
   const ref=S.db.collection(col).doc(id);
@@ -995,7 +1004,9 @@ async function softDelete(col,id,label){
 const OLD_OST={idea:"draft",approved:"active",favourite:"active"};
 function ostOf(o){const s=o&&o.status;return s==="draft"||s==="active"||s==="retired"?s:OLD_OST[s]||"active";}
 const isFav=o=>!!(o&&(o.fav||o.status==="favourite"));
-function outfitUse(){const m={};for(const o of S.outfits){if(ostOf(o)==="retired"||isPot(o))continue;for(const id of arr(o.itemIds))m[id]=(m[id]||0)+1;}return m;}
+/* how many outfits use each piece; a coat counts the outfits it goes over (pinned or suggested) */
+function outfitUse(){const m={};for(const o of S.outfits){if(ostOf(o)==="retired"||isPot(o))continue;for(const id of arr(o.itemIds))m[id]=(m[id]||0)+1;}
+  for(const c of coatPool())m[c.id]=coatOutfits(c).length;return m;}
 /* ---------- wishlist ----------
    A wishlist item (status "wishlist") is a candidate you might buy, for a gap (gapId) or on its own. listPrice = the shop's
    price now (price stays the price paid, set when you press Bought it). wishReq = work waiting for Claude in chat
@@ -1006,7 +1017,7 @@ function outfitUse(){const m={};for(const o of S.outfits){if(ostOf(o)==="retired
    (waiting for Claude in chat: "find options"), options = [{id, name, brand, store, url, price, imageId, desc, sku, colorway,
    tag, at, addedId, secondHand, size, condition}] (secondHand: a one-off listing, e.g. Vinted, with its size and condition) (what Claude found; Add to wishlist turns one into a wishlist item and sets addedId). */
 const isWish=i=>!!i&&i.status==="wishlist";
-const wishIn=o=>arr(o&&o.itemIds).map(itemById).filter(isWish);
+const wishIn=o=>arr(o&&o.itemIds).concat(o&&o.coatId?[o.coatId]:[]).map(itemById).filter(isWish);
 const isPot=o=>wishIn(o).length>0;
 /* the outfit tab an outfit shows under: a potential outfit that isn't retired goes under Potential */
 const otabOf=o=>{const s=ostOf(o);return s!=="retired"&&isPot(o)?"potential":s;};
@@ -1016,12 +1027,40 @@ const gapLive=g=>!!g&&["open","suggested"].includes(g.status||"open");
 function candidates(gid){const gr=i=>{const g=gapById(i.gapId);return gapLive(g)?S.gaps.indexOf(g):1e6;};
   return S.items.filter(i=>isWish(i)&&(!gid||i.gapId===gid))
     .sort((a,b)=>(gid?0:gr(a)-gr(b))||(a.createdAt||0)-(b.createdAt||0));}
-const potOf=i=>S.outfits.filter(o=>ostOf(o)!=="retired"&&arr(o.itemIds).includes(i.id));
+const potOf=i=>S.outfits.filter(o=>ostOf(o)!=="retired"&&(arr(o.itemIds).includes(i.id)||o.coatId===i.id));
+/* ---------- outdoor pieces ----------
+   Coats and jackets (category "outerwear") go on over an outfit to go outside: they are never among its pieces (itemIds).
+   outfit.coatId = the one pinned as its usual coat (shown first, in renders when ticked, logged with its wears).
+   coatsFor works out which coats suit an outfit: season first, then how smart it is, warmth, occasions and the palette.
+   Summer-only outfits get no suggestions (a pinned coat still shows). */
+const isOut=i=>!!i&&i.category==="outerwear";
+const coatPool=()=>S.items.filter(i=>isOut(i)&&(i.status||"active")==="active");
+const summerOnly=o=>{const s=arr(o&&o.seasons);return s.length>0&&s.every(x=>x==="summer");};
+function coatScore(c,o,form){
+  const os=arr(o.seasons).filter(s=>s!=="summer"),cs=arr(c.seasons),f=Number(c.formality)||2,w=Number(c.warmth)||3;
+  const sea=os.length?os.filter(s=>cs.includes(s)).length:1;if(!sea||Math.abs(f-form)>2)return null;
+  const winter=os.includes("winter"),pal=arr(S.profile&&S.profile.palette).map(p=>String(p&&p.name||"").toLowerCase()).filter(Boolean);
+  const col=arr(c.colors).map(x=>String(x&&x.name||"").toLowerCase());
+  return sea*2-Math.abs(f-form)*1.5+(winter&&w>=4?1.5:0)-(!winter&&w>=5?2:0)-(winter&&w<=2&&os.length===1?2:0)+
+    arr(o.occasions).filter(x=>arr(c.occasions).includes(x)).length*.5+(col.some(n=>pal.some(p=>p===n||n.includes(p)))?.5:0);
+}
+/* the coats for an outfit, best first, at most n. Pinned one first even when it isn't a suggestion. */
+function coatsFor(o,n){
+  const pin=itemById(o&&o.coatId),pinOk=pin&&isOut(pin)&&pin.status!=="retired"?pin:null;
+  const its=arr(o&&o.itemIds).map(itemById).filter(i=>i&&!isOut(i)),form=Number(o&&o.formality)||outfitFormality(its);
+  const sug=summerOnly(o)?[]:coatPool().map(c=>[c,coatScore(c,o,form)]).filter(x=>x[1]!=null&&x[1]>0).sort((a,b)=>b[1]-a[1]).map(x=>x[0]);
+  const list=(pinOk?[pinOk]:[]).concat(sug.filter(c=>c!==pinOk));
+  return n?list.slice(0,n):list;
+}
+const pinnedCoat=o=>{const c=itemById(o&&o.coatId);return c&&isOut(c)&&c.status!=="retired"?c:null;};
+/* outfits a coat goes over: pinned on, or among the top suggestions */
+const coatOutfits=c=>S.outfits.filter(o=>ostOf(o)!=="retired"&&!isPot(o)&&(o.coatId===c.id||coatsFor(o,COAT_N).includes(c)));
+const COAT_N=4;
 const WREQ={link:'Link waiting for Claude. In Claude Code, open the wardrobe manager project and say "process the wishlist": Claude reads the page (or the post), fills in the details and adds the shop photos. For an influencer or model post it also looks for where to buy the piece.',
   find:'Waiting for Claude to find where to buy it. Say "process the wishlist" to Claude in Claude Code: it searches shops for this exact piece (or the closest match) and fills in the shop, price and photos.'};
 const FREQ='Waiting for Claude. In Claude Code, open the wardrobe manager project and say "find options": Claude searches '+shopWhere()+' for 3-4 real pieces that fit this gap and lists them here with a photo, price and link.';
 /* a gap's planned outfits, keeping only pieces still in the closet */
-const planOf=g=>arr(g&&g.plan&&g.plan.outfits).map(p=>({itemIds:arr(p&&p.itemIds).filter(k=>{const x=itemById(k);return x&&x.status!=="retired"&&!isWish(x);}),note:String((p&&p.note)||"")})).filter(p=>p.itemIds.length);
+const planOf=g=>arr(g&&g.plan&&g.plan.outfits).map(p=>({itemIds:arr(p&&p.itemIds).filter(k=>{const x=itemById(k);return x&&x.status!=="retired"&&!isWish(x)&&!isOut(x);}),note:String((p&&p.note)||"")})).filter(p=>p.itemIds.length);
 const optsOf=g=>arr(g&&g.options).filter(o=>o&&o.id&&o.name);
 const money=n=>{n=Number(n);return n>0?(Math.round(n*100)/100)+" "+CUR:"";};
 function worthHtml(w){const s=Math.round(Number(w&&w.score));if(!(s>=1&&s<=10))return "";return '<span class="worth '+(s>=7?"hi":s>=5?"mid":"lo")+'" title="Worth buying? '+esc(w.text||"")+'">'+s+'/10</span>';}
@@ -1035,12 +1074,19 @@ const addTile=(gid,label)=>'<button type="button" class="card add-c w" data-addw
 /* ---------- outfit upkeep (on every load; writes only what changed) ----------
    - older statuses are rewritten (above)
    - an outfit in rotation or in review that has a retired piece retires with it: retiredBy = that item, prevStatus = where it was
-   - an outfit retired that way goes back to prevStatus once none of its pieces is retired. One you retired yourself (no retiredBy) stays. */
+   - an outfit retired that way goes back to prevStatus once none of its pieces is retired. One you retired yourself (no retiredBy) stays.
+   - a coat or jacket found among the pieces moves out to coatId (see outdoor pieces); a retired coat never retires an outfit */
 function outfitFixes(){
   const ret=new Set(S.items.filter(i=>i.status==="retired").map(i=>i.id)),out=[],now=Date.now();
   for(const o of S.outfits){
-    const st=ostOf(o),d={},r=arr(o.itemIds).find(k=>ret.has(k));
+    const st=ostOf(o),d={},r=arr(o.itemIds).find(k=>ret.has(k)&&!isOut(itemById(k)));
     if(o.status!==st){d.status=st;if(isFav(o))d.fav=true;}
+    /* a coat among the pieces moves out: it becomes the pinned coat (unless one is pinned already) */
+    const coats=arr(o.itemIds).filter(k=>isOut(itemById(k)));
+    if(coats.length){const keep=arr(o.itemIds).filter(k=>!coats.includes(k));d.itemIds=keep;
+      if(!o.coatId)d.coatId=coats[0];
+      d.formality=outfitFormality(keep.map(itemById).filter(Boolean));
+      if(o.review&&sameSet(o.review.itemIds,o.itemIds))d.review=Object.assign({},o.review,{itemIds:keep.slice()});}
     if(st!=="retired"&&r)Object.assign(d,{status:"retired",prevStatus:st,retiredBy:r,retiredAt:now});
     else if(st==="retired"&&o.retiredBy){
       if(!r)Object.assign(d,{status:o.prevStatus==="draft"?"draft":"active",prevStatus:null,retiredBy:null,retiredAt:null,restoredAt:now});
@@ -1213,10 +1259,13 @@ const STATUS_TABS=[["active","In rotation"],["draft","Needs review"],["wishlist"
 const O_TABS=[["active","In rotation"],["draft","Needs review"],["potential","Potential"],["retired","Retired"],["all","All"]];
 function tabsHtml(tabs,cur,n,ready){return tabs.map(([k,l])=>'<button type="button" role="tab" data-st="'+k+'" aria-selected="'+(cur===k)+'">'+l+(ready?'<span class="n">'+n(k)+'</span>':"")+'</button>').join("");}
 function renderStatusTabs(){
-  $("f-status").innerHTML=tabsHtml(STATUS_TABS,S.filters.status,k=>k==="all"?S.items.length:S.items.filter(i=>(i.status||"active")===k).length,S.ready.items);
+  /* the counts follow the side you are on: Outdoor counts coats, everything else counts the clothes you wear indoors */
+  const out=S.filters.cat==="outerwear",side=S.items.filter(i=>isOut(i)===out);
+  $("f-status").innerHTML=tabsHtml(STATUS_TABS,S.filters.status,k=>k==="all"?side.length:side.filter(i=>(i.status||"active")===k).length,S.ready.items);
 }
 function buildFilters(){
-  chipRow($("f-cat"),CATS,"All",()=>S.filters.cat==="all"?"":S.filters.cat,v=>{S.filters.cat=v||"all";renderCloset();});
+  /* All = the clothes you wear indoors; coats and jackets sit apart under Outdoor (last chip) */
+  chipRow($("f-cat"),CATS.filter(c=>c[0]!=="outerwear").concat([["outerwear","Outdoor"]]),"All",()=>S.filters.cat==="all"?"":S.filters.cat,v=>{S.filters.cat=v||"all";renderCloset();});
   menuRow($("f-occ"),OCC.map(v=>[v,cap(v)]),"Any occasion",()=>S.filters.occ,v=>{S.filters.occ=v;renderCloset();});
   menuRow($("f-season"),SEASONS.map(v=>[v,cap(v)]),"Any season",()=>S.filters.season,v=>{S.filters.season=v;renderCloset();});
   S.ofilters={occ:"",season:NOW_SEASON,sort:"rating",q:"",status:"active"};
@@ -1236,6 +1285,7 @@ function filteredItems(){
     const st=i.status||"active";
     if(f.status!=="all"&&st!==f.status)return false;
     if(f.cat!=="all"&&i.category!==f.cat)return false;
+    if(f.cat==="all"&&!f.q&&isOut(i))return false;
     if(f.occ&&!arr(i.occasions).includes(f.occ))return false;
     if(f.season&&!arr(i.seasons).includes(f.season))return false;
     if(f.q){const hay=[i.name,i.brand,i.subcategory,i.material,arr(i.colors).map(c=>c&&c.name).join(" "),arr(i.tags).join(" "),arr(i.details).join(" "),shopOf(i)?shopOf(i).store||storeOf(shopOf(i).url):""].join(" ").toLowerCase();if(!hay.includes(f.q))return false;}
@@ -1253,6 +1303,9 @@ function renderCloset(){
     const sub=i.subcategory||i.category||"";
     return '<button type="button" class="card" data-item="'+esc(i.id)+'"><div class="ph">'+corner(i,badge)+idTag(i)+pic(i)+'</div><div class="meta"><span class="name">'+esc(i.name||"Untitled")+'</span><span class="sub">'+cdots(i)+'<span>'+esc(sub)+'</span></span></div></button>';
   }).join("");
+  const co=$("closet-out"),outV=S.filters.cat==="outerwear"&&numQuery(S.filters.q)==null;co.hidden=!outV;
+  if(outV){const pool=coatPool();co.textContent="Coats and jackets you put on to go outside, kept apart from your clothes. Each outfit's Outdoor row suggests the ones that suit it, and you can pin one. In rotation by season: "+
+    SEASONS.map(s=>cap(s)+" "+pool.filter(c=>arr(c.seasons).includes(s)).length).join(" · ")+".";}
   ddLabel("dd-occ",S.filters.occ,"Occasion");ddLabel("dd-season",S.filters.season,"Season");
   $("closet-empty").classList.toggle("hidden",!(S.ready.items&&S.items.length===0));
 }
@@ -1536,7 +1589,7 @@ function openItem(id,navIds,selId,back){
   const i=itemById(id);if(!i)return;setNav("item",id,navIds);S.sheetFor={type:"item",id};
   /* opened from an outfit → remember it; a fresh open from another list forgets it; a re-open or prev/next keeps it while the item is one of its pieces */
   if(back)S.back=back;else if(navIds||!(S.back&&S.back.items.includes(id)))S.back=null;
-  const g=itemGal(i),photos=g.own,shop=shopOf(i),use=S.outfits.filter(o=>arr(o.itemIds).includes(id));
+  const g=itemGal(i),photos=g.own,shop=shopOf(i),coat=isOut(i),use=coat?coatOutfits(i).sort((a,b)=>(b.coatId===id)-(a.coatId===id)):S.outfits.filter(o=>arr(o.itemIds).includes(id));
   const wears=arr(i.wears).length,price=Number(i.price)||0;
   const cpw=price&&wears?(price/wears).toFixed(2)+" "+CUR+" per wear":price?"not worn yet":"add a price to see cost per wear";
   const wish=isWish(i),gap=wish&&gapById(i.gapId),pots=wish?potOf(i):[];
@@ -1600,7 +1653,7 @@ function openItem(id,navIds,selId,back){
         '<button class="btn primary" type="submit" title="Save your edits">Save</button>')+
       '<button class="btn danger" type="button" id="i-del" title="Remove this item from the app, along with any outfit that uses it. Press twice to confirm; Undo appears right after.">Delete</button></div>'+
   '</form>'+
-  (wish?"":use.length?'<div><span class="tagline">In '+use.length+' outfit'+(use.length>1?"s":"")+'</span><div class="mini" style="margin-top:6px">'+use.map(o=>{const st=ostOf(o);return '<button type="button" class="t'+(st==="retired"?" off":"")+'" data-outfit="'+esc(o.id)+'" title="'+esc((o.name||"Outfit")+(st==="retired"?" (retired)":st==="draft"?" (needs review)":""))+'">'+boardThumb(o)+'</button>';}).join("")+'</div></div>':'<p class="small muted" style="margin:0">Not in any outfit yet.</p>')+
+  (wish?"":use.length?'<div><span class="tagline">'+(coat?"Goes over "+use.length+" outfit"+(use.length>1?"s":"")+" · pinned on "+use.filter(o=>o.coatId===id).length:"In "+use.length+" outfit"+(use.length>1?"s":""))+'</span><div class="mini" style="margin-top:6px">'+use.map(o=>{const st=ostOf(o);return '<button type="button" class="t'+(st==="retired"?" off":"")+'" data-outfit="'+esc(o.id)+'" title="'+esc((o.name||"Outfit")+(st==="retired"?" (retired)":st==="draft"?" (needs review)":""))+'">'+boardThumb(o)+(coat&&o.coatId===id?'<span class="lab">Pinned</span>':"")+'</button>';}).join("")+'</div></div>':'<p class="small muted" style="margin:0">'+(coat?"No saved outfit suits it yet (season and formality).":"Not in any outfit yet.")+'</p>')+
   (i.taggedBy==="claude"&&i.status==="draft"?'<p class="small muted" style="margin:0">'+(photos.length?"Filled in by Claude from the photos"+(shop?" and the shop page":"")+". Check the details and the main image, then press Approve to move it into rotation.":"Filled in by Claude from the shop page. Check the details, add your own photos when you have it, then press Approve.")+'</p>':"");
   openSheet(i.name||"Item",html,root=>{
     if(OFF)root.querySelectorAll("#i-form input,#i-form select,#i-form textarea").forEach(e=>e.disabled=true);
@@ -1886,7 +1939,8 @@ function renderStage(){
       '<button class="ib" type="button" data-step="1" aria-label="Next outfit" title="Next (→)"'+(k>=n-1?" disabled":"")+'>'+CHEV(1)+'</button></div>'+
       '<button class="btn primary" type="button" data-open title="Open the outfit: review, images, Wore it today, Edit">Details</button></div></div>'+
     (r&&!stale?'<p class="os-sum">'+esc(r.summary)+'</p>':"")+
-    (items.length?'<div class="mini os-pieces">'+items.map(i=>'<button type="button" class="t" data-item="'+esc(i.id)+'" title="'+esc(i.name)+'">'+pic(i)+'</button>').join("")+'</div>':"")+
+    (items.length?'<div class="mini os-pieces">'+items.map(i=>'<button type="button" class="t" data-item="'+esc(i.id)+'" title="'+esc(i.name)+'">'+pic(i)+'</button>').join("")+
+      (pinnedCoat(o)?'<button type="button" class="t" data-item="'+esc(o.coatId)+'" title="Usual coat: '+esc(pinnedCoat(o).name)+'">'+pic(pinnedCoat(o))+'<span class="lab">Coat</span></button>':"")+'</div>':"")+
   '</div>';
   /* a cover that won't load (not synced yet, offline copy): show the flat-lay instead */
   const im=st.querySelector(".os-img > img");
@@ -1930,7 +1984,8 @@ document.addEventListener("keydown",e=>{
 function pickerHtml(sel){
   const pool=S.items.filter(i=>(i.status||"active")==="active"||sel.has(i.id));
   if(!pool.length)return '<p class="muted small">Add items to the closet first (status In rotation).</p>';
-  return '<div class="picker">'+CATS.map(([k,l])=>{const g=pool.filter(i=>i.category===k);if(!g.length)return "";
+  /* coats aren't pieces: they are pinned in the outfit's Outdoor row */
+  return '<div class="picker">'+CATS.filter(c=>c[0]!=="outerwear").map(([k,l])=>{const g=pool.filter(i=>i.category===k);if(!g.length)return "";
     return '<div class="grp"><span class="tagline">'+l+'</span><div class="pks">'+g.map(i=>'<button type="button" class="pk" data-pick="'+esc(i.id)+'" aria-pressed="'+sel.has(i.id)+'" title="'+esc(i.name||"")+'">'+pic(i)+'</button>').join("")+'</div></div>';}).join("")+'</div>';
 }
 /* Claude matches the garments in a photo of the user wearing an outfit to the closet */
@@ -1948,7 +2003,9 @@ const bySlot=(a,b)=>(SLOT[a.category]??9)-(SLOT[b.category]??9);
 const outfitFormality=its=>its.length?Math.round(its.reduce((s,i)=>s+(Number(i.formality)||2),0)/its.length):2;
 /* a new outfit (New outfit, a stylist suggestion, a photo): one form with the piece picker open; once saved it opens in its panel */
 function newOutfit(preset){
-  const base=preset||{},sel=new Set(arr(base.itemIds));
+  const base=preset||{},sel=new Set(arr(base.itemIds).filter(k=>!isOut(itemById(k))));
+  let coatId=base.coatId||arr(base.itemIds).find(k=>isOut(itemById(k)))||null;
+  const coatNote=()=>{const c=itemById(coatId);return c?"Usual coat: "+idLabel(c)+" "+(c.name||"")+". Change it later in the outfit's Outdoor row.":"";};
   const pimgs=outfitImages(base),firstPhoto=(pimgs.find(x=>x.kind==="photo")||pimgs[0]||{}).id;
   const html=(firstPhoto?'<div class="row" style="gap:12px;align-items:flex-start"><img src="'+blob(firstPhoto)+'" alt="" style="width:110px;height:140px;object-fit:cover;border-radius:8px;border:1px solid var(--line)">'+
       '<div style="display:grid;gap:6px;flex:1">'+((S.sample&&S.canImg)?'<button class="btn w" type="button" id="o-match">Find the pieces with Claude</button>':'')+'<span class="small muted" id="o-match-note">'+(S.sample&&S.canImg?"Claude matches what you're wearing in the photo to your closet; check the picks below.":"Pick the pieces you're wearing below.")+'</span></div></div>':"")+
@@ -1960,6 +2017,7 @@ function newOutfit(preset){
     '<label class="f full"><span>Notes</span><textarea id="o-notes" placeholder="Tuck, roll sleeves, which belt…">'+esc(base.notes||base.why||"")+'</textarea></label>'+
     '<div class="full"><span class="tagline">Pieces (<span id="o-n">'+sel.size+'</span> picked)</span></div>'+
     '<div class="full" id="o-pick">'+pickerHtml(sel)+'</div>'+
+    '<span class="full small muted" id="o-coatnote">'+esc(coatNote())+'</span>'+
     '<div class="full row"><button class="btn primary" type="submit">Save outfit</button></div></form>';
   openSheet("New outfit",html,root=>{
     root.querySelector("#o-pick").addEventListener("click",e=>{const b=e.target.closest("[data-pick]");if(!b)return;const k=b.dataset.pick;sel.has(k)?sel.delete(k):sel.add(k);b.setAttribute("aria-pressed",String(sel.has(k)));root.querySelector("#o-n").textContent=sel.size;});
@@ -1967,7 +2025,7 @@ function newOutfit(preset){
     const runMatch=async()=>{if(!mb)return;const nt=root.querySelector("#o-match-note");mb.disabled=true;mb.textContent="Looking…";
       try{
         const m=await matchPhoto(base._blob||await fetchBlob(firstPhoto));
-        m.ids.forEach(k=>sel.add(k));root.querySelector("#o-pick").innerHTML=pickerHtml(sel);root.querySelector("#o-n").textContent=sel.size;
+        m.ids.forEach(k=>{if(!isOut(itemById(k)))sel.add(k);else if(!coatId)coatId=k;});root.querySelector("#o-coatnote").textContent=coatNote();root.querySelector("#o-pick").innerHTML=pickerHtml(sel);root.querySelector("#o-n").textContent=sel.size;
         const nm=root.querySelector("#o-name");if(nm&&!nm.value.trim()&&m.name)nm.value=m.name;
         m.occasions.forEach(x=>{const c=root.querySelector('input[name="o-occ"][value="'+CSS.escape(x)+'"]');if(c)c.checked=true;});
         m.seasons.forEach(x=>{const c=root.querySelector('input[name="o-sea"][value="'+CSS.escape(x)+'"]');if(c)c.checked=true;});
@@ -1985,7 +2043,7 @@ function newOutfit(preset){
         rating:Number(root.querySelector("#o-rate").value)||0,status:src==="stylist"?"draft":"active",fav:false,
         notes:root.querySelector("#o-notes").value.trim(),formality:outfitFormality(ids.map(itemById).filter(Boolean)),
         num:nextNum(S.allOutfits),createdAt:now,updatedAt:now,wears:[],renderIds:[],images:pimgs,cover:base.cover||(pimgs[0]?pimgs[0].id:"board"),
-        source:src};
+        coatId:coatId||null,source:src};
       const ref=S.db.collection("outfits").doc();
       try{await ref.set(data);}catch(err){toast(errMsg(err));return;}
       toast(data.status==="draft"?"Outfit saved to Needs review.":"Outfit saved.");location.hash="#outfits";
@@ -2028,7 +2086,7 @@ async function reviewOutfit(o,items){
   for(const x of im.filter(x=>x.kind==="photo").slice(0,3))if(await add(x.id,"photo of "+who+" wearing this outfit (use for fit and look)"))photos++;
   for(const x of im.filter(x=>x.kind==="render").slice(0,1))if(await add(x.id,"AI render of "+who+" in this outfit (look only: it cannot show fit)"))renders++;
   for(const i of items){const b=bestPhotos(i,1)[0];if(b)await add(b,"piece #"+i.num+" "+i.name);}
-  const closet=active().filter(i=>!arr(o.itemIds).includes(i.id)).map(i=>({num:i.num,n:i.name,c:i.category,col:arr(i.colors).map(c=>c&&c.name).join("/"),f:i.formality}));
+  const coat=pinnedCoat(o),closet=active().filter(i=>!arr(o.itemIds).includes(i.id)&&!isOut(i)).map(i=>({num:i.num,n:i.name,c:i.category,col:arr(i.colors).map(c=>c&&c.name).join("/"),f:i.formality}));
   const prompt=`You are ${who}'s personal fashion critic: a sharp, experienced ${STYLE?STYLE+" ":""}stylist and editor. You are properly harsh. No flattery, no hedging, no "overall a great look". If it is generic, say generic. If it is dated, say dated. Praise only what earns it, in few words.${ABOUT?"\nAbout "+who+": "+ABOUT+".":""}${GOALS?"\nGoals: "+GOALS:""}
 Style brief: ${p.styleBrief||"not written yet"}
 Palette that works: ${arr(p.palette).map(c=>c&&c.name).filter(Boolean).join(", ")||"not set"}
@@ -2039,7 +2097,8 @@ Known risks in ${who}'s taste: ${g.drift||"none noted yet"}
 
 The outfit: ${JSON.stringify({name:o.name,occasions:o.occasions,seasons:o.seasons,formality:o.formality,notes:o.notes,rating:o.rating||null,worn:arr(o.wears).length})}
 Pieces: ${JSON.stringify(items.map(desc))}
-${imgs.length?"Images, in order: "+labels.map((l,k)=>k+": "+l).join("; "):"No images."}
+${coat?`Usual coat, worn over it outside (not part of the outfit; renders may show it): ${JSON.stringify(desc(coat))}. Judge the outfit itself; if this coat clashes with it, say so as one weak spot or fix.
+`:""}${imgs.length?"Images, in order: "+labels.map((l,k)=>k+": "+l).join("; "):"No images."}
 Closet for fixes (refer to pieces as #num): ${JSON.stringify(closet)}
 Shoes and accessories are often not catalogued yet: do not mark the outfit down for missing shoes; say which shoes would suit if it matters.
 
@@ -2068,12 +2127,22 @@ Each lens text: one to three sentences.`;
    and the images save on every tap and redraw in place, so unsaved form edits survive */
 function openOutfit(id,navIds,selId){
   const o=S.outfits.find(x=>x.id===id);if(!o)return;setNav("outfit",id,navIds);S.sheetFor={type:"outfit",id};S.back=null;
-  const st={images:outfitImages(o),cover:o.cover,itemIds:arr(o.itemIds).slice(),formality:o.formality,cutReq:arr(o.cutReq)};
+  const st={images:outfitImages(o),cover:o.cover,itemIds:arr(o.itemIds).slice(),formality:o.formality,cutReq:arr(o.cutReq),coatId:o.coatId||null};
   const cur=()=>Object.assign({},o,st);
   const pieces=()=>st.itemIds.map(itemById).filter(Boolean).sort(bySlot);
   const cov=()=>coverOf(cur());
-  /* top: the main image (a photo, else the flat-lay) with the pieces beside it (tall image) or under it (wide image) */
-  const thumbs=its=>its.length?'<div class="mini oh-items" style="--ic:'+(its.length>5?2:1)+'">'+its.map(i=>'<button type="button" class="t" data-item="'+esc(i.id)+'" title="'+esc(i.name)+'">'+pic(i)+'</button>').join("")+'</div>':"";
+  /* top: the main image (a photo, else the flat-lay) with the pieces beside it (tall image) or under it (wide image); the pinned coat last */
+  const thumbs=its=>{const c=pinnedCoat(cur()),n=its.length+(c?1:0);return n?'<div class="mini oh-items" style="--ic:'+(n>5?2:1)+'">'+its.map(i=>'<button type="button" class="t" data-item="'+esc(i.id)+'" title="'+esc(i.name)+'">'+pic(i)+'</button>').join("")+
+    (c?'<button type="button" class="t" data-item="'+esc(c.id)+'" title="Usual coat: '+esc(c.name)+'">'+pic(c)+'<span class="lab">Coat</span></button>':"")+'</div>':"";};
+  /* Outdoor: the coats that suit it (pinned first); tap one to pin it as the usual coat, tap the pinned one to unpin */
+  const coatBtn=(c,pin)=>'<button type="button" class="t'+(pin?" on":"")+'" data-coat="'+esc(c.id)+'" aria-pressed="'+pin+'" title="'+esc(idLabel(c)+" "+(c.name||""))+(pin?": your usual coat for this outfit. Tap to unpin.":": tap to pin it as your usual coat for this outfit. Saves at once.")+'">'+pic(c)+(pin?'<span class="lab">Pinned</span>':"")+'</button>';
+  const outHtml=()=>{const c=cur(),pin=pinnedCoat(c),sug=coatsFor(c,COAT_N),rest=coatPool().filter(x=>!sug.includes(x)&&x!==pin);
+    return '<div class="row op-head"><span class="tagline">Outdoor</span></div>'+
+      (sug.length?'<div class="mini w">'+sug.map(x=>coatBtn(x,x===pin)).join("")+'</div>':
+        '<span class="small muted">'+(summerOnly(c)?"A summer outfit: no coat needed.":coatPool().length?"None of your coats in rotation suits its season and formality.":"No coats or jackets in rotation yet.")+'</span>')+
+      '<span class="small muted">'+(pin?"Pinned: "+esc(idLabel(pin)+" "+(pin.name||""))+". It is logged with Wore it today and can go into a Gemini render.":
+        sug.length?"Suggested from the season, how smart it is and its warmth. Pin the one you usually wear over it.":"")+'</span>'+
+      (rest.length?'<details class="w"><summary class="small">Other coats ('+rest.length+')</summary><div class="mini" style="margin-top:6px">'+rest.map(x=>coatBtn(x,false)).join("")+'</div></details>':"");};
   const heroHtml=()=>{const ci=showImg(cur()),c=ci&&ci.id,its=pieces();
     if(c)return '<div class="ohero tall"><img class="oh-img'+(isCut(ci)?" cut":"")+'" src="'+blob(c)+'" alt="'+esc(o.name)+' on you">'+thumbs(its)+'</div>';
     return '<div class="ohero '+(boardAr(its.length)>1?"wide":"tall")+'">'+boardHtml(cur(),true)+thumbs(its)+'</div>';};
@@ -2089,7 +2158,7 @@ function openOutfit(id,navIds,selId){
   /* actions under the image: log a wear · status · Claude. Save and Delete stay at the bottom of the form. */
   const html='<div id="o-hero">'+heroHtml()+'</div>'+
     '<div class="pacts"><div class="pa-row w">'+
-      '<div class="pa-g"><button class="btn" id="o-wore" type="button" title="Log a wear for today on the outfit and on each of its pieces">Wore it today</button></div>'+
+      '<div class="pa-g"><button class="btn" id="o-wore" type="button" title="Log a wear for today on the outfit, on each of its pieces and on its pinned coat">Wore it today</button></div>'+
       '<div class="pa-g">'+(odr?'<button class="btn primary" type="button" id="o-approve" title="Save your edits and move it into rotation">Approve</button>':"")+
         (ost==="retired"?'<button class="btn" type="button" id="o-restore" title="Move it back from Retired into rotation">Restore to rotation</button>':
           '<button class="btn" type="button" id="o-retire" title="'+TIP.oretire+'">Retire</button>')+'</div>'+
@@ -2110,6 +2179,7 @@ function openOutfit(id,navIds,selId){
         '<div class="op-box" id="o-pbox" hidden>'+
           (canMatch?'<div class="row"><button type="button" class="btn small" id="o-match" title="Claude matches what you are wearing in your photo to your closet and adds the pieces it finds"'+(hasPhoto()?"":" hidden")+'>Find the pieces with Claude</button></div>':"")+
           '<span class="small muted" id="o-pnote">'+pHint()+'</span><div id="o-pick">'+pickerHtml(sel)+'</div></div></div>'+
+      '<hr class="fsep full">'+'<div class="f full oout" id="o-out">'+outHtml()+'</div>'+
       '<hr class="fsep full">'+
       '<div class="f full imgs" id="o-imgs"><span class="tagline">Images</span>'+galHtml("Outfit images")+
         ('<div class="row w"><label class="btn small" for="o-photo" title="Upload a photo of you wearing this outfit. Shows both the look and the fit.">Add my photo</label><input type="file" id="o-photo" accept="image/*" multiple class="hidden">'+
@@ -2129,6 +2199,7 @@ function openOutfit(id,navIds,selId){
     const redraw=()=>{root.querySelector("#o-hero").innerHTML=heroHtml();fitHero();gal.draw();
       root.querySelector("#o-stats").textContent=stats();root.querySelector("#o-n").textContent=sel.size;root.querySelector("#o-pnote").textContent=pHint();
       if(!rvBusy)root.querySelector("#o-review").innerHTML=reviewHtml(cur());
+      root.querySelector("#o-out").innerHTML=outHtml();
       const m=root.querySelector("#o-match");if(m)m.hidden=!hasPhoto();};
     /* pieces and images save at once; writes go one after another so fast taps land in order */
     let q=Promise.resolve();
@@ -2142,10 +2213,13 @@ function openOutfit(id,navIds,selId){
       if(open)pbox.scrollIntoView({behavior:"smooth",block:"nearest"});});
     root.querySelector("#o-pick").addEventListener("click",e=>{const b=e.target.closest("[data-pick]");if(!b||OFF)return;const k=b.dataset.pick;
       sel.has(k)?sel.delete(k):sel.add(k);b.setAttribute("aria-pressed",String(sel.has(k)));root.querySelector("#o-n").textContent=sel.size;savePieces();});
+    root.querySelector("#o-out").addEventListener("click",e=>{const b=e.target.closest("[data-coat]");if(!b||OFF)return;const k=b.dataset.coat,c=itemById(k);
+      save({coatId:st.coatId===k?null:k},st.coatId===k?"Coat unpinned.":"Pinned: "+((c&&c.name)||"coat")+".");});
     const mb=root.querySelector("#o-match");
     if(mb)mb.addEventListener("click",async()=>{const ph=st.images.find(x=>x.kind==="photo");if(!ph)return;const nt=root.querySelector("#o-pnote");
       mb.disabled=true;mb.textContent="Looking…";
-      try{const m=await matchPhoto(await fetchBlob(ph.id)),add=m.ids.filter(k=>!sel.has(k));
+      try{const m=await matchPhoto(await fetchBlob(ph.id)),add=m.ids.filter(k=>!sel.has(k)&&!isOut(itemById(k))),coat=m.ids.find(k=>isOut(itemById(k)));
+        if(coat&&!st.coatId)await save({coatId:coat});
         add.forEach(k=>sel.add(k));root.querySelector("#o-pick").innerHTML=pickerHtml(sel);if(add.length)await savePieces();
         nt.textContent=(m.ids.length?(add.length?"Added "+add.length+" piece"+(add.length>1?"s":"")+" from your photo.":"Every piece Claude found is already in."):"No confident matches in your photo.")+(m.missing.length?" Not in your closet yet: "+m.missing.join(", ")+".":"");
       }catch(err){nt.textContent="Couldn't match: "+errMsg(err);}
@@ -2190,8 +2264,8 @@ function openOutfit(id,navIds,selId){
       const d=today();if(arr(o.wears).includes(d)){toast("Already logged for today.");return;}
       try{
         await S.db.collection("outfits").doc(id).update({wears:arr(o.wears).concat(d),updatedAt:Date.now()});
-        for(const i of pieces()){if(!arr(i.wears).includes(d))await S.db.collection("items").doc(i.id).update({wears:arr(i.wears).concat(d),wornVia:arr(i.wornVia).concat(d),updatedAt:Date.now()});}
-        toast("Logged for the outfit and its pieces.");closeSheet();
+        for(const i of pieces().concat(pinnedCoat(cur())||[])){if(!arr(i.wears).includes(d))await S.db.collection("items").doc(i.id).update({wears:arr(i.wears).concat(d),wornVia:arr(i.wornVia).concat(d),updatedAt:Date.now()});}
+        toast(pinnedCoat(cur())?"Logged for the outfit, its pieces and its coat.":"Logged for the outfit and its pieces.");closeSheet();
       }catch(err){toast(errMsg(err));}
     });
     const imgOf=k=>st.images.find(x=>x.id===k),cutsOf=k=>st.images.filter(x=>isCut(x)&&x.src===k).map(x=>x.id);
@@ -2448,23 +2522,26 @@ function openStylist(){
     root.querySelector("#s-form").addEventListener("submit",async e=>{e.preventDefault();
       const go=root.querySelector("#s-go"),out=root.querySelector("#s-out");go.disabled=true;go.textContent="Thinking…";out.innerHTML="";
       const occ=root.querySelector("#s-occ").value,temp=root.querySelector("#s-temp").value,extra=root.querySelector("#s-extra").value.trim();
-      const inv=active().map(i=>({id:i.id,n:i.name,c:i.category,t:i.subcategory,col:arr(i.colors).map(c=>c&&c.name).join("/"),d:i.details,f:i.formality,w:i.warmth,s:i.seasons,o:i.occasions,worn:arr(i.wears).length}));
+      const sd=i=>({id:i.id,n:i.name,c:i.category,t:i.subcategory,col:arr(i.colors).map(c=>c&&c.name).join("/"),d:i.details,f:i.formality,w:i.warmth,s:i.seasons,o:i.occasions,worn:arr(i.wears).length});
+      const inv=active().filter(i=>!isOut(i)).map(sd),coats=coatPool().map(sd);
       const recent=S.outfits.filter(o=>arr(o.wears).some(d=>daysAgo(d)<=14)).map(o=>arr(o.itemIds));
       const brief=(S.profile&&S.profile.styleBrief)||"Not written yet.";
       const prompt=`You are a sharp ${STYLE?STYLE+" ":""}stylist dressing ${who}${ABOUT?" ("+ABOUT+")":""}. Style brief: ${brief}
 Occasion: ${occ}. Outdoor temperature: ${temp} °C. Extra: ${extra||"none"}.
-Wardrobe (only use these ids): ${JSON.stringify(inv)}
+Wardrobe, the clothes worn indoors (only use these ids): ${JSON.stringify(inv)}
+Coats and jackets, put on over the outfit to go outside (only use these ids for coatId): ${JSON.stringify(coats)}
 Recently worn combinations to avoid repeating: ${JSON.stringify(recent)}
-Build 3 distinct complete outfits: each has a bottom, a top, shoes, plus a layer/outerwear when the temperature calls for it. Respect formality for the occasion, colour harmony and warmth for the temperature. Prefer pieces worn less often when equally good.
-Return JSON only: {"outfits":[{"name":"short evocative name","itemIds":["id",...],"why":"one or two sentences: why it works and one styling tip"}],"missing":"one sentence naming a piece that would improve these options, or empty string"}`;
+Build 3 distinct complete outfits: each has a bottom, a top, shoes, plus a layer (overshirt, knit, blazer) when it suits. itemIds never include a coat or jacket: pick that separately as coatId, the best one to wear over it outside at this temperature and weather (null only if none is needed). Respect formality for the occasion, colour harmony and warmth for the temperature. Prefer pieces worn less often when equally good.
+Return JSON only: {"outfits":[{"name":"short evocative name","itemIds":["id",...],"coatId":"id or null","why":"one or two sentences: why it works and one styling tip"}],"missing":"one sentence naming a piece that would improve these options, or empty string"}`;
       try{
         const v=await S.sample.json(prompt,{modelTier:"default"});
         const valid=new Set(S.items.map(i=>i.id));
-        const outs=arr(v&&v.outfits).map(x=>({name:String(x.name||"Outfit").slice(0,60),itemIds:arr(x.itemIds).filter(k=>valid.has(k)),why:String(x.why||"").slice(0,300)})).filter(x=>x.itemIds.length>=2);
+        const outs=arr(v&&v.outfits).map(x=>{const ids=arr(x.itemIds).filter(k=>valid.has(k)),c=[x.coatId].concat(ids).find(k=>isOut(itemById(k)));
+          return {name:String(x.name||"Outfit").slice(0,60),itemIds:ids.filter(k=>!isOut(itemById(k))),coatId:c||null,why:String(x.why||"").slice(0,300)};}).filter(x=>x.itemIds.length>=2);
         if(!outs.length)throw new Error("No usable outfits came back. Try again.");
-        out.innerHTML=outs.map((x,k)=>'<div class="sugg"><b>'+esc(x.name)+'</b><div class="mini">'+x.itemIds.map(itemById).map(i=>'<span class="t" title="'+esc(i.name)+'">'+pic(i)+'</span>').join("")+'</div><span class="small">'+esc(x.why)+'</span><div><button type="button" class="btn small" data-save="'+k+'">Save this outfit</button></div></div>').join("")+
+        out.innerHTML=outs.map((x,k)=>'<div class="sugg"><b>'+esc(x.name)+'</b><div class="mini">'+x.itemIds.map(itemById).map(i=>'<span class="t" title="'+esc(i.name)+'">'+pic(i)+'</span>').join("")+(itemById(x.coatId)?'<span class="t" title="Coat: '+esc(itemById(x.coatId).name)+'">'+pic(itemById(x.coatId))+'<span class="lab">Coat</span></span>':"")+'</div><span class="small">'+esc(x.why)+'</span><div><button type="button" class="btn small" data-save="'+k+'">Save this outfit</button></div></div>').join("")+
           (v.missing?'<p class="small muted" style="margin:0">Gap spotted: '+esc(String(v.missing).slice(0,200))+'</p>':"");
-        out.querySelectorAll("[data-save]").forEach(b=>b.addEventListener("click",()=>{const x=outs[Number(b.dataset.save)];newOutfit({name:x.name,itemIds:x.itemIds,occasions:[occ],why:x.why});}));
+        out.querySelectorAll("[data-save]").forEach(b=>b.addEventListener("click",()=>{const x=outs[Number(b.dataset.save)];newOutfit({name:x.name,itemIds:x.itemIds,coatId:x.coatId,occasions:[occ],why:x.why});}));
       }catch(err){out.innerHTML='<p class="small" style="color:var(--bad)">'+esc(err&&err.code==="not_granted"?"Claude access was declined for this page.":errMsg(err))+'</p>';}
       go.disabled=false;go.textContent="Suggest 3 outfits";
     });
@@ -2522,6 +2599,7 @@ $("reanalyze").addEventListener("click",async()=>{
 Rules: ${KEEP_RULES?KEEP_RULES+" ":""}Items tagged occasion-kept are kept for a specific event: never suggest them. Items ${who} chose to keep (keptDaysAgo set) only if kept more than 180 days ago AND there is a new, strong reason. Prefer retiring the weaker of near-duplicates, off-brief pieces, poor fits${USUAL_SIZES?" (sizes far from the usual "+USUAL_SIZES+")":""} and pieces in no outfits.
 Style brief: ${brief}
 Wardrobe: ${JSON.stringify(inv)}
+Coats and jackets (category outerwear) go on over outfits to go outside; their "outfits" is how many saved outfits they suit. Outdoor cover by season (coats in rotation, and saved outfits no coat suits): ${JSON.stringify(outdoorCover().map(r=>({season:r.season,casualCoats:r.casual.length,smartCoats:r.smart.length,outfitsWithoutCoat:r.bare.length})))}
 Open gaps: ${JSON.stringify(gaps)}
 Return JSON only: {"retire":[{"id":"item id","why":"one specific sentence"}],"gaps":[{"name":"specific piece","why":"one sentence on what it fixes","priority":1,"budget":100,"plan":[{"itemIds":["item id","item id"],"note":"one short sentence: the look, and the occasion"}]}],"covered":[{"gapId":"gap id","itemIds":["item id"],"why":"one sentence"}],"summary":"two sentences on the state of the wardrobe"}
 At most 10 retire suggestions, at most 4 new gaps (none that duplicate an open gap), covered only when existing items genuinely fill an open gap.
@@ -2544,9 +2622,26 @@ ${PLAN_RULE}`;
   btn.disabled=false;btn.textContent="Re-analyze wardrobe";
 });
 
+/* ---------- outdoor cover: coats per season, casual (formality 1-3) and smart (4-5), and the live outfits no coat suits ---------- */
+function outdoorCover(){
+  const outs=S.outfits.filter(o=>["active","draft"].includes(ostOf(o))&&!isPot(o)&&!summerOnly(o));
+  return SEASONS.map(season=>{const cs=coatPool().filter(c=>arr(c.seasons).includes(season));
+    return {season,casual:cs.filter(c=>(Number(c.formality)||2)<=3),smart:cs.filter(c=>(Number(c.formality)||2)>=4),
+      bare:season==="summer"?[]:outs.filter(o=>arr(o.seasons).includes(season)&&!coatsFor(o,1).length)};});}
+function renderCover(){
+  const rows=outdoorCover(),th=c=>'<button type="button" class="t" data-item="'+esc(c.id)+'" title="'+esc(idLabel(c)+" "+(c.name||""))+'">'+pic(c)+'</button>';
+  $("outdoor-cover").innerHTML=rows.map(r=>{const cs=r.casual.concat(r.smart),n=r.bare.length;
+    return '<div class="gap cover"><div class="h"><b>'+esc(cap(r.season))+'</b><span class="small muted">'+(cs.length?r.smart.length+" smart · "+r.casual.length+" casual":"no coats")+'</span></div>'+
+      (cs.length?'<div class="mini">'+cs.map(th).join("")+'</div>':"")+
+      '<span class="small'+(n?"":" muted")+'">'+(n?n+" "+(r.season)+" outfit"+(n>1?"s":"")+" with no coat that suits "+(n>1?"them":"it")+":":r.season==="summer"?"Summer outfits need no coat.":"Every "+r.season+" outfit has a coat that suits it.")+'</span>'+
+      (n?'<div class="mini">'+r.bare.map(o=>'<button type="button" class="t" data-outfit="'+esc(o.id)+'" title="'+esc(idLabel(o)+" "+(o.name||"Outfit")+" · "+(FORM[o.formality]||""))+'">'+boardThumb(o)+'</button>').join("")+'</div>':"")+'</div>';}).join("");
+}
+$("outdoor-cover").addEventListener("click",e=>{const it=e.target.closest("[data-item]");if(it){openItem(it.dataset.item,navFrom(it,"item"));return;}
+  const o=e.target.closest("[data-outfit]");if(o)openOutfit(o.dataset.outfit,navFrom(o,"outfit"));});
+
 /* ---------- gaps ---------- */
 function renderGaps(){
-  renderCleanup();
+  renderCleanup();renderCover();
   const pri=g=>Number(g.priority)||2;
   const rank=g=>({suggested:0,open:1})[g.status||"open"]??2;
   const list=S.gaps.slice().sort((a,b)=>rank(a)-rank(b)||pri(a)-pri(b));
@@ -2576,7 +2671,7 @@ function renderGaps(){
   const wl=candidates();$("wish-count").textContent=wl.length?"("+wl.length+")":"";
   $("wish-list").innerHTML=wl.map(wishCard).join("")+addTile("","Add to wishlist");
   const use=outfitUse();
-  const orph=active().filter(i=>(use[i.id]||0)<2);
+  const orph=active().filter(i=>!isOut(i)&&(use[i.id]||0)<2);
   $("orphans").innerHTML=orph.length?orph.map(i=>'<button type="button" class="t" data-item="'+esc(i.id)+'" title="'+esc(i.name)+'">'+pic(i)+'</button>').join(""):'<span class="small muted">None.</span>';
   const old=i=>i.createdAt&&Date.now()-i.createdAt>90*864e5;
   const tracked=S.items.some(i=>arr(i.wears).length)&&active().some(old);
@@ -2630,8 +2725,8 @@ function openFindOptions(gid){
       try{await S.db.collection("gaps").doc(gid).update({findReq:{at:Date.now(),note:root.querySelector("#f-note").value.trim().slice(0,200)},updatedAt:Date.now()});
         toast('Noted. Say "find options" to Claude in Claude Code.');closeSheet();}catch(err){toast(errMsg(err));}});});}
 /* the plan: outfits from the closet that the gap's piece would complete. Re-analyze writes it for new gaps; this button for any gap. */
-const PLAN_RULE=`For each gap, "plan": up to 6 distinct, complete outfits that become possible once ${who} owns that piece, built from the wardrobe above. List only wardrobe item ids (not the new piece itself): what goes with it to make a whole outfit (a top, a bottom and shoes, with a layer or outerwear when it suits, counting the new piece in its slot). Only outfits you would genuinely recommend; fewer is fine.`;
-function cleanPlan(v,now){const ok=k=>{const x=itemById(k);return x&&x.status!=="retired"&&!isWish(x);};
+const PLAN_RULE=`For each gap, "plan": up to 6 distinct, complete outfits that become possible once ${who} owns that piece, built from the wardrobe above. List only wardrobe item ids (not the new piece itself): what goes with it to make a whole outfit (a top, a bottom and shoes, with a layer when it suits, counting the new piece in its slot). Coats and jackets (category outerwear) go on over an outfit to go outside and are never part of one: never list one in a plan. If the missing piece is itself a coat or jacket, list the indoor outfits it would go over. Only outfits you would genuinely recommend; fewer is fine.`;
+function cleanPlan(v,now){const ok=k=>{const x=itemById(k);return x&&x.status!=="retired"&&!isWish(x)&&!isOut(x);};
   const outs=arr(v).map(p=>({itemIds:[...new Set(arr(p&&p.itemIds))].filter(ok).slice(0,6),note:String((p&&p.note)||"").slice(0,200)})).filter(p=>p.itemIds.length>=2).slice(0,6);
   return outs.length?{at:now,outfits:outs}:null;}
 async function planGap(gid,btn){
@@ -2641,7 +2736,7 @@ async function planGap(gid,btn){
   const label=btn.textContent;btn.disabled=true;btn.textContent="Working it out…";
   try{
     const p=S.profile||{},gu=p.guru||{};
-    const inv=S.items.filter(i=>i.status!=="retired"&&!isWish(i)).map(i=>({id:i.id,n:i.name,c:i.category,t:i.subcategory,col:arr(i.colors).map(c=>c&&c.name).join("/"),pat:i.pattern,mat:i.material,f:i.formality,w:i.warmth,s:i.seasons,o:i.occasions}));
+    const inv=S.items.filter(i=>i.status!=="retired"&&!isWish(i)&&!isOut(i)).map(i=>({id:i.id,n:i.name,c:i.category,t:i.subcategory,col:arr(i.colors).map(c=>c&&c.name).join("/"),pat:i.pattern,mat:i.material,f:i.formality,w:i.warmth,s:i.seasons,o:i.occasions}));
     const prompt=`You are ${who}'s sharp, honest ${STYLE?STYLE+" ":""}stylist.${ABOUT?" About "+who+": "+ABOUT+".":""}
 Style brief: ${p.styleBrief||"not written yet"}
 ${who}'s taste: ${gu.taste||"judge from the brief"}
@@ -2766,7 +2861,7 @@ async function styleWish(id,btn){
   try{
     const p=S.profile||{},gu=p.guru||{},gap=gapById(i.gapId),shop=shopOf(i);
     const d=x=>({id:x.id,n:x.name,c:x.category,t:x.subcategory,col:arr(x.colors).map(c=>c&&c.name).join("/"),pat:x.pattern,mat:x.material,d:x.details,f:x.formality,w:x.warmth,s:x.seasons,o:x.occasions});
-    const inv=active().map(x=>Object.assign(d(x),{worn:arr(x.wears).length}));
+    const inv=active().filter(x=>!isOut(x)).map(x=>Object.assign(d(x),{worn:arr(x.wears).length})),coat=isOut(i);
     const before=potOf(i),have=before.map(o=>arr(o.itemIds)),plan=gapLive(gap)?planOf(gap).map(x=>({itemIds:x.itemIds,note:x.note})):[];
     const imgs=[];if(S.canImg)for(const k of bestPhotos(i,2)){try{imgs.push(await fetchBlob(k));}catch(e){}}
     const prompt=`You are ${who}'s sharp, honest ${STYLE?STYLE+" ":""}stylist.${ABOUT?" About "+who+": "+ABOUT+".":""}
@@ -2774,17 +2869,19 @@ ${Who} is thinking of buying this piece: ${JSON.stringify(Object.assign(d(i),{br
 ${gap?"It would fill this gap: "+JSON.stringify({name:gap.name,why:gap.why})+".\n":""}Style brief: ${p.styleBrief||"not written yet"}
 Palette that works: ${arr(p.palette).map(c=>c&&c.name).filter(Boolean).join(", ")||"not set"}
 ${who}'s taste: ${gu.taste||"judge from the brief"}. Outside eye: ${gu.outside||"your own expert view"}
-Closet (only these ids, plus "${i.id}" for the new piece): ${JSON.stringify(inv)}
+${coat?`Closet, the clothes worn indoors (only these ids): ${JSON.stringify(inv)}
+Coats ${who} already has: ${JSON.stringify(coatPool().map(d))}`:`Closet, the clothes worn indoors (only these ids, plus "${i.id}" for the new piece): ${JSON.stringify(inv)}`}
 Outfits with it already saved (don't repeat them): ${JSON.stringify(have)}
-${plan.length?"The gap's plan, outfits worked out for this kind of piece (start from the best of these, adapted to this exact piece; drop any it doesn't suit): "+JSON.stringify(plan)+"\n":""}1. Build up to 3 distinct, complete outfits that each include the new piece and pieces from the closet: a bottom, a top, shoes, plus a layer or outerwear when it suits. Different occasions or moods where you can. Only outfits you would genuinely recommend: fewer is fine.
-2. Judge, harshly, whether it is worth buying: how many genuinely new, good outfits it enables, whether something in the closet already does its job, whether it suits the brief and palette, and the price. Score 1-10 (5 = only if cheap, 7 = a good buy, 9-10 rare).
-Return JSON only: {"outfits":[{"name":"2-5 words","itemIds":["${i.id}","..."],"occasions":subset of ${JSON.stringify(OCC)},"seasons":subset of ${JSON.stringify(SEASONS)},"notes":"one styling tip"}],"worth":{"score":6,"text":"two blunt sentences"}}`;
+${plan.length?"The gap's plan, outfits worked out for this kind of piece (start from the best of these, adapted to this exact piece; drop any it doesn't suit): "+JSON.stringify(plan)+"\n":""}${coat?`1. It is a coat or jacket: worn over an outfit to go outside, never part of one. Build up to 3 distinct, complete indoor outfits from the closet (a bottom, a top, shoes, plus a layer when it suits) that this piece would go over well. List only closet ids. Different occasions or moods where you can. Only outfits you would genuinely recommend: fewer is fine.
+2. Judge, harshly, whether it is worth buying: which seasons and outfits it covers that the coats ${who} already has don't, whether it suits the brief and palette, and the price.`:`1. Build up to 3 distinct, complete outfits that each include the new piece and pieces from the closet: a bottom, a top, shoes, plus a layer when it suits (no coats or jackets: those go on over outfits outside). Different occasions or moods where you can. Only outfits you would genuinely recommend: fewer is fine.
+2. Judge, harshly, whether it is worth buying: how many genuinely new, good outfits it enables, whether something in the closet already does its job, whether it suits the brief and palette, and the price.`} Score 1-10 (5 = only if cheap, 7 = a good buy, 9-10 rare).
+Return JSON only: {"outfits":[{"name":"2-5 words","itemIds":[${coat?'"..."':`"${i.id}","..."`}],"occasions":subset of ${JSON.stringify(OCC)},"seasons":subset of ${JSON.stringify(SEASONS)},"notes":"one styling tip"}],"worth":{"score":6,"text":"two blunt sentences"}}`;
     const v=await S.sample.json(prompt,imgs.length?{images:imgs,modelTier:"default"}:{modelTier:"default"});
-    const valid=new Set(active().map(x=>x.id).concat(i.id));
-    const outs=arr(v&&v.outfits).map(x=>({name:String((x&&x.name)||"Outfit").slice(0,60),itemIds:[...new Set([i.id].concat(arr(x&&x.itemIds)))].filter(k=>valid.has(k)),
+    const valid=new Set(active().filter(x=>!isOut(x)).map(x=>x.id).concat(coat?[]:[i.id]));
+    const outs=arr(v&&v.outfits).map(x=>({name:String((x&&x.name)||"Outfit").slice(0,60),itemIds:[...new Set((coat?[]:[i.id]).concat(arr(x&&x.itemIds)))].filter(k=>valid.has(k)),
       occasions:arr(x&&x.occasions).filter(o=>OCC.includes(o)),seasons:arr(x&&x.seasons).filter(s=>SEASONS.includes(s)),notes:String((x&&x.notes)||"").slice(0,300)})).filter(x=>x.itemIds.length>=2).slice(0,3);
     const now=Date.now();let nn=nextNum(S.allOutfits);
-    for(const x of outs)await S.db.collection("outfits").doc().set(Object.assign(x,{num:nn++,rating:0,status:"draft",fav:false,formality:outfitFormality(x.itemIds.map(itemById).filter(Boolean)),createdAt:now,updatedAt:now,wears:[],images:[],cover:"board",source:"wishlist"}));
+    for(const x of outs)await S.db.collection("outfits").doc().set(Object.assign(x,{coatId:coat?i.id:null,num:nn++,rating:0,status:"draft",fav:false,formality:outfitFormality(x.itemIds.map(itemById).filter(Boolean)),createdAt:now,updatedAt:now,wears:[],images:[],cover:"board",source:"wishlist"}));
     const w=v&&v.worth,sc=Math.round(Number(w&&w.score)),upd={updatedAt:now};
     if(sc>=1&&sc<=10)upd.worth={at:now,score:sc,text:String((w&&w.text)||"").slice(0,400),outfits:outs.length};
     await S.db.collection("items").doc(id).update(upd);
@@ -2827,31 +2924,37 @@ function openBought(id){
 }
 
 /* ---------- Try on in Gemini: the app can't make images, so it hands Gemini the prompt, the photos of you and the pieces ---------- */
-function tryOnPrompt(o,refs,its){
+function tryOnPrompt(o,refs,its,coat){
   const p=S.profile||{},np=its.filter(i=>picId(i)).length;
   const desc=i=>[i.name,arr(i.colors).map(c=>c&&c.name).filter(Boolean).join(" and "),i.material,i.fit&&"fit: "+i.fit,arr(i.details).slice(0,3).join(", ")].filter(Boolean).join("; ");
   return "Create a photorealistic, full-length photo of me wearing this outfit.\n"+
     "The images: first "+(refs.length?(refs.length>1?refs.length+" photos":"a photo"):"photos")+" of me"+(np?", then one photo of each piece, in the order listed below":"")+
     ". Keep my face, hair, skin tone, build and proportions exactly as they are; don't slim, age or restyle me.\n"+
     "The pieces:\n"+its.map(i=>"- "+desc(i)+(picId(i)?"":" (no photo: go by the description)")).join("\n")+"\n"+
+    (coat?"The last piece is the coat: wear it on top, open, so the outfit underneath shows.\n":"")+
     "Dress me in exactly these pieces, with their real colours, fabrics and details. Nothing else: no added accessories, logos or text."+
     (o.notes?"\nStyling: "+o.notes:"")+(arr(p.fitNotes).length?"\nHow clothes fit me: "+arr(p.fitNotes).join(" "):"")+
     "\nSetting: plain light-grey studio backdrop, soft even daylight, standing relaxed and turned slightly towards the camera, the whole body from head to shoes in frame, vertical 4:5.";
 }
 function openTryOn(id){
   const o=S.outfits.find(x=>x.id===id);if(!o)return;
-  const p=S.profile||{},refs=arr(p.refPhotoIds).filter(k=>k&&blob(k)).slice(0,3),its=arr(o.itemIds).map(itemById).filter(Boolean).sort(bySlot),pcs=its.filter(i=>picId(i));
-  const prompt=tryOnPrompt(o,refs,its);
+  const p=S.profile||{},refs=arr(p.refPhotoIds).filter(k=>k&&blob(k)).slice(0,3),indoor=arr(o.itemIds).map(itemById).filter(Boolean).sort(bySlot),coat=pinnedCoat(o);
+  /* the pinned coat goes in only when ticked (off by default): a render shows the outfit itself */
+  let withCoat=false;const its=()=>withCoat&&coat?indoor.concat(coat):indoor,pcs=()=>its().filter(i=>picId(i));
   const tile=(src,t)=>'<a class="t" href="'+esc(src)+'" target="_blank" rel="noopener noreferrer" title="'+esc(t)+'"><img src="'+esc(src)+'" alt="'+esc(t)+'"></a>';
   const html='<div class="tryon" style="display:grid;gap:18px">'+
     '<ol class="small" style="margin:0;padding-left:18px;display:grid;gap:4px"><li>Open <a href="https://gemini.google.com/app" target="_blank" rel="noopener noreferrer">Gemini ↗</a> and pick its image model.</li><li>Add the images below in this order: drag them into Gemini, or save them first (right-click or long-press, then Save image).</li><li>Copy the prompt, paste it and send.</li><li>Save Gemini&#39;s picture, come back to the outfit and press <b>Add Gemini render</b>.</li></ol>'+
     '<div><span class="tagline">Photos of you · '+refs.length+'</span><div class="mini" style="margin-top:6px">'+refs.map((k,n)=>tile(blob(k),"Photo of you "+(n+1))).join("")+'</div>'+
       (refs.length?"":'<p class="small muted" style="margin:6px 0 0">None yet. Add a few on the Profile page: full body, front, even light.</p>')+'</div>'+
-    '<div><span class="tagline">The pieces · '+pcs.length+'</span><div class="mini" style="margin-top:6px">'+pcs.map(i=>tile(blob(picId(i)),i.name||"Piece")).join("")+'</div></div>'+
-    '<label class="f" style="display:grid;gap:6px"><span class="tagline">Prompt</span><textarea id="t-prompt" readonly>'+esc(prompt)+'</textarea></label>'+
+    '<div><span class="tagline">The pieces · <span id="t-n">'+pcs().length+'</span></span><div class="mini" id="t-pcs" style="margin-top:6px">'+pcs().map(i=>tile(blob(picId(i)),i.name||"Piece")).join("")+'</div>'+
+      (coat?'<label class="small row" style="gap:8px;margin-top:8px"><input type="checkbox" id="t-coat"> Wear the pinned coat on top ('+esc(coat.name||"coat")+')</label>':"")+'</div>'+
+    '<label class="f" style="display:grid;gap:6px"><span class="tagline">Prompt</span><textarea id="t-prompt" readonly>'+esc(tryOnPrompt(o,refs,its(),false))+'</textarea></label>'+
     '<div class="row"><button type="button" class="btn primary" id="t-copy">Copy prompt</button><button type="button" class="btn" id="t-back">Back to the outfit</button></div></div>';
   openSheet("Try on in Gemini",html,root=>{
     root.querySelector("#t-back").addEventListener("click",()=>openOutfit(id));
+    const cb=root.querySelector("#t-coat");
+    if(cb)cb.addEventListener("change",()=>{withCoat=cb.checked;root.querySelector("#t-n").textContent=pcs().length;
+      root.querySelector("#t-pcs").innerHTML=pcs().map(i=>tile(blob(picId(i)),i.name||"Piece")).join("");root.querySelector("#t-prompt").value=tryOnPrompt(o,refs,its(),withCoat&&coat);});
     root.querySelector("#t-copy").addEventListener("click",async()=>{const ta=root.querySelector("#t-prompt");
       try{await navigator.clipboard.writeText(ta.value);toast("Prompt copied. Paste it into Gemini with the images.");}
       catch(e){ta.focus();ta.select();toast("Copy is blocked here: the prompt is selected, press Ctrl+C (or long-press, Copy).");}});
