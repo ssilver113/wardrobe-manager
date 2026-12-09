@@ -29,6 +29,10 @@ window.WARDROBE_CONFIG = {
   // everyday, work, evening out, formal, active
   occasions: [],
 
+  // Optional: what an occasion means to you, so Claude tags and styles it right. Defaults exist for the default list.
+  // e.g. { work: "a relaxed office: casual clothes only, no suits or blazers" }
+  occasionNotes: {},
+
   // Optional emoji for any occasions you add, e.g. { "wedding": "💍" }
   occasionIcons: {},
 

@@ -898,6 +898,11 @@ const shopWhere=()=>(SHOP_REGION?"shops that deliver to "+SHOP_REGION:"shops")+(
 const DEFAULT_OCC=["everyday","work","evening out","formal","active"];
 const OCC_OLD={travel:"everyday",office:"work","date night":"evening out","formal event":"formal",event:"formal",outdoor:"active","smart casual":null};
 const OCC=Array.isArray(CFG.occasions)&&CFG.occasions.filter(x=>typeof x==="string"&&x.trim()).length?CFG.occasions.filter(x=>typeof x==="string"&&x.trim()).map(x=>x.trim()):DEFAULT_OCC;
+/* what each occasion means, for Claude's prompts: the defaults, overridden per occasion by config occasionNotes */
+const OCC_NOTES=Object.assign({everyday:"errands, weekends, seeing friends, travel days",work:"the office",
+  "evening out":"dinner, drinks, dates, a show","formal":"weddings, parties, events with a dress code",active:"nature: forest walks, hikes, long days outside"},
+  CFG.occasionNotes&&typeof CFG.occasionNotes==="object"?CFG.occasionNotes:{});
+const occHint=()=>{const t=OCC.filter(o=>typeof OCC_NOTES[o]==="string"&&OCC_NOTES[o]).map(o=>o+" = "+OCC_NOTES[o]).join("; ");return t?" (what they mean: "+t+")":"";};
 const SEASONS=["spring","summer","autumn","winter"];
 /* an occasions list in today's names: old names map over (smart casual is dropped), duplicates go; names in OCC stay as they are */
 function occFix(l){const out=[];for(const x of arr(l)){const v=OCC.includes(x)||!(x in OCC_OLD)?x:OCC_OLD[x];if(v&&!out.includes(v))out.push(v);}return out;}
@@ -1413,7 +1418,7 @@ Return JSON only, no prose, with exactly these keys:
  "formality": integer 1-5 (1 lounge, 2 casual, 3 smart casual, 4 business, 5 formal),
  "warmth": integer 1-5 (1 summer-light, 5 winter-heavy),
  "seasons": subset of ["spring","summer","autumn","winter"],
- "occasions": subset of ${JSON.stringify(OCC)},
+ "occasions": subset of ${JSON.stringify(OCC)}${occHint()},
  "notes": one short line on fit, condition or how to style it${withCrop?",\n"+CROP_KEYS:""}}`;
 function cleanTag(v){
   if(!v||typeof v!=="object")throw new Error("Claude returned nothing usable.");
@@ -1950,7 +1955,7 @@ function renderStage(){
       '<button class="btn primary" type="button" data-open title="Open the outfit: review, images, Wore it today, Edit">Details</button></div></div>'+
     (r&&!stale?'<p class="os-sum">'+esc(r.summary)+'</p>':"")+
     (items.length?'<div class="mini os-pieces">'+items.map(i=>'<button type="button" class="t" data-item="'+esc(i.id)+'" title="'+esc(i.name)+'">'+pic(i)+'</button>').join("")+
-      (pinnedCoat(o)?'<button type="button" class="t" data-item="'+esc(o.coatId)+'" title="Usual coat: '+esc(pinnedCoat(o).name)+'">'+pic(pinnedCoat(o))+'<span class="lab">Coat</span></button>':"")+'</div>':"")+
+      (pinnedCoat(o)?'<button type="button" class="t" data-item="'+esc(o.coatId)+'" title="Outdoor (pinned): '+esc(pinnedCoat(o).name)+'">'+pic(pinnedCoat(o))+'<span class="lab">Outdoor</span></button>':"")+'</div>':"")+
   '</div>';
   /* a cover that won't load (not synced yet, offline copy): show the flat-lay instead */
   const im=st.querySelector(".os-img > img");
@@ -2003,7 +2008,7 @@ async function matchPhoto(b){
   const inv=S.items.filter(i=>i.status!=="retired"&&i.status!=="wishlist").map(i=>({id:i.id,n:i.name,c:i.category,t:i.subcategory,col:arr(i.colors).map(c=>c&&c.name).join("/"),pat:i.pattern}));
   const v=await S.sample.json(`This photo shows ${who} wearing an outfit. Match each visible garment to the closet list below (choose by category, colour, pattern and texture; only ids from the list; skip a garment if nothing in the list plausibly matches, and never guess wildly). Accessories and anything not in the list go under "missing".
 Closet: ${JSON.stringify(inv)}
-Occasions allowed: ${JSON.stringify(OCC)}. Seasons allowed: ${JSON.stringify(SEASONS)}.
+Occasions allowed: ${JSON.stringify(OCC)}${occHint()}. Seasons allowed: ${JSON.stringify(SEASONS)}.
 Return JSON only: {"itemIds":["id"],"missing":["short description"],"name":"2-5 word outfit name","occasions":["..."],"seasons":["..."]}`,{images:[b],modelTier:"default"});
   const valid=new Set(S.items.map(i=>i.id));
   return {ids:arr(v&&v.itemIds).filter(k=>valid.has(k)),missing:arr(v&&v.missing).map(String).slice(0,4),name:v&&v.name?String(v.name).slice(0,60):"",occasions:arr(v&&v.occasions),seasons:arr(v&&v.seasons)};
@@ -2143,7 +2148,7 @@ function openOutfit(id,navIds,selId){
   const cov=()=>coverOf(cur());
   /* top: the main image (a photo, else the flat-lay) with the pieces beside it (tall image) or under it (wide image); the pinned coat last */
   const thumbs=its=>{const c=pinnedCoat(cur()),n=its.length+(c?1:0);return n?'<div class="mini oh-items" style="--ic:'+(n>5?2:1)+'">'+its.map(i=>'<button type="button" class="t" data-item="'+esc(i.id)+'" title="'+esc(i.name)+'">'+pic(i)+'</button>').join("")+
-    (c?'<button type="button" class="t" data-item="'+esc(c.id)+'" title="Usual coat: '+esc(c.name)+'">'+pic(c)+'<span class="lab">Coat</span></button>':"")+'</div>':"";};
+    (c?'<button type="button" class="t" data-item="'+esc(c.id)+'" title="Outdoor (pinned): '+esc(c.name)+'">'+pic(c)+'<span class="lab">Outdoor</span></button>':"")+'</div>':"";};
   /* Outdoor: the coats that suit it (pinned first); tap one to pin it as the usual coat, tap the pinned one to unpin */
   const coatBtn=(c,pin)=>'<button type="button" class="t'+(pin?" on":"")+'" data-coat="'+esc(c.id)+'" aria-pressed="'+pin+'" title="'+esc(idLabel(c)+" "+(c.name||""))+(pin?": your usual coat for this outfit. Tap to unpin.":": tap to pin it as your usual coat for this outfit. Saves at once.")+'">'+pic(c)+(pin?'<span class="lab">Pinned</span>':"")+'</button>';
   const outHtml=()=>{const c=cur(),pin=pinnedCoat(c),sug=coatsFor(c,COAT_N),rest=coatPool().filter(x=>!sug.includes(x)&&x!==pin);
@@ -2346,7 +2351,7 @@ Correction from ${who}: ${JSON.stringify(txt)}
 ${rethink?`Outfits that use this item: ${JSON.stringify(outs)}
 Closet for swaps (only these ids): ${JSON.stringify(inv)}
 For each outfit decide: keep (still works), update (swap pieces and/or rename/renote so it works with the corrected item), or remove (no longer makes sense). Optionally propose up to 2 new outfits that the corrected item now enables.`:"Do not change outfits."}
-Allowed values: formality 1-5, warmth 1-5, seasons ${JSON.stringify(SEASONS)}, occasions ${JSON.stringify(OCC)}, pattern ${JSON.stringify(PATTERNS)}. Colours: primary first, optional distinct secondary, each {"name","hex"} with a realistic hex for the real colour. Details: 1-6 short lowercase tags.
+Allowed values: formality 1-5, warmth 1-5, seasons ${JSON.stringify(SEASONS)}, occasions ${JSON.stringify(OCC)}${occHint()}, pattern ${JSON.stringify(PATTERNS)}. Colours: primary first, optional distinct secondary, each {"name","hex"} with a realistic hex for the real colour. Details: 1-6 short lowercase tags.
 Return JSON only: {"item":{only the fields that should change},"summary":"one sentence","outfits":[{"id":"outfit id","action":"keep|update|remove","itemIds":["..."],"name":"...","notes":"...","why":"one sentence"}],"newOutfits":[{"name":"...","itemIds":["..."],"occasions":["..."],"seasons":["..."],"notes":"..."}]}`;
         const v=await S.sample.json(prompt,imgs.length?{images:imgs,modelTier:"default"}:{modelTier:"default"});
         const valid=new Set(S.items.map(x=>x.id)),oids=new Set(use.map(o=>o.id));
@@ -2541,7 +2546,7 @@ function openStylist(){
       const recent=S.outfits.filter(o=>arr(o.wears).some(d=>daysAgo(d)<=14)).map(o=>arr(o.itemIds));
       const brief=(S.profile&&S.profile.styleBrief)||"Not written yet.";
       const prompt=`You are a sharp ${STYLE?STYLE+" ":""}stylist dressing ${who}${ABOUT?" ("+ABOUT+")":""}. Style brief: ${brief}
-Occasion: ${occ}. Outdoor temperature: ${temp} °C. Extra: ${extra||"none"}.
+Occasion: ${occ}${OCC_NOTES[occ]?" ("+OCC_NOTES[occ]+")":""}. Outdoor temperature: ${temp} °C. Extra: ${extra||"none"}.
 Wardrobe, the clothes worn indoors (only use these ids): ${JSON.stringify(inv)}
 Coats and jackets, put on over the outfit to go outside (only use these ids for coatId): ${JSON.stringify(coats)}
 Recently worn combinations to avoid repeating: ${JSON.stringify(recent)}
@@ -2553,7 +2558,7 @@ Return JSON only: {"outfits":[{"name":"short evocative name","itemIds":["id",...
         const outs=arr(v&&v.outfits).map(x=>{const ids=arr(x.itemIds).filter(k=>valid.has(k)),c=[x.coatId].concat(ids).find(k=>isOut(itemById(k)));
           return {name:String(x.name||"Outfit").slice(0,60),itemIds:ids.filter(k=>!isOut(itemById(k))),coatId:c||null,why:String(x.why||"").slice(0,300)};}).filter(x=>x.itemIds.length>=2);
         if(!outs.length)throw new Error("No usable outfits came back. Try again.");
-        out.innerHTML=outs.map((x,k)=>'<div class="sugg"><b>'+esc(x.name)+'</b><div class="mini">'+x.itemIds.map(itemById).map(i=>'<span class="t" title="'+esc(i.name)+'">'+pic(i)+'</span>').join("")+(itemById(x.coatId)?'<span class="t" title="Coat: '+esc(itemById(x.coatId).name)+'">'+pic(itemById(x.coatId))+'<span class="lab">Coat</span></span>':"")+'</div><span class="small">'+esc(x.why)+'</span><div><button type="button" class="btn small" data-save="'+k+'">Save this outfit</button></div></div>').join("")+
+        out.innerHTML=outs.map((x,k)=>'<div class="sugg"><b>'+esc(x.name)+'</b><div class="mini">'+x.itemIds.map(itemById).map(i=>'<span class="t" title="'+esc(i.name)+'">'+pic(i)+'</span>').join("")+(itemById(x.coatId)?'<span class="t" title="Outdoor: '+esc(itemById(x.coatId).name)+'">'+pic(itemById(x.coatId))+'<span class="lab">Outdoor</span></span>':"")+'</div><span class="small">'+esc(x.why)+'</span><div><button type="button" class="btn small" data-save="'+k+'">Save this outfit</button></div></div>').join("")+
           (v.missing?'<p class="small muted" style="margin:0">Gap spotted: '+esc(String(v.missing).slice(0,200))+'</p>':"");
         out.querySelectorAll("[data-save]").forEach(b=>b.addEventListener("click",()=>{const x=outs[Number(b.dataset.save)];newOutfit({name:x.name,itemIds:x.itemIds,coatId:x.coatId,occasions:[occ],why:x.why});}));
       }catch(err){out.innerHTML='<p class="small" style="color:var(--bad)">'+esc(err&&err.code==="not_granted"?"Claude access was declined for this page.":errMsg(err))+'</p>';}
@@ -2889,7 +2894,7 @@ Outfits with it already saved (don't repeat them): ${JSON.stringify(have)}
 ${plan.length?"The gap's plan, outfits worked out for this kind of piece (start from the best of these, adapted to this exact piece; drop any it doesn't suit): "+JSON.stringify(plan)+"\n":""}${coat?`1. It is a coat or jacket: worn over an outfit to go outside, never part of one. Build up to 3 distinct, complete indoor outfits from the closet (a bottom, a top, shoes, plus a layer when it suits) that this piece would go over well. List only closet ids. Different occasions or moods where you can. Only outfits you would genuinely recommend: fewer is fine.
 2. Judge, harshly, whether it is worth buying: which seasons and outfits it covers that the coats ${who} already has don't, whether it suits the brief and palette, and the price.`:`1. Build up to 3 distinct, complete outfits that each include the new piece and pieces from the closet: a bottom, a top, shoes, plus a layer when it suits (no coats or jackets: those go on over outfits outside). Different occasions or moods where you can. Only outfits you would genuinely recommend: fewer is fine.
 2. Judge, harshly, whether it is worth buying: how many genuinely new, good outfits it enables, whether something in the closet already does its job, whether it suits the brief and palette, and the price.`} Score 1-10 (5 = only if cheap, 7 = a good buy, 9-10 rare).
-Return JSON only: {"outfits":[{"name":"2-5 words","itemIds":[${coat?'"..."':`"${i.id}","..."`}],"occasions":subset of ${JSON.stringify(OCC)},"seasons":subset of ${JSON.stringify(SEASONS)},"notes":"one styling tip"}],"worth":{"score":6,"text":"two blunt sentences"}}`;
+Return JSON only: {"outfits":[{"name":"2-5 words","itemIds":[${coat?'"..."':`"${i.id}","..."`}],"occasions":subset of ${JSON.stringify(OCC)}${occHint()},"seasons":subset of ${JSON.stringify(SEASONS)},"notes":"one styling tip"}],"worth":{"score":6,"text":"two blunt sentences"}}`;
     const v=await S.sample.json(prompt,imgs.length?{images:imgs,modelTier:"default"}:{modelTier:"default"});
     const valid=new Set(active().filter(x=>!isOut(x)).map(x=>x.id).concat(coat?[]:[i.id]));
     const outs=arr(v&&v.outfits).map(x=>({name:String((x&&x.name)||"Outfit").slice(0,60),itemIds:[...new Set((coat?[]:[i.id]).concat(arr(x&&x.itemIds)))].filter(k=>valid.has(k)),
