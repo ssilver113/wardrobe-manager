@@ -704,6 +704,7 @@ table.kv td:first-child{color:var(--muted);width:45%}
         <span class="sep" aria-hidden="true"></span>
         <details class="dd" id="dd-season"><summary class="chip">Season</summary><div class="dd-panel glass"><div class="menu" id="f-season" role="group" aria-label="Season"></div></div></details>
         <details class="dd" id="dd-occ"><summary class="chip">Occasion</summary><div class="dd-panel glass"><div class="menu" id="f-occ" role="group" aria-label="Occasion"></div></div></details>
+        <details class="dd" id="dd-form"><summary class="chip" title="How dressed up: casual, smart casual, business or formal">Dress</summary><div class="dd-panel glass"><div class="menu" id="f-form" role="group" aria-label="Dress"></div></div></details>
       </div>
       <div class="head-tools">
         <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" id="q" placeholder="Search name, brand or #id" aria-label="Search closet by name, brand, material or id number"></label>
@@ -720,6 +721,7 @@ table.kv td:first-child{color:var(--muted);width:45%}
       <div class="filters">
         <details class="dd" id="dd-oseason"><summary class="chip">Season</summary><div class="dd-panel glass"><div class="menu" id="o-season" role="group" aria-label="Season"></div></div></details>
         <details class="dd" id="dd-oocc"><summary class="chip">Occasion</summary><div class="dd-panel glass"><div class="menu" id="o-occ" role="group" aria-label="Occasion"></div></div></details>
+        <details class="dd" id="dd-oform"><summary class="chip" title="How dressed up: casual, smart casual, business or formal">Dress</summary><div class="dd-panel glass"><div class="menu" id="o-form" role="group" aria-label="Dress"></div></div></details>
         <span class="sep" aria-hidden="true"></span>
         <details class="dd" id="dd-osort"><summary class="chip">Best rated</summary><div class="dd-panel glass"><div class="menu" id="o-sort" role="group" aria-label="Sort"></div></div></details>
         <div class="vtog" id="o-view" role="group" aria-label="Layout">
@@ -892,9 +894,19 @@ const STYLE=cfgStr("style","");/* "menswear", "womenswear" or empty */
 const CUR=cfgStr("currency","€"),SHOP_REGION=cfgStr("shopRegion",""),SECOND_HAND=cfgStr("secondHand",""),DRIVE_FOLDER=cfgStr("driveFolder","wardrobe manager");
 /* "shops that deliver to EU, plus Vinted for second-hand" */
 const shopWhere=()=>(SHOP_REGION?"shops that deliver to "+SHOP_REGION:"shops")+(SECOND_HAND?", plus "+SECOND_HAND+" for second-hand":"");
-const DEFAULT_OCC=["everyday","office","smart casual","date night","formal event","travel","outdoor"];
+/* occasions = what you are doing; how dressed up it is lives in formality (the Dress filter). Changed 2026-12-09:
+   travel → everyday, office → work, date night → evening out, formal event → event, outdoor → active, smart casual → dropped
+   (a formality level, not an occasion). An old name that isn't in your own list is rewritten on load (occFix, upkeep). */
+const DEFAULT_OCC=["everyday","work","evening out","event","active"];
+const OCC_OLD={travel:"everyday",office:"work","date night":"evening out","formal event":"event",outdoor:"active","smart casual":null};
 const OCC=Array.isArray(CFG.occasions)&&CFG.occasions.filter(x=>typeof x==="string"&&x.trim()).length?CFG.occasions.filter(x=>typeof x==="string"&&x.trim()).map(x=>x.trim()):DEFAULT_OCC;
 const SEASONS=["spring","summer","autumn","winter"];
+/* an occasions list in today's names: old names map over (smart casual is dropped), duplicates go; names in OCC stay as they are */
+function occFix(l){const out=[];for(const x of arr(l)){const v=OCC.includes(x)||!(x in OCC_OLD)?x:OCC_OLD[x];if(v&&!out.includes(v))out.push(v);}return out;}
+/* the Dress filter: formality 1-2 casual, 3 smart casual, 4 business, 5 formal */
+const DRESS=[["2","Casual"],["3","Smart casual"],["4","Business"],["5","Formal"]];
+const dressOk=(f,v)=>!v||(v==="2"?(Number(f)||2)<=2:Number(f)===Number(v));
+function dressLabel(id,v){const d=$(id);if(!d)return;const s=d.querySelector("summary"),x=DRESS.find(r=>r[0]===v);s.textContent=x?x[1]:"Dress";s.classList.toggle("on",!!x);}
 /* meteorological season for today (northern hemisphere: Dec-Feb winter, Mar-May spring...): the Season filters' default */
 const NOW_SEASON=["winter","spring","summer","autumn"][Math.floor((new Date().getMonth()+1)%12/3)];
 const CATS=[["top","Tops"],["layer","Layers"],["outerwear","Outerwear"],["bottom","Bottoms"],["shoes","Shoes"]];
@@ -903,7 +915,7 @@ const FORM=["","Lounge","Casual","Smart casual","Business","Formal"];
 const PATTERNS=["solid","stripe","check","print","texture","other"];
 const SLOT={outerwear:0,layer:1,top:2,bottom:3,shoes:4,accessory:5,sport:6};
 const S={items:[],outfits:[],allItems:[],allOutfits:[],gaps:[],profile:null,ready:{items:false,outfits:false,gaps:false,profile:false},
-  db:null,assets:null,sample:null,canImg:false,filters:{q:"",cat:"all",occ:"",season:NOW_SEASON,status:"active"},
+  db:null,assets:null,sample:null,canImg:false,filters:{q:"",cat:"all",occ:"",form:"",season:NOW_SEASON,status:"active"},
   sheetFor:null};
 const $=id=>document.getElementById(id);
 const esc=v=>String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -992,6 +1004,7 @@ function applyHidden(){
   S.items=S.allItems.filter(i=>!i.deletedAt);
   S.outfits=S.allOutfits.filter(o=>!o.deletedAt&&!arr(o.itemIds).some(k=>gone.has(k)));
   /* read-only copies can't run upkeepOutfits: show an older outfit's coat as its pinned coat, the way the live app saves it */
+  if(OFF){S.items=S.items.map(i=>Object.assign({},i,{occasions:occFix(i.occasions)}));S.outfits=S.outfits.map(o=>Object.assign({},o,{occasions:occFix(o.occasions)}));}
   if(OFF)S.outfits=S.outfits.map(o=>{const c=arr(o.itemIds).filter(k=>isOut(itemById(k)));if(!c.length)return o;
     const keep=arr(o.itemIds).filter(k=>!c.includes(k));return Object.assign({},o,{itemIds:keep,coatId:o.coatId||c[0],formality:outfitFormality(keep.map(itemById).filter(Boolean))});});
 }
@@ -1083,6 +1096,7 @@ function outfitFixes(){
   for(const o of S.outfits){
     const st=ostOf(o),d={},r=arr(o.itemIds).find(k=>ret.has(k)&&!isOut(itemById(k)));
     if(o.status!==st){d.status=st;if(isFav(o))d.fav=true;}
+    {const oc=occFix(o.occasions);if(JSON.stringify(oc)!==JSON.stringify(arr(o.occasions)))d.occasions=oc;}
     /* a coat among the pieces moves out: it becomes the pinned coat (unless one is pinned already) */
     const coats=arr(o.itemIds).filter(k=>isOut(itemById(k)));
     if(coats.length){const keep=arr(o.itemIds).filter(k=>!coats.includes(k));d.itemIds=keep;
@@ -1097,14 +1111,16 @@ function outfitFixes(){
   }
   return out;
 }
+/* items: occasions in today's names */
+function itemFixes(){const out=[];for(const i of S.items){const oc=occFix(i.occasions);if(JSON.stringify(oc)!==JSON.stringify(arr(i.occasions)))out.push([i.id,{occasions:oc}]);}return out;}
 /* a fix already sent is skipped until the outfit's snapshot shows it (another collection's snapshot can arrive first) */
 const fixKey=d=>JSON.stringify(Object.keys(d).filter(k=>!/At$/.test(k)).sort().map(k=>[k,d[k]]));
 async function upkeepOutfits(){
   if(OFF||!S.db||S._oup||S._oupOff||!S.ready.items||!S.ready.outfits)return;
-  const sent=S._oupSent||(S._oupSent={}),all=outfitFixes(),ids=new Set(all.map(f=>f[0]));
+  const sent=S._oupSent||(S._oupSent={}),all=outfitFixes().map(([id,d])=>["outfits/"+id,d]).concat(itemFixes().map(([id,d])=>["items/"+id,d])),ids=new Set(all.map(f=>f[0]));
   for(const id of Object.keys(sent))if(!ids.has(id))delete sent[id];
   const fx=all.filter(([id,d])=>sent[id]!==fixKey(d));if(!fx.length)return;S._oup=true;
-  try{for(const [id,d] of fx){sent[id]=fixKey(d);await S.db.collection("outfits").doc(id).update(Object.assign(d,{updatedAt:Date.now()}));}}
+  try{for(const [id,d] of fx){sent[id]=fixKey(d);await S.db.doc(id).update(Object.assign(d,{updatedAt:Date.now()}));}}
   catch(e){S._oupOff=true;/* view-only access: the app still reads the old statuses */}
   S._oup=false;
 }
@@ -1237,7 +1253,8 @@ document.addEventListener("keydown",e=>{if(e.key!=="Escape")return;document.quer
 
 /* ---------- closet ---------- */
 const ICON={top:"👕",layer:"🧶",outerwear:"🧥",bottom:"👖",shoes:"👞",
-  everyday:"☕",office:"💼","smart casual":"👔","date night":"🍷","formal event":"🎩",travel:"✈️",outdoor:"🌲",
+  everyday:"☕",work:"💼","evening out":"🍷",event:"🎩",active:"🌲",
+  office:"💼","smart casual":"👔","date night":"🍷","formal event":"🎩",travel:"✈️",outdoor:"🌲",
   spring:"🌱",summer:"☀️",autumn:"🍂",winter:"❄️"};
 if(CFG.occasionIcons&&typeof CFG.occasionIcons==="object")for(const [k,v] of Object.entries(CFG.occasionIcons))if(typeof v==="string")ICON[k]=v;
 const ic=v=>ICON[v]?'<span class="ic" aria-hidden="true">'+ICON[v]+'</span>':"";
@@ -1268,7 +1285,9 @@ function buildFilters(){
   chipRow($("f-cat"),CATS.filter(c=>c[0]!=="outerwear").concat([["outerwear","Outdoor"]]),"All",()=>S.filters.cat==="all"?"":S.filters.cat,v=>{S.filters.cat=v||"all";renderCloset();});
   menuRow($("f-occ"),OCC.map(v=>[v,cap(v)]),"Any occasion",()=>S.filters.occ,v=>{S.filters.occ=v;renderCloset();});
   menuRow($("f-season"),SEASONS.map(v=>[v,cap(v)]),"Any season",()=>S.filters.season,v=>{S.filters.season=v;renderCloset();});
-  S.ofilters={occ:"",season:NOW_SEASON,sort:"rating",q:"",status:"active"};
+  menuRow($("f-form"),DRESS,"Any",()=>S.filters.form,v=>{S.filters.form=v;renderCloset();});
+  S.ofilters={occ:"",form:"",season:NOW_SEASON,sort:"rating",q:"",status:"active"};
+  menuRow($("o-form"),DRESS,"Any",()=>S.ofilters.form,v=>{S.ofilters.form=v;renderOutfits();});
   $("o-tabs").addEventListener("click",e=>{const b=e.target.closest("[data-st]");if(!b)return;S.ofilters.status=b.dataset.st;renderOutfits();});
   menuRow($("o-occ"),OCC.map(v=>[v,cap(v)]),"Any occasion",()=>S.ofilters.occ,v=>{S.ofilters.occ=v;renderOutfits();});
   menuRow($("o-season"),SEASONS.map(v=>[v,cap(v)]),"Any season",()=>S.ofilters.season,v=>{S.ofilters.season=v;renderOutfits();});
@@ -1286,6 +1305,7 @@ function filteredItems(){
     if(f.status!=="all"&&st!==f.status)return false;
     if(f.cat!=="all"&&i.category!==f.cat)return false;
     if(f.occ&&!arr(i.occasions).includes(f.occ))return false;
+    if(!dressOk(i.formality,f.form))return false;
     if(f.season&&!arr(i.seasons).includes(f.season))return false;
     if(f.q){const hay=[i.name,i.brand,i.subcategory,i.material,arr(i.colors).map(c=>c&&c.name).join(" "),arr(i.tags).join(" "),arr(i.details).join(" "),shopOf(i)?shopOf(i).store||storeOf(shopOf(i).url):""].join(" ").toLowerCase();if(!hay.includes(f.q))return false;}
     return true;
@@ -1305,7 +1325,7 @@ function renderCloset(){
   const co=$("closet-out"),outV=S.filters.cat==="outerwear"&&numQuery(S.filters.q)==null;co.hidden=!outV;
   if(outV){const pool=coatPool();co.textContent="Coats and jackets you put on to go outside. They aren't part of outfits: each outfit's Outdoor row suggests the ones that suit it, and you can pin one. In rotation by season: "+
     SEASONS.map(s=>cap(s)+" "+pool.filter(c=>arr(c.seasons).includes(s)).length).join(" · ")+".";}
-  ddLabel("dd-occ",S.filters.occ,"Occasion");ddLabel("dd-season",S.filters.season,"Season");
+  ddLabel("dd-occ",S.filters.occ,"Occasion");ddLabel("dd-season",S.filters.season,"Season");dressLabel("dd-form",S.filters.form);
   $("closet-empty").classList.toggle("hidden",!(S.ready.items&&S.items.length===0));
 }
 
@@ -1884,14 +1904,14 @@ const STAR_SVG='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2l2.7
 /* top-left of a card or the stage: favourite star, then the status pill */
 const corner=(x,badge)=>{const s=(isFav(x)?'<span class="badge fav" role="img" title="Favourite" aria-label="Favourite">'+STAR_SVG+'</span>':"")+(badge||"");return s?'<span class="corner">'+s+'</span>':"";};
 function renderOutfits(){
-  const of=S.ofilters||{},occ=of.occ,sea=of.season,sort=of.sort||"rating",q=of.q||"",n=numQuery(q),ost=of.status||"active";
+  const of=S.ofilters||{},occ=of.occ,form=of.form||"",sea=of.season,sort=of.sort||"rating",q=of.q||"",n=numQuery(q),ost=of.status||"active";
   $("o-tabs").innerHTML=tabsHtml(O_TABS,ost,k=>k==="all"?S.outfits.length:S.outfits.filter(o=>otabOf(o)===k).length,S.ready.outfits);
   const drafts=S.outfits.filter(o=>otabOf(o)==="draft").length,ab=$("o-approve-all");
   ab.classList.toggle("hidden",!drafts||ost!=="draft");ab.textContent="Approve all ("+drafts+")";
   const hay=o=>[o.name,o.notes,arr(o.occasions).join(" "),arr(o.itemIds).map(itemById).filter(Boolean).map(i=>i.name).join(" ")].join(" ").toLowerCase();
   /* an id search finds that outfit whatever tab or filter is on */
   let list=n!=null?S.outfits.filter(o=>numOf(o)===n):
-    S.outfits.filter(o=>(ost==="all"||otabOf(o)===ost)&&(!occ||arr(o.occasions).includes(occ))&&(!sea||arr(o.seasons).includes(sea))&&(!q||hay(o).includes(q)));
+    S.outfits.filter(o=>(ost==="all"||otabOf(o)===ost)&&(!occ||arr(o.occasions).includes(occ))&&dressOk(o.formality,form)&&(!sea||arr(o.seasons).includes(sea))&&(!q||hay(o).includes(q)));
   if(sort==="rating")list.sort((a,b)=>(b.rating||0)-(a.rating||0)||(b.createdAt||0)-(a.createdAt||0));
   if(sort==="recent")list.sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
   if(sort==="worn")list.sort((a,b)=>String(lastWorn(a)).localeCompare(String(lastWorn(b))));
@@ -1902,7 +1922,7 @@ function renderOutfits(){
   $("o-view").querySelectorAll("[data-ov]").forEach(b=>b.setAttribute("aria-pressed",String((b.dataset.ov==="preview")===!!S.opv)));
   $("outfit-grid").innerHTML=list.map(o=>{const st=otabOf(o);
     return '<button type="button" class="card" data-outfit="'+esc(o.id)+'"'+(pv&&o.id===S.osel?' aria-current="true"':"")+'>'+corner(o,OBADGE[st])+idTag(o)+boardHtml(o)+'<div class="meta"><span class="name">'+esc(o.name||"Outfit")+'</span><span class="tagline">'+esc(arr(o.occasions).join(" · ")||"no occasion")+'</span>'+(Number(o.rating)>0?'<span class="count">'+stars(o.rating)+'</span>':"")+'</div></button>';}).join("");
-  ddLabel("dd-oocc",occ,"Occasion");ddLabel("dd-oseason",sea,"Season");
+  ddLabel("dd-oocc",occ,"Occasion");ddLabel("dd-oseason",sea,"Season");dressLabel("dd-oform",form);
   ddLabel("dd-osort",sort,(SORTS.find(s=>s[0]===sort)||SORTS[0])[1],true);
   const none=S.ready.outfits&&S.outfits.length>0&&list.length===0;
   $("outfit-empty").classList.toggle("hidden",!(S.ready.outfits&&S.outfits.length===0));
