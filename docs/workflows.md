@@ -112,7 +112,8 @@ the item's or outfit's `cutReq`). "Cut out the outfit renders" means every outfi
 3. It looks at every cut-out on a dark background (hair, gaps between arms and legs, light clothes, shoes,
    laces) and skips bad ones, leaving them in `cutReq`.
 4. It uploads the good ones and inserts each right after its source: outfits get
-   `{id, kind: "cutout", src, at}` in `images`; items get the id in the same list as the source (`photoIds` or
+   `{id, kind: "cutout", src, at, floor}` in `images` (`floor` = the `floor={…}` the tool printed for it: where
+   the feet stand, so the shadow under the cut-out sits right); items get the id in the same list as the source (`photoIds` or
    `refIds`) plus `photoInfo[id] = {kind: "cutout", src}`. It removes the source from `cutReq`.
 5. It tells you which items and outfits got one, and which were skipped. A cut-out never becomes the main
    image by itself: press **Make main** on it in the app.

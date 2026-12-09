@@ -316,9 +316,9 @@ details.dd[open] > summary::after{transform:translateY(1px) rotate(-135deg)}
 .board.has-render .cell{flex-basis:100%}
 .board.has-render .cell img{object-fit:cover}
 /* a cut-out render (person without the Gemini backdrop): stands on the card like the garments on a flat-lay,
-   feet on a common floor line with a soft floor shadow under them. Here, in the panel and on the stage the shadow's centre
-   sits a little above the soles (cut-outs keep ~1% of margin under the feet), so the feet stand in it, not over it */
-.board.has-cut{position:relative;padding:0;background:radial-gradient(closest-side,var(--floor),transparent) 50% 92%/44% 5% no-repeat}
+   feet on a common floor line with a soft floor shadow under them. Here, in the panel and on the stage the shadow is
+   placed per image where the feet stand (placeFloor: --flx/--fly/--flw/--flh in px); the values here are only until then */
+.board.has-cut{position:relative;padding:0;background:radial-gradient(closest-side,var(--floor),transparent) var(--flx,50%) var(--fly,91%)/var(--flw,40%) var(--flh,5%) no-repeat}
 .board.has-cut img{position:absolute;left:0;top:7%;width:100%;height:85%;object-fit:contain;object-position:50% 100%;filter:var(--lift)}
 /* an outfit with more images (e.g. with and without the coat): stacked, one shown; hover (or press and hold) shows the next */
 .board[data-n] img{transition:opacity .22s var(--ease)}
@@ -359,7 +359,7 @@ details.dd[open] > summary::after{transform:translateY(1px) rotate(-135deg)}
 .ohero .oh-img{display:block;min-width:0;max-width:100%;max-height:min(72vh,720px);width:auto;height:auto;border-radius:18px}
 .ohero.wide .oh-img{width:100%;object-fit:contain}
 .ohero .oh-img.cut{aspect-ratio:3/4;height:min(72vh,720px);max-height:none;padding:24px 0 26px;object-fit:contain;object-position:50% 100%;
-  background:radial-gradient(closest-side,var(--floor),transparent) 50% calc(100% - 26px)/40% 20px no-repeat,var(--studio);box-shadow:inset 0 0 0 1px var(--tile-edge)}
+  background:radial-gradient(closest-side,var(--floor),transparent) var(--flx,50%) var(--fly,calc(100% - 30px))/var(--flw,40%) var(--flh,24px) no-repeat,var(--studio);box-shadow:inset 0 0 0 1px var(--tile-edge)}
 .ohero.wide .board.big{width:100%}
 .ohero.tall .board.big{flex:0 1 calc(min(72vh,720px) * var(--ar,1));min-width:0}
 .ohero .oh-items{margin:0;flex:none}
@@ -394,7 +394,7 @@ details.dd[open] > summary::after{transform:translateY(1px) rotate(-135deg)}
 .os-img{position:relative;container-type:size;min-height:0;display:grid;place-items:center;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:pan-y;border-radius:var(--r);
   background:var(--studio);box-shadow:inset 0 0 0 1px var(--tile-edge),inset 0 1px 0 var(--glass-hi)}
 .os-img > img{width:100%;height:100%;object-fit:contain}
-.os-img.cut{position:relative;background:radial-gradient(closest-side,var(--floor),transparent) 50% calc(100% - 42px)/34% 24px no-repeat,var(--studio)}
+.os-img.cut{position:relative;background:radial-gradient(closest-side,var(--floor),transparent) var(--flx,50%) var(--fly,calc(100% - 46px))/var(--flw,34%) var(--flh,26px) no-repeat,var(--studio)}
 .os-img.cut > img{position:absolute;left:0;top:36px;height:calc(100% - 80px);object-position:50% 100%;filter:var(--lift)}
 /* the flat-lay fills the stage at its own shape: as wide as the stage allows, or as tall */
 .os-img .board.big{width:min(100cqw,100cqh * var(--ar,1));padding:clamp(16px,5cqw,44px);--g:clamp(10px,2.4cqw,22px);background:none;box-shadow:none;border-radius:0}
@@ -538,11 +538,9 @@ table.kv td:first-child{color:var(--muted);width:45%}
 .csug{gap:10px;margin-top:4px}
 .chint{display:block;margin-top:2px}
 .wore{gap:12px}
-/* Save · Claude · retire/delete: rows set apart by space; the Claude row is marked by its label, the last row starts a little further down */
-.factions{display:grid;gap:14px;margin-top:10px}
+/* Save · Claude · retire/delete: one row each, a small gap between */
+.factions{display:grid;gap:10px}
 .fa-g{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
-.fa-g.ai::before{content:"Claude";flex:0 0 100%;font:600 13px/1.2 var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-top:8px}
-.fa-g.end{margin-top:12px}
 /* item and outfit panels: the actions under the image (log a wear · Approve on a draft) split by a hairline.
    Every group carries its hairline and gap on the left; the row starts 13px early and .pacts clips its left edge,
    so a group that wraps to the start of a line shows no hairline (focus rings still show on the other sides). */
@@ -1919,13 +1917,32 @@ function olderImg(o,x,n){const s=arr(o&&o.swaps),at=s.length?Number(s[s.length-1
 /* the images a card or the preview steps through: the one shown (cover) first, then the outfit's other images of the same
    kind of picture (cut-outs with a cut-out, photos and renders with those), at most 4. Crops never; an offline copy only
    the ones it has. */
+/* the floor shadow under a cut-out stands where its feet do. tools/cutout.py measures each one (images[].floor
+   {x, y, w, h}: the shadow's centre and size as fractions of the cut-out's width and height: feet apart, one in front
+   of the other); FLOOR_DEF without it. placeFloor draws it on the host's background in px, from where the image
+   actually sits in its box (object-fit contain, bottom centre): on load, on resize and when a card shows another image. */
+const FLOOR_DEF={x:.5,y:.97,w:.86,h:.045};
+const flAttr=x=>{const f=x&&x.floor,v=f&&[f.x,f.y,f.w,f.h].map(Number);return v&&v.every(n=>Number.isFinite(n)&&n>0&&n<=1.2)?' data-fl="'+v.join(" ")+'"':"";};
+const FL_HOST=".board.has-cut,.os-img.cut,img.oh-img.cut";
+function placeFloor(host){
+  const img=host.tagName==="IMG"?host:host.querySelector("img.on")||host.querySelector("img");if(!img||!img.naturalWidth)return;
+  const v=(img.dataset.fl||"").split(" ").map(Number),f=v.length===4&&v.every(Number.isFinite)?{x:v[0],y:v[1],w:v[2],h:v[3]}:FLOOR_DEF;
+  const hr=host.getBoundingClientRect(),r=img.getBoundingClientRect(),cs=getComputedStyle(img),px=k=>parseFloat(cs[k])||0;
+  const cw=r.width-px("paddingLeft")-px("paddingRight"),ch=r.height-px("paddingTop")-px("paddingBottom");if(cw<=0||ch<=0)return;
+  const ar=img.naturalWidth/img.naturalHeight,h=Math.min(ch,cw/ar),w=h*ar;
+  const left=r.left+px("paddingLeft")+(cw-w)/2-hr.left,top=r.top+px("paddingTop")+ch-h-hr.top,W=f.w*w,H=Math.max(6,f.h*h);
+  const s=host.style;s.setProperty("--flx",(left+f.x*w-W/2).toFixed(1)+"px");s.setProperty("--fly",(top+f.y*h-H/2).toFixed(1)+"px");
+  s.setProperty("--flw",W.toFixed(1)+"px");s.setProperty("--flh",H.toFixed(1)+"px");
+}
+document.addEventListener("load",e=>{const t=e.target;if(t.tagName!=="IMG")return;const h=t.closest(FL_HOST);if(h){placeFloor(h);requestAnimationFrame(()=>placeFloor(h));}},true);
+{let tm;addEventListener("resize",()=>{clearTimeout(tm);tm=setTimeout(()=>document.querySelectorAll(FL_HOST).forEach(placeFloor),100);});}
 function imgSet(o){const c=showImg(o);if(!c)return [];const cut=isCut(c);
   return [c].concat(outfitImages(o).filter(x=>x.id!==c.id&&(cut?isCut(x):x.kind==="photo"||x.kind==="render")&&(!OFF||blob(x.id)))).slice(0,4);}
 const KIND={photo:"📷 Photo",render:"✨ Render",cutout:"✂ Cut-out",crop:"Crop"};
 function boardHtml(o,big){
   const ci=showImg(o),r=ci&&ci.id;
   if(r&&!big){const set=imgSet(o),n=set.length,many=n>1?' data-n="'+n+'"':"",
-      imgs=set.map((x,k)=>'<img'+(n>1?' class="'+(k?"":"on")+'"':"")+' src="'+blob(x.id)+'" alt="'+(k?"":esc(o.name||"Outfit")+" on you")+'" loading="lazy">').join(""),
+      imgs=set.map((x,k)=>'<img'+(n>1?' class="'+(k?"":"on")+'"':"")+flAttr(x)+' src="'+blob(x.id)+'" alt="'+(k?"":esc(o.name||"Outfit")+" on you")+'" loading="lazy">').join(""),
       dots=n>1?'<span class="idots" aria-hidden="true">'+set.map((x,k)=>'<i'+(k?"":' class="on"')+'></i>').join("")+'</span>':"";
     return isCut(ci)?'<div class="board has-cut"'+many+'>'+imgs+dots+'</div>':'<div class="board has-render"'+many+'><div class="cell">'+imgs+'</div>'+dots+'</div>';}
   const items=arr(o.itemIds).map(itemById).filter(Boolean).sort((a,b)=>(SLOT[a.category]??9)-(SLOT[b.category]??9));
@@ -1986,7 +2003,7 @@ function renderStage(){
   const ci=showImg(o),c=ci&&ci.id,k=S.olist.indexOf(o.id),n=S.olist.length,sw=S.ostageId!==o.id;S.ostageId=o.id;
   const r=o.review&&o.review.summary?o.review:null,v=r&&(VERDICT[r.verdict]?r.verdict:"tweak"),stale=r&&!sameSet(r.itemIds,o.itemIds);
   const set=imgSet(o);
-  st.innerHTML='<div class="os-img'+(sw?" sw":"")+(isCut(ci)?" cut":"")+'" title="Double-click to open the outfit">'+corner(o)+(c?'<img src="'+blob(c)+'" alt="'+esc(o.name||"Outfit")+' on you">':boardHtml(o,true))+
+  st.innerHTML='<div class="os-img'+(sw?" sw":"")+(isCut(ci)?" cut":"")+'" title="Double-click to open the outfit">'+corner(o)+(c?'<img'+flAttr(ci)+' src="'+blob(c)+'" alt="'+esc(o.name||"Outfit")+' on you">':boardHtml(o,true))+
     (set.length>1?'<div class="os-dots" role="group" aria-label="Images of this outfit">'+set.map((x,k)=>'<button type="button" data-osi="'+esc(x.id)+'" aria-pressed="'+!k+'" aria-label="Image '+(k+1)+' of '+set.length+(x.coat||(x.src&&(outfitImages(o).find(y=>y.id===x.src)||{}).coat)?", with coat":"")+'"></button>').join("")+'</div>':"")+'</div>'+
     '<div class="os-cap"><div class="os-top"><div class="os-t"><h2 class="os-name">'+esc(o.name||"Outfit")+'</h2><div class="os-meta">'+
       '<span class="tagline">'+esc(arr(o.occasions).join(" · ")||"no occasion")+'</span>'+
@@ -2020,7 +2037,7 @@ function stepOutfit(d){const k=S.olist.indexOf(S.osel);if(k>=0)pickOutfit(S.olis
    hold shows the next one until you let go (that tap doesn't open the outfit) */
 (()=>{const g=$("outfit-grid");let tm=null,cur=null,held=false,hold=null;
   const show=(b,k)=>{const im=[...b.querySelectorAll("img")],d=[...b.querySelectorAll(".idots i")];if(!im.length)return;k=k%im.length;
-    im.forEach((x,j)=>x.classList.toggle("on",j===k));d.forEach((x,j)=>x.classList.toggle("on",j===k));b.dataset.k=k;};
+    im.forEach((x,j)=>x.classList.toggle("on",j===k));d.forEach((x,j)=>x.classList.toggle("on",j===k));b.dataset.k=k;if(b.classList.contains("has-cut"))placeFloor(b);};
   const stop=()=>{clearInterval(tm);tm=null;if(cur)show(cur,0);cur=null;};
   g.addEventListener("pointerover",e=>{if(e.pointerType!=="mouse")return;const b=e.target.closest(".board[data-n]");if(!b||b===cur)return;stop();cur=b;
     show(b,1);tm=setInterval(()=>show(b,(Number(b.dataset.k)||0)+1),1200);});
@@ -2037,7 +2054,9 @@ $("o-view").addEventListener("click",e=>{const b=e.target.closest("[data-ov]");i
 $("outfit-stage").addEventListener("click",e=>{
   if(S.oswiped){S.oswiped=false;return;}
   const s=e.target.closest("[data-step]");if(s){stepOutfit(Number(s.dataset.step));return;}
-  const d=e.target.closest("[data-osi]");if(d){const im=$("outfit-stage").querySelector(".os-img > img");if(im)im.src=blob(d.dataset.osi);
+  const d=e.target.closest("[data-osi]");if(d){const im=$("outfit-stage").querySelector(".os-img > img");
+    if(im){const o=S.outfits.find(x=>x.id===S.osel),x=o&&outfitImages(o).find(y=>y.id===d.dataset.osi),fl=flAttr(x);
+      if(fl)im.dataset.fl=fl.slice(10,-1);else delete im.dataset.fl;im.src=blob(d.dataset.osi);}
     $("outfit-stage").querySelectorAll("[data-osi]").forEach(b=>b.setAttribute("aria-pressed",String(b===d)));return;}
   const it=e.target.closest("[data-item]");
   if(it){const o=S.outfits.find(x=>x.id===S.osel);openItem(it.dataset.item,navFrom(it,"item"),null,{id:S.osel,items:arr(o&&o.itemIds),nav:S.olist.slice()});return;}
@@ -2222,7 +2241,7 @@ function openOutfit(id,navIds,selId){
         sug.length?"Suggested from the season, how smart it is and its warmth. Pin the one you usually wear over it.":"")+'</span>'+
       (rest.length?'<details class="w"><summary class="small">Other coats ('+rest.length+')</summary><div class="mini" style="margin-top:6px">'+rest.map(x=>coatBtn(x,false)).join("")+'</div></details>':"");};
   const heroHtml=()=>{const ci=showImg(cur()),c=ci&&ci.id,its=pieces();
-    if(c)return '<div class="ohero tall"><img class="oh-img'+(isCut(ci)?" cut":"")+'" src="'+blob(c)+'" alt="'+esc(o.name)+' on you">'+thumbs(its)+'</div>';
+    if(c)return '<div class="ohero tall"><img class="oh-img'+(isCut(ci)?" cut":"")+'"'+flAttr(ci)+' src="'+blob(c)+'" alt="'+esc(o.name)+' on you">'+thumbs(its)+'</div>';
     return '<div class="ohero '+(boardAr(its.length)>1?"wide":"tall")+'">'+boardHtml(cur(),true)+thumbs(its)+'</div>';};
   /* a photo's shape is known once it loads */
   const fitHero=()=>{const h=$("sheet-body").querySelector("#o-hero .ohero"),im=h&&h.querySelector(".oh-img");if(!im)return;

@@ -63,7 +63,7 @@ first; else the shop photos; else the main image (`bestPhotos` in `index.html`).
 | `occasions`, `seasons`, `notes`, `wears` | As on items. |
 | `retiredBy`, `prevStatus` | Retired because that item was retired; restoring the item puts it back to `prevStatus`, and so does replacing it (see `swaps`). Retired by hand: `retiredBy: null`. |
 | `swaps` | `[{at, from, to}]` (item ids, newest last): pieces swapped in by **Replace**. Photos and renders from before the latest swap are badged Older in the gallery (they show the old piece); they stay, including as the cover. **Undo the last swap** in the outfit panel puts `from` back. |
-| `images` | `[{id, kind, at, src?, box?, coat?}]`, kind `photo` (you wearing it), `render`, `crop`, `cutout`. `coat: true` = you wear a coat over the outfit in it (badged 🧥 in the gallery, set with **Shows a coat**); its crops and cut-outs count as with coat too. |
+| `images` | `[{id, kind, at, src?, box?, coat?, floor?}]`, kind `photo` (you wearing it), `render`, `crop`, `cutout`. `coat: true` = you wear a coat over the outfit in it (badged 🧥 in the gallery, set with **Shows a coat**); its crops and cut-outs count as with coat too. `floor: {x, y, w, h}` on a cut-out = where its floor shadow goes (centre and size as fractions of the cut-out's width and height), measured from the feet by `tools/cutout.py`; without it the app uses a default. |
 | `cover` | The image id shown on the card, or `"board"` for the flat-lay. |
 | `cutReq` | Images waiting for a background removal. |
 | `review` | The latest **Ask review**: `{at, score 1-10, verdict wear/tweak/rethink, summary, lenses: {brief, taste, outside, fit}, weaknesses, fixes, drift, itemIds, photos, renders}`. Stale once `itemIds` change. |

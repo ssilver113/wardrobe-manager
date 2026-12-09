@@ -8,12 +8,17 @@
 
 Writes <name>-cutout.webp next to each image (or into --out): lossy WebP with alpha, cropped to the person with a
 small margin above and at the sides and a tight one under the feet, so every cut-out stands on the same floor line.
-The app draws it on the card with a soft floor shadow.
+
+Each output line ends with floor={"x":…,"y":…,"w":…,"h":…}: where the app draws the soft floor shadow under this
+cut-out (centre and size as fractions of the cut-out's width and height), measured from the feet: their span, and how
+far one stands in front of the other. Store it on the outfit image as `floor`. --floor-only measures existing
+cut-outs without cutting anything (no model needed).
 
 The model (BiRefNet, about 1 GB) downloads on first use into C:/scripts/wardrobe-cutout/models on Windows
 (~/.cache/wardrobe-cutout/models elsewhere), or into U2NET_HOME when that is set. Runs on the CPU, ~15 s per image.
 """
 import argparse
+import json
 import os
 import sys
 import time
@@ -28,6 +33,48 @@ def model_home() -> Path:
     return base / "wardrobe-cutout" / "models"
 
 
+def floor_of(cut):
+    """Where the feet stand, as the floor shadow's centre and size in fractions of the image, or None.
+
+    The feet are the bottom 6% of the figure. The widest empty gap between them splits them into two feet; each one's
+    lowest pixel is its sole. The shadow sits a little above the soles (the feet stand in it, it shows around them),
+    spans the feet plus a margin, and gets taller when one foot stands in front of the other."""
+    from PIL import Image
+
+    w_, h_ = cut.size
+    m = cut.getchannel("A").point(lambda v: 255 if v > 128 else 0)
+    box = m.getbbox()
+    if not box:
+        return None
+    x0, y0, x1, y1 = box
+    fig = y1 - y0
+    band = m.crop((0, y1 - max(4, int(0.06 * fig)), w_, y1))
+    occ = list(band.resize((w_, 1), Image.BOX).tobytes())
+    cols = [i for i, v in enumerate(occ) if v > 8]
+    if not cols:
+        return None
+    fx0, fx1 = cols[0], cols[-1] + 1
+    gap, run = None, None
+    for i in range(fx0, fx1 + 1):
+        empty = i < fx1 and occ[i] <= 8
+        if empty and run is None:
+            run = i
+        elif not empty and run is not None:
+            if gap is None or i - run > gap[1] - gap[0]:
+                gap = (run, i)
+            run = None
+    feet = [(fx0, gap[0]), (gap[1], fx1)] if gap else [(fx0, fx1)]
+    soles = []
+    for a, b in feet:
+        bb = m.crop((a, y0, b, y1)).getbbox()
+        soles.append(y0 + bb[3] if bb else y1)
+    lo, hi = max(soles), min(soles)
+    cy = (lo + hi) / 2 - 0.02 * fig
+    sh = 0.045 * fig + 0.6 * (lo - hi)
+    sw = min(w_, max(0.3 * w_, 1.45 * (fx1 - fx0)))
+    return {"x": round((fx0 + fx1) / 2 / w_, 4), "y": round(cy / h_, 4), "w": round(sw / w_, 4), "h": round(sh / h_, 4)}
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("images", nargs="+", type=Path)
@@ -35,7 +82,15 @@ def main() -> int:
     ap.add_argument("--height", type=int, default=1600, help="height of the saved cut-out in px (default 1600)")
     ap.add_argument("--model", default="birefnet-general", help="rembg model (default birefnet-general)")
     ap.add_argument("--quality", type=int, default=90, help="WebP quality (default 90)")
+    ap.add_argument("--floor-only", action="store_true", help="only measure the floor shadow of existing cut-outs")
     a = ap.parse_args()
+
+    if a.floor_only:
+        from PIL import Image
+
+        for src in a.images:
+            print(f"{src} floor={json.dumps(floor_of(Image.open(src).convert('RGBA')))}", flush=True)
+        return 0
 
     os.environ["U2NET_HOME"] = str(model_home())
     from PIL import Image  # imported late so --help is instant
@@ -60,7 +115,8 @@ def main() -> int:
             out_dir.mkdir(parents=True, exist_ok=True)
             dst = out_dir / f"{src.stem}-cutout.webp"
             cut.save(dst, "WEBP", quality=a.quality, alpha_quality=100, method=6)
-            print(f"{src} -> {dst} {cut.width}x{cut.height} {time.time() - t:.1f}s", flush=True)
+            fl = json.dumps(floor_of(cut))
+            print(f"{src} -> {dst} {cut.width}x{cut.height} {time.time() - t:.1f}s floor={fl}", flush=True)
         except Exception as e:  # keep going with the rest
             failed += 1
             print(f"{src}: FAILED {e}", file=sys.stderr, flush=True)
