@@ -1259,12 +1259,10 @@ const STATUS_TABS=[["active","In rotation"],["draft","Needs review"],["wishlist"
 const O_TABS=[["active","In rotation"],["draft","Needs review"],["potential","Potential"],["retired","Retired"],["all","All"]];
 function tabsHtml(tabs,cur,n,ready){return tabs.map(([k,l])=>'<button type="button" role="tab" data-st="'+k+'" aria-selected="'+(cur===k)+'">'+l+(ready?'<span class="n">'+n(k)+'</span>':"")+'</button>').join("");}
 function renderStatusTabs(){
-  /* the counts follow the side you are on: Outdoor counts coats, everything else counts the clothes you wear indoors */
-  const out=S.filters.cat==="outerwear",side=S.items.filter(i=>isOut(i)===out);
-  $("f-status").innerHTML=tabsHtml(STATUS_TABS,S.filters.status,k=>k==="all"?side.length:side.filter(i=>(i.status||"active")===k).length,S.ready.items);
+  $("f-status").innerHTML=tabsHtml(STATUS_TABS,S.filters.status,k=>k==="all"?S.items.length:S.items.filter(i=>(i.status||"active")===k).length,S.ready.items);
 }
 function buildFilters(){
-  /* All = the clothes you wear indoors; coats and jackets sit apart under Outdoor (last chip) */
+  /* coats and jackets: last chip, Outdoor (All shows everything) */
   chipRow($("f-cat"),CATS.filter(c=>c[0]!=="outerwear").concat([["outerwear","Outdoor"]]),"All",()=>S.filters.cat==="all"?"":S.filters.cat,v=>{S.filters.cat=v||"all";renderCloset();});
   menuRow($("f-occ"),OCC.map(v=>[v,cap(v)]),"Any occasion",()=>S.filters.occ,v=>{S.filters.occ=v;renderCloset();});
   menuRow($("f-season"),SEASONS.map(v=>[v,cap(v)]),"Any season",()=>S.filters.season,v=>{S.filters.season=v;renderCloset();});
@@ -1285,7 +1283,6 @@ function filteredItems(){
     const st=i.status||"active";
     if(f.status!=="all"&&st!==f.status)return false;
     if(f.cat!=="all"&&i.category!==f.cat)return false;
-    if(f.cat==="all"&&!f.q&&isOut(i))return false;
     if(f.occ&&!arr(i.occasions).includes(f.occ))return false;
     if(f.season&&!arr(i.seasons).includes(f.season))return false;
     if(f.q){const hay=[i.name,i.brand,i.subcategory,i.material,arr(i.colors).map(c=>c&&c.name).join(" "),arr(i.tags).join(" "),arr(i.details).join(" "),shopOf(i)?shopOf(i).store||storeOf(shopOf(i).url):""].join(" ").toLowerCase();if(!hay.includes(f.q))return false;}
@@ -1304,7 +1301,7 @@ function renderCloset(){
     return '<button type="button" class="card" data-item="'+esc(i.id)+'"><div class="ph">'+corner(i,badge)+idTag(i)+pic(i)+'</div><div class="meta"><span class="name">'+esc(i.name||"Untitled")+'</span><span class="sub">'+cdots(i)+'<span>'+esc(sub)+'</span></span></div></button>';
   }).join("");
   const co=$("closet-out"),outV=S.filters.cat==="outerwear"&&numQuery(S.filters.q)==null;co.hidden=!outV;
-  if(outV){const pool=coatPool();co.textContent="Coats and jackets you put on to go outside, kept apart from your clothes. Each outfit's Outdoor row suggests the ones that suit it, and you can pin one. In rotation by season: "+
+  if(outV){const pool=coatPool();co.textContent="Coats and jackets you put on to go outside. They aren't part of outfits: each outfit's Outdoor row suggests the ones that suit it, and you can pin one. In rotation by season: "+
     SEASONS.map(s=>cap(s)+" "+pool.filter(c=>arr(c.seasons).includes(s)).length).join(" · ")+".";}
   ddLabel("dd-occ",S.filters.occ,"Occasion");ddLabel("dd-season",S.filters.season,"Season");
   $("closet-empty").classList.toggle("hidden",!(S.ready.items&&S.items.length===0));

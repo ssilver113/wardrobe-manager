@@ -18,7 +18,7 @@ Images are stored by asset id; the page shows one at `/_blob/<id>` (offline: the
 | Field | Meaning |
 | --- | --- |
 | `num` | The number you see and search (`#012`). Never reused, even after a delete. |
-| `name`, `category`, `subcategory` | `category` is one of `top`, `layer`, `outerwear`, `bottom`, `shoes`. `outerwear` = coats and jackets you put on to go outside: the closet shows them apart (the **Outdoor** chip, not under All) and they are never an outfit's pieces (see `coatId`). |
+| `name`, `category`, `subcategory` | `category` is one of `top`, `layer`, `outerwear`, `bottom`, `shoes`. `outerwear` = coats and jackets you put on to go outside: the closet lists them under All and under their own **Outdoor** chip, and they are never an outfit's pieces (see `coatId`). |
 | `brand`, `size`, `material`, `fit`, `pattern` | `pattern`: `solid`, `stripe`, `check`, `print`, `texture`, `other`. |
 | `colors` | `[{name, hex}]`, primary first, at most two. |
 | `formality`, `warmth` | 1-5. Formality: Lounge, Casual, Smart casual, Business, Formal. |
