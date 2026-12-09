@@ -61,7 +61,7 @@ first; else the shop photos; else the main image (`bestPhotos` in `index.html`).
 | `fav`, `rating` | Favourite (the star beside the name in the outfit panel); 0-5. |
 | `occasions`, `seasons`, `notes`, `wears` | As on items. |
 | `retiredBy`, `prevStatus` | Retired because that item was retired; restoring the item puts it back to `prevStatus`. Retired by hand: `retiredBy: null`. |
-| `images` | `[{id, kind, at, src?, box?}]`, kind `photo` (you wearing it), `render`, `crop`, `cutout`. |
+| `images` | `[{id, kind, at, src?, box?, coat?}]`, kind `photo` (you wearing it), `render`, `crop`, `cutout`. `coat: true` = you wear a coat over the outfit in it (badged 🧥 in the gallery, set with **Shows a coat**); its crops and cut-outs count as with coat too. |
 | `cover` | The image id shown on the card, or `"board"` for the flat-lay. |
 | `cutReq` | Images waiting for a background removal. |
 | `review` | The latest **Ask review**: `{at, score 1-10, verdict wear/tweak/rethink, summary, lenses: {brief, taste, outside, fit}, weaknesses, fixes, drift, itemIds, photos, renders}`. Stale once `itemIds` change. |

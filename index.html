@@ -333,6 +333,8 @@ details.dd[open] > summary::after{transform:translateY(1px) rotate(-135deg)}
 .mini.gal .t .flat-t img{object-fit:contain}
 .gal .t .kb{position:absolute;top:4px;left:4px;max-width:calc(100% - 8px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 9px/1.5 Geist,system-ui,sans-serif;padding:0 5px;border-radius:6px;background:var(--solid);color:var(--ink);box-shadow:0 0 0 1px var(--line)}
 /* waiting for a background removal by Claude */
+.gal .t .cb{position:absolute;top:4px;right:4px;font:600 10px/1.5 Geist,system-ui,sans-serif;padding:0 3px;border-radius:6px;background:var(--solid);color:var(--ink);box-shadow:0 0 0 1px var(--line)}
+.gal .t:has(.cb) .kb{max-width:calc(100% - 30px)}
 .gal .t .qb{position:absolute;right:4px;bottom:4px;font:600 9px/1.5 Geist,system-ui,sans-serif;padding:0 5px;border-radius:6px;background:var(--ink);color:var(--bg)}
 .nofile{padding:0 4px;font:500 11px/1.3 var(--body);color:var(--muted);text-align:center}
 .mini.gal .t .nofile{width:72px}
@@ -1561,12 +1563,12 @@ function mountGallery(box,cfg){
   const draw=()=>{
     const L=cfg.list(),m=cfg.main();if(sel&&!L.some(e=>e.id===sel))sel=null;
     strip.innerHTML=L.map((e,k)=>'<button type="button" role="listitem" class="t'+(e.id===m?" on":"")+(e.id===sel?" sel":"")+'" data-g="'+esc(e.id)+'" aria-pressed="'+(e.id===sel)+'" title="'+esc((e.kind||"Photo")+(e.id===m?" · main image":"")+(e.req?" · waiting for a background removal":"")+". Tap to preview")+'">'+vis(e)+
-      (e.id===m?'<span class="lab">Main</span>':e.kind?'<span class="kb">'+esc(e.kind)+'</span>':"")+(e.req?'<span class="qb" title="'+esc(CUT_TIP)+'">✂ Waiting</span>':"")+'</button>').join("")||'<span class="small muted">No images yet.</span>';
+      (e.id===m?'<span class="lab">Main</span>':e.kind?'<span class="kb">'+esc(e.kind)+'</span>':"")+(e.coat?'<span class="cb" role="img" title="With coat: you are wearing a coat in it" aria-label="With coat">🧥</span>':"")+(e.req?'<span class="qb" title="'+esc(CUT_TIP)+'">✂ Waiting</span>':"")+'</button>').join("")||'<span class="small muted">No images yet.</span>';
     const nq=L.filter(x=>x.req).length;gn.hidden=!nq;gn.textContent=cutNote(nq);gn.title=nq?CUT_TIP:"";
     const e=sel&&L.find(x=>x.id===sel);pv.hidden=!e;
     if(!e){shown=null;return;}
     if(shown!==e.id){pvImg.innerHTML=e.pv||vis(e);shown=e.id;}
-    pv.querySelector(".pv-k").textContent=[e.kind||"Photo",e.id===m?"main image":"",e.req?"waiting for a background removal":""].filter(Boolean).join(" · ");
+    pv.querySelector(".pv-k").textContent=[e.kind||"Photo",e.coat?"with coat":"",e.id===m?"main image":"",e.req?"waiting for a background removal":""].filter(Boolean).join(" · ");
     pv.querySelector(".pv-acts").innerHTML=cfg.acts(e,e.id===m).map(a=>'<button type="button" class="btn small'+(a.danger?" danger":"")+'" data-act="'+a.act+'"'+(a.title?' title="'+esc(a.title)+'"':"")+(a.off?" disabled":"")+'>'+esc(a.label)+'</button>').join("");
   };
   strip.addEventListener("click",ev=>{const b=ev.target.closest("[data-g]");if(!b)return;sel=sel===b.dataset.g?null:b.dataset.g;draw();
@@ -2266,18 +2268,22 @@ function openOutfit(id,navIds,selId){
       }catch(err){toast(errMsg(err));}
     });
     const imgOf=k=>st.images.find(x=>x.id===k),cutsOf=k=>st.images.filter(x=>isCut(x)&&x.src===k).map(x=>x.id);
+    /* coat: true marks a photo or render that shows you in a coat (not one of the pieces); its crops and cut-outs follow it */
+    const hasCoat=(x,n)=>!!x&&(x.coat||(n<4&&x.src&&hasCoat(imgOf(x.src),n+1)));
     const gal=mountGallery(root.querySelector("#o-imgs"),{
-      list:()=>st.images.map(x=>({id:x.id,kind:KIND[x.kind]||"Image",img:blob(x.id),req:st.cutReq.includes(x.id)})).concat([{id:"board",kind:"Flat-lay",html:'<span class="flat-t">'+pieces().slice(0,4).map(pic).join("")+'</span>',pv:boardHtml(cur(),true)}]),
+      list:()=>st.images.map(x=>({id:x.id,kind:KIND[x.kind]||"Image",img:blob(x.id),req:st.cutReq.includes(x.id),coat:hasCoat(x,0)})).concat([{id:"board",kind:"Flat-lay",html:'<span class="flat-t">'+pieces().slice(0,4).map(pic).join("")+'</span>',pv:boardHtml(cur(),true)}]),
       main:()=>cov()||"board",
       /* crop and background removal: your photos, renders and their crops; never the flat-lay or a cut-out */
       acts:(e,isMain)=>{const x=imgOf(e.id),own=!!x&&!isCut(x);
         return (own&&(OFF||S.assets)?[{act:"crop",label:"Crop",title:"Cut a tighter crop of this image. It is added as a new image; if this one is the main image, the crop takes its place."}]:[])
         .concat(own?cutActs(e,e.req,cutsOf(e.id).length>0):[])
+        .concat(x&&!x.src?[{act:"coat",label:x.coat?"No coat in it":"Shows a coat",title:x.coat?"Unmark it: you aren't wearing a coat in this image":"Mark it: you are wearing a coat over the outfit in this image (badged With coat, with its crops and cut-outs)"}]:[])
         .concat([{act:"main",label:isMain?"Main image":"Make main",title:e.id==="board"?"Show the flat-lay of the pieces for this outfit instead of a photo":"Show this image for the outfit on its card and at the top of this panel",off:isMain}])
         .concat(e.id==="board"?[]:[{act:"rm",label:"Remove",title:"Take this image off the outfit, with any cut-out made from it. Press twice to confirm.",danger:true}]);},
       onAct:async(act,e,b)=>{
         if(act==="crop"){if(S.sheetDirty&&S.sheetDirty()){toast("Save or undo your edits first: cropping opens another screen.");return;}await q;Object.assign(o,{images:st.images,cover:st.cover,cutReq:st.cutReq});/* the crop screen reads o; the snapshot may not have landed yet */openCrop(id,e.id,"outfit");return;}
         if(act==="main"){await save({cover:e.id},"Main image changed.");return;}
+        if(act==="coat"){const on=!(imgOf(e.id)||{}).coat;await save({images:st.images.map(x=>x.id===e.id?Object.assign({},x,{coat:on}):x)},on?"Marked: shows a coat.":"Unmarked.");return;}
         if(act==="cut"){await save({cutReq:st.cutReq.concat(e.id)},'Marked for background removal. Say "process cut-outs" to Claude in Claude Code.');return;}
         if(act==="uncut"){await save({cutReq:st.cutReq.filter(k=>k!==e.id)},"Background removal cancelled.");return;}
         /* an image's cut-outs go with it */
