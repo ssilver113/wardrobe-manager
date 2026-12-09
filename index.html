@@ -319,6 +319,13 @@ details.dd[open] > summary::after{transform:translateY(1px) rotate(-135deg)}
    feet on a common floor line with a soft floor shadow under them */
 .board.has-cut{position:relative;padding:0;background:radial-gradient(closest-side,var(--floor),transparent) 50% 94%/46% 6% no-repeat}
 .board.has-cut img{position:absolute;left:0;top:7%;width:100%;height:85%;object-fit:contain;object-position:50% 100%;filter:var(--lift)}
+/* an outfit with more images (e.g. with and without the coat): stacked, one shown; hover (or press and hold) shows the next */
+.board[data-n] img{transition:opacity .22s var(--ease)}
+.board[data-n] img:not(.on){opacity:0}
+.ogrid .card img{-webkit-touch-callout:none}
+.idots{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);display:flex;gap:4px;pointer-events:none}
+.idots i{width:5px;height:5px;border-radius:50%;background:color-mix(in oklch,var(--ink) 25%,transparent);transition:background-color .22s}
+.idots i.on{background:var(--ink)}
 /* image gallery in item and outfit panels: thumbnails, preview above them, per-image actions */
 .imgs{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
 /* thumbnails fill their tile; the ring sits on an overlay so the image can't cover it and the scroll box can't clip it.
@@ -393,6 +400,10 @@ details.dd[open] > summary::after{transform:translateY(1px) rotate(-135deg)}
 .os-img .board.big{width:min(100cqw,100cqh * var(--ar,1));padding:clamp(16px,5cqw,44px);--g:clamp(10px,2.4cqw,22px);background:none;box-shadow:none;border-radius:0}
 .os-img .board.big .cell img{filter:drop-shadow(0 14px 22px rgba(0,0,0,.16))}
 .os-img.sw > *{animation:os-in .34s var(--ease)}
+.os-dots{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);display:flex;gap:2px;z-index:2}
+.os-dots button{width:22px;height:22px;border:0;padding:0;background:none;cursor:pointer;display:grid;place-items:center}
+.os-dots button::before{content:"";width:7px;height:7px;border-radius:50%;background:color-mix(in oklch,var(--ink) 25%,transparent);transition:background-color .2s}
+.os-dots button[aria-pressed="true"]::before{background:var(--ink)}
 @keyframes os-in{from{opacity:.2;transform:scale(.985)}}
 .os-cap{display:grid;gap:12px;min-width:0}
 .os-top{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
@@ -1880,11 +1891,18 @@ function coverOf(o){const c=coverImg(o);return c?c.id:null;}
    outfit's images, else the flat-lay (null). Only for drawing: the Main label and every write go by coverOf. */
 function showImg(o){const c=coverImg(o);return !OFF||!c||blob(c.id)?c:outfitImages(o).find(x=>blob(x.id))||null;}
 const isCut=x=>!!x&&x.kind==="cutout";
+/* the images a card or the preview steps through: the one shown (cover) first, then the outfit's other images of the same
+   kind of picture (cut-outs with a cut-out, photos and renders with those), at most 4. Crops never; an offline copy only
+   the ones it has. */
+function imgSet(o){const c=showImg(o);if(!c)return [];const cut=isCut(c);
+  return [c].concat(outfitImages(o).filter(x=>x.id!==c.id&&(cut?isCut(x):x.kind==="photo"||x.kind==="render")&&(!OFF||blob(x.id)))).slice(0,4);}
 const KIND={photo:"📷 Photo",render:"✨ Render",cutout:"✂ Cut-out",crop:"Crop"};
 function boardHtml(o,big){
   const ci=showImg(o),r=ci&&ci.id;
-  if(r&&!big)return isCut(ci)?'<div class="board has-cut"><img src="'+blob(r)+'" alt="'+esc(o.name||"Outfit")+' on you" loading="lazy"></div>':
-    '<div class="board has-render"><div class="cell"><img src="'+blob(r)+'" alt="'+esc(o.name||"Outfit")+' on you" loading="lazy"></div></div>';
+  if(r&&!big){const set=imgSet(o),n=set.length,many=n>1?' data-n="'+n+'"':"",
+      imgs=set.map((x,k)=>'<img'+(n>1?' class="'+(k?"":"on")+'"':"")+' src="'+blob(x.id)+'" alt="'+(k?"":esc(o.name||"Outfit")+" on you")+'" loading="lazy">').join(""),
+      dots=n>1?'<span class="idots" aria-hidden="true">'+set.map((x,k)=>'<i'+(k?"":' class="on"')+'></i>').join("")+'</span>':"";
+    return isCut(ci)?'<div class="board has-cut"'+many+'>'+imgs+dots+'</div>':'<div class="board has-render"'+many+'><div class="cell">'+imgs+'</div>'+dots+'</div>';}
   const items=arr(o.itemIds).map(itemById).filter(Boolean).sort((a,b)=>(SLOT[a.category]??9)-(SLOT[b.category]??9));
   const cls="board"+(big?" big":""),ar=big?' style="--ar:'+boardAr(items.length).toFixed(3)+'"':"";
   if(!items.length)return '<div class="'+cls+'"'+ar+'><div class="cell wide small muted">Items missing</div></div>';
@@ -1942,7 +1960,9 @@ function renderStage(){
   const items=arr(o.itemIds).map(itemById).filter(Boolean).sort((a,b)=>(SLOT[a.category]??9)-(SLOT[b.category]??9));
   const ci=showImg(o),c=ci&&ci.id,k=S.olist.indexOf(o.id),n=S.olist.length,sw=S.ostageId!==o.id;S.ostageId=o.id;
   const r=o.review&&o.review.summary?o.review:null,v=r&&(VERDICT[r.verdict]?r.verdict:"tweak"),stale=r&&!sameSet(r.itemIds,o.itemIds);
-  st.innerHTML='<div class="os-img'+(sw?" sw":"")+(isCut(ci)?" cut":"")+'" title="Double-click to open the outfit">'+corner(o)+(c?'<img src="'+blob(c)+'" alt="'+esc(o.name||"Outfit")+' on you">':boardHtml(o,true))+'</div>'+
+  const set=imgSet(o);
+  st.innerHTML='<div class="os-img'+(sw?" sw":"")+(isCut(ci)?" cut":"")+'" title="Double-click to open the outfit">'+corner(o)+(c?'<img src="'+blob(c)+'" alt="'+esc(o.name||"Outfit")+' on you">':boardHtml(o,true))+
+    (set.length>1?'<div class="os-dots" role="group" aria-label="Images of this outfit">'+set.map((x,k)=>'<button type="button" data-osi="'+esc(x.id)+'" aria-pressed="'+!k+'" aria-label="Image '+(k+1)+' of '+set.length+(x.coat||(x.src&&(outfitImages(o).find(y=>y.id===x.src)||{}).coat)?", with coat":"")+'"></button>').join("")+'</div>':"")+'</div>'+
     '<div class="os-cap"><div class="os-top"><div class="os-t"><h2 class="os-name">'+esc(o.name||"Outfit")+'</h2><div class="os-meta">'+
       '<span class="tagline">'+esc(arr(o.occasions).join(" · ")||"no occasion")+'</span>'+
       (Number(o.rating)>0?'<span class="count">'+stars(o.rating)+'</span>':"")+
@@ -1971,17 +1991,35 @@ function pickOutfit(id){
   else card.scrollIntoView({block:"nearest",behavior:"smooth"});
 }
 function stepOutfit(d){const k=S.olist.indexOf(S.osel);if(k>=0)pickOutfit(S.olist[k+d]);}
+/* cards with more than one image: hover (mouse) shows the next one, then steps every 1.2 s; on a touch screen, press and
+   hold shows the next one until you let go (that tap doesn't open the outfit) */
+(()=>{const g=$("outfit-grid");let tm=null,cur=null,held=false,hold=null;
+  const show=(b,k)=>{const im=[...b.querySelectorAll("img")],d=[...b.querySelectorAll(".idots i")];if(!im.length)return;k=k%im.length;
+    im.forEach((x,j)=>x.classList.toggle("on",j===k));d.forEach((x,j)=>x.classList.toggle("on",j===k));b.dataset.k=k;};
+  const stop=()=>{clearInterval(tm);tm=null;if(cur)show(cur,0);cur=null;};
+  g.addEventListener("pointerover",e=>{if(e.pointerType!=="mouse")return;const b=e.target.closest(".board[data-n]");if(!b||b===cur)return;stop();cur=b;
+    show(b,1);tm=setInterval(()=>show(b,(Number(b.dataset.k)||0)+1),1200);});
+  g.addEventListener("pointerout",e=>{if(!cur||e.pointerType!=="mouse")return;if(e.relatedTarget&&cur.contains(e.relatedTarget))return;stop();});
+  g.addEventListener("touchstart",e=>{const b=e.target.closest(".board[data-n]");held=false;clearTimeout(hold);if(!b)return;
+    hold=setTimeout(()=>{held=true;cur=b;show(b,1);},320);},{passive:true});
+  const up=()=>{clearTimeout(hold);if(held&&cur){show(cur,0);cur=null;}};
+  g.addEventListener("touchend",up);g.addEventListener("touchcancel",up);g.addEventListener("touchmove",()=>clearTimeout(hold),{passive:true});
+  g.addEventListener("click",e=>{if(held){held=false;e.preventDefault();e.stopImmediatePropagation();}},true);
+  g.addEventListener("contextmenu",e=>{if(e.target.closest(".board[data-n]"))e.preventDefault();});
+})();
 $("o-view").addEventListener("click",e=>{const b=e.target.closest("[data-ov]");if(!b)return;
   S.opv=b.dataset.ov==="preview";try{localStorage.setItem(OV_KEY,S.opv?"preview":"grid");}catch(x){}renderOutfits();});
 $("outfit-stage").addEventListener("click",e=>{
   if(S.oswiped){S.oswiped=false;return;}
   const s=e.target.closest("[data-step]");if(s){stepOutfit(Number(s.dataset.step));return;}
+  const d=e.target.closest("[data-osi]");if(d){const im=$("outfit-stage").querySelector(".os-img > img");if(im)im.src=blob(d.dataset.osi);
+    $("outfit-stage").querySelectorAll("[data-osi]").forEach(b=>b.setAttribute("aria-pressed",String(b===d)));return;}
   const it=e.target.closest("[data-item]");
   if(it){const o=S.outfits.find(x=>x.id===S.osel);openItem(it.dataset.item,navFrom(it,"item"),null,{id:S.osel,items:arr(o&&o.itemIds),nav:S.olist.slice()});return;}
   if(e.target.closest("[data-open]"))openOutfit(S.osel,S.olist.slice());
 });
 /* the stage image opens the outfit only on a double click (double tap); a single click does nothing */
-$("outfit-stage").addEventListener("dblclick",e=>{if(e.target.closest(".os-img")){window.getSelection&&window.getSelection().removeAllRanges();openOutfit(S.osel,S.olist.slice());}});
+$("outfit-stage").addEventListener("dblclick",e=>{if(e.target.closest(".os-img")&&!e.target.closest("[data-osi]")){window.getSelection&&window.getSelection().removeAllRanges();openOutfit(S.osel,S.olist.slice());}});
 /* phone: swipe the stage sideways for the next / previous outfit */
 (()=>{let x0=null,y0=0;const st=$("outfit-stage");
   st.addEventListener("touchstart",e=>{if(!e.target.closest(".os-img")||e.touches.length!==1){x0=null;return;}x0=e.touches[0].clientX;y0=e.touches[0].clientY;},{passive:true});
