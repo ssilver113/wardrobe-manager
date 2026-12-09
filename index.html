@@ -27,7 +27,7 @@ try{var t=localStorage.getItem("wardrobe-theme");if(t==="light"||t==="dark")docu
   --accent:#1f2a3a;--accent-ink:#ffffff;--chip:rgba(255,255,255,.62);
   --good:#2f7a4d;--warn:#9a5d14;--bad:#a63a32;
   --board:rgba(255,255,255,.42);--studio:rgba(255,255,255,.5);
-  --floor:rgba(40,30,20,.2);--lift:drop-shadow(0 10px 14px rgba(0,0,0,.14));
+  --floor:rgba(40,30,20,.2);--lift:drop-shadow(0 3px 6px rgba(0,0,0,.12));
   --glass:rgba(250,249,247,.5);--glass-edge:rgba(255,255,255,.72);--glass-hi:rgba(255,255,255,.85);
   --sheet:rgba(246,245,242,.86);
   --shadow:0 14px 34px -18px rgba(30,30,50,.35);--scrim:rgba(30,30,40,.18);
@@ -41,7 +41,7 @@ try{var t=localStorage.getItem("wardrobe-theme");if(t==="light"||t==="dark")docu
     --accent:#dfe6f1;--accent-ink:#11151b;--chip:rgba(255,255,255,.07);
     --good:#6cc28e;--warn:#e0a85a;--bad:#e8857c;
     --board:rgba(255,255,255,.05);--studio:rgba(255,255,255,.055);
-    --floor:rgba(0,0,0,.55);--lift:drop-shadow(0 10px 16px rgba(0,0,0,.5));
+    --floor:rgba(0,0,0,.55);--lift:drop-shadow(0 3px 8px rgba(0,0,0,.42));
     --glass:rgba(20,22,28,.5);--glass-edge:rgba(255,255,255,.1);--glass-hi:rgba(255,255,255,.07);
     --sheet:rgba(18,20,25,.88);
     --shadow:0 18px 36px -18px rgba(0,0,0,.8);--scrim:rgba(0,0,0,.42);
@@ -55,7 +55,7 @@ try{var t=localStorage.getItem("wardrobe-theme");if(t==="light"||t==="dark")docu
   --accent:#dfe6f1;--accent-ink:#11151b;--chip:rgba(255,255,255,.07);
   --good:#6cc28e;--warn:#e0a85a;--bad:#e8857c;
   --board:rgba(255,255,255,.05);--studio:rgba(255,255,255,.055);
-  --floor:rgba(0,0,0,.55);--lift:drop-shadow(0 10px 16px rgba(0,0,0,.5));
+  --floor:rgba(0,0,0,.55);--lift:drop-shadow(0 3px 8px rgba(0,0,0,.42));
   --glass:rgba(20,22,28,.5);--glass-edge:rgba(255,255,255,.1);--glass-hi:rgba(255,255,255,.07);
   --sheet:rgba(18,20,25,.88);
   --shadow:0 18px 36px -18px rgba(0,0,0,.8);--scrim:rgba(0,0,0,.42);
@@ -167,13 +167,13 @@ select{width:auto}
 select option,select optgroup{background-color:var(--solid);color:var(--ink)}
 .form select{width:100%}
 textarea{min-height:84px;resize:vertical}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;background:color-mix(in oklch,var(--ink) 7%,transparent);border-radius:999px;padding:9px 17px;cursor:pointer;font-weight:500;white-space:nowrap;color:var(--ink);transition:background-color .15s,transform .15s var(--ease)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;background:color-mix(in oklch,var(--ink) 7%,transparent);border-radius:var(--r-ctl);padding:9px 16px;cursor:pointer;font-weight:500;white-space:nowrap;color:var(--ink);transition:background-color .15s,transform .15s var(--ease)}
 .btn:hover{background:color-mix(in oklch,var(--ink) 12%,transparent)}
 .btn:active{transform:scale(.97)}
 .btn.primary{background:var(--accent);color:var(--accent-ink);font-weight:600}
 .btn.primary:hover{background:color-mix(in oklch,var(--accent) 88%,var(--ink))}
 .btn.danger{color:var(--bad)}
-.btn.small{padding:6px 13px;font-size:13px}
+.btn.small{padding:6px 12px;font-size:13px;border-radius:10px}
 .btn[disabled]{opacity:.5;cursor:not-allowed}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip .ic{margin-right:6px;font-size:13px;line-height:1}
@@ -316,8 +316,9 @@ details.dd[open] > summary::after{transform:translateY(1px) rotate(-135deg)}
 .board.has-render .cell{flex-basis:100%}
 .board.has-render .cell img{object-fit:cover}
 /* a cut-out render (person without the Gemini backdrop): stands on the card like the garments on a flat-lay,
-   feet on a common floor line with a soft floor shadow under them */
-.board.has-cut{position:relative;padding:0;background:radial-gradient(closest-side,var(--floor),transparent) 50% 94%/46% 6% no-repeat}
+   feet on a common floor line with a soft floor shadow under them. Here, in the panel and on the stage the shadow's centre
+   sits a little above the soles (cut-outs keep ~1% of margin under the feet), so the feet stand in it, not over it */
+.board.has-cut{position:relative;padding:0;background:radial-gradient(closest-side,var(--floor),transparent) 50% 92%/44% 5% no-repeat}
 .board.has-cut img{position:absolute;left:0;top:7%;width:100%;height:85%;object-fit:contain;object-position:50% 100%;filter:var(--lift)}
 /* an outfit with more images (e.g. with and without the coat): stacked, one shown; hover (or press and hold) shows the next */
 .board[data-n] img{transition:opacity .22s var(--ease)}
@@ -333,25 +334,21 @@ details.dd[open] > summary::after{transform:translateY(1px) rotate(-135deg)}
 .gal{padding:2px 0}
 /* .mini.gal: beats the shared .mini .t rules further down */
 /* fixed height, width follows each image's shape: the whole image shows, nothing is cropped */
-.mini.gal .t,.mini.gal .t.on{width:auto;min-width:48px;height:90px;flex:0 0 auto;padding:0;box-shadow:none}
-.mini.gal .t img{width:auto;height:90px;max-width:none;object-fit:contain}
+.mini.gal{gap:10px}
+.mini.gal .t,.mini.gal .t.on{width:auto;min-width:64px;height:136px;flex:0 0 auto;padding:0;box-shadow:none}
+.mini.gal .t img{width:auto;height:136px;max-width:none;object-fit:contain}
 .mini.gal .t::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px var(--line);pointer-events:none}
 .mini.gal .t.sel::after{box-shadow:inset 0 0 0 2px var(--ink),inset 0 0 0 4px var(--bg)}
 .mini.gal .t .flat-t img{object-fit:contain}
-.gal .t .kb{position:absolute;top:4px;left:4px;max-width:calc(100% - 8px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 9px/1.5 Geist,system-ui,sans-serif;padding:0 5px;border-radius:6px;background:var(--solid);color:var(--ink);box-shadow:0 0 0 1px var(--line)}
-/* waiting for a background removal by Claude */
-.gal .t .cb{position:absolute;top:4px;right:4px;font:600 10px/1.5 Geist,system-ui,sans-serif;padding:0 3px;border-radius:6px;background:var(--solid);color:var(--ink);box-shadow:0 0 0 1px var(--line)}
-.gal .t:has(.cb) .kb{max-width:calc(100% - 30px)}
-.gal .t:has(.cb) .ob{top:24px}
-.gal .t:has(.ob) .kb{max-width:calc(100% - 50px)}
-.gal .t .ob{position:absolute;right:4px;top:4px;font:600 9px/1.5 Geist,system-ui,sans-serif;padding:0 5px;border-radius:6px;background:var(--solid);color:var(--muted);box-shadow:0 0 0 1px var(--line)}
-.gal .t .qb{position:absolute;right:4px;bottom:4px;font:600 9px/1.5 Geist,system-ui,sans-serif;padding:0 5px;border-radius:6px;background:var(--ink);color:var(--bg)}
+/* thumbnails carry no labels (kind, main, coat, older: the line under the opened image says them), only ✂ while
+   a background removal waits for Claude */
+.gal .t .qb{position:absolute;right:5px;bottom:5px;display:grid;place-items:center;width:20px;height:20px;font-size:11px;line-height:1;border-radius:6px;background:var(--ink);color:var(--bg)}
 .nofile{padding:0 4px;font:500 11px/1.3 var(--body);color:var(--muted);text-align:center}
-.mini.gal .t .nofile{width:72px}
+.mini.gal .t .nofile{width:96px}
 .pv-img > .nofile{padding:48px 0;font-size:13px}
 .gal-note{margin:0;cursor:help}
 .gal-note[hidden]{display:none}
-.gal .flat-t{display:flex;flex-wrap:wrap;justify-content:center;align-content:center;gap:2px;width:72px;height:90px;padding:3px}
+.gal .flat-t{display:flex;flex-wrap:wrap;justify-content:center;align-content:center;gap:3px;width:108px;height:136px;padding:5px}
 .mini.gal .t .flat-t img,.gal .flat-t .swatch{width:calc(50% - 1px);height:calc(50% - 1px);object-fit:contain}
 .mini.gal .t .flat-t img:only-child{width:100%;height:100%}
 
@@ -362,7 +359,7 @@ details.dd[open] > summary::after{transform:translateY(1px) rotate(-135deg)}
 .ohero .oh-img{display:block;min-width:0;max-width:100%;max-height:min(72vh,720px);width:auto;height:auto;border-radius:18px}
 .ohero.wide .oh-img{width:100%;object-fit:contain}
 .ohero .oh-img.cut{aspect-ratio:3/4;height:min(72vh,720px);max-height:none;padding:24px 0 26px;object-fit:contain;object-position:50% 100%;
-  background:radial-gradient(closest-side,var(--floor),transparent) 50% calc(100% - 14px)/40% 24px no-repeat,var(--studio);box-shadow:inset 0 0 0 1px var(--tile-edge)}
+  background:radial-gradient(closest-side,var(--floor),transparent) 50% calc(100% - 26px)/40% 20px no-repeat,var(--studio);box-shadow:inset 0 0 0 1px var(--tile-edge)}
 .ohero.wide .board.big{width:100%}
 .ohero.tall .board.big{flex:0 1 calc(min(72vh,720px) * var(--ar,1));min-width:0}
 .ohero .oh-items{margin:0;flex:none}
@@ -387,8 +384,8 @@ details.dd[open] > summary::after{transform:translateY(1px) rotate(-135deg)}
 .grid.ogrid{grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:22px}
 .ogrid .card .meta{padding:12px 16px 16px}
 .ogrid .card .name{font-size:15px}
-.vtog{display:inline-flex;gap:2px;padding:3px;border-radius:999px;background:var(--chip);box-shadow:inset 0 0 0 1px var(--line)}
-.vtog button{width:34px;height:28px;border:0;border-radius:999px;background:none;color:var(--muted);display:grid;place-items:center;cursor:pointer;padding:0;transition:background-color .15s,color .15s}
+.vtog{display:inline-flex;gap:2px;padding:3px;border-radius:var(--r-ctl);background:var(--chip);box-shadow:inset 0 0 0 1px var(--line)}
+.vtog button{width:34px;height:28px;border:0;border-radius:9px;background:none;color:var(--muted);display:grid;place-items:center;cursor:pointer;padding:0;transition:background-color .15s,color .15s}
 .vtog button:hover{color:var(--ink)}
 .vtog button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
 .vtog svg{width:17px;height:17px}
@@ -397,7 +394,7 @@ details.dd[open] > summary::after{transform:translateY(1px) rotate(-135deg)}
 .os-img{position:relative;container-type:size;min-height:0;display:grid;place-items:center;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:pan-y;border-radius:var(--r);
   background:var(--studio);box-shadow:inset 0 0 0 1px var(--tile-edge),inset 0 1px 0 var(--glass-hi)}
 .os-img > img{width:100%;height:100%;object-fit:contain}
-.os-img.cut{position:relative;background:radial-gradient(closest-side,var(--floor),transparent) 50% calc(100% - 30px)/34% 28px no-repeat,var(--studio)}
+.os-img.cut{position:relative;background:radial-gradient(closest-side,var(--floor),transparent) 50% calc(100% - 42px)/34% 24px no-repeat,var(--studio)}
 .os-img.cut > img{position:absolute;left:0;top:36px;height:calc(100% - 80px);object-position:50% 100%;filter:var(--lift)}
 /* the flat-lay fills the stage at its own shape: as wide as the stage allows, or as tall */
 .os-img .board.big{width:min(100cqw,100cqh * var(--ar,1));padding:clamp(16px,5cqw,44px);--g:clamp(10px,2.4cqw,22px);background:none;box-shadow:none;border-radius:0}
@@ -490,6 +487,12 @@ table.kv td:first-child{color:var(--muted);width:45%}
 .mini{display:flex;align-items:flex-start;gap:8px;overflow-x:auto;padding:2px}
 .mini .t{width:64px;height:80px;flex:0 0 64px;background:var(--studio);border-radius:12px;display:grid;place-items:center;overflow:hidden;border:0;box-shadow:inset 0 0 0 1px var(--tile-edge);cursor:pointer;padding:4px}
 .mini .t img{width:100%;height:100%;object-fit:contain}
+/* the item panel's "In N outfits": big, fixed height, each image whole at its own shape, no inset */
+.mini.uo{gap:10px}
+.mini.uo .t{width:auto;min-width:96px;height:180px;flex:0 0 auto;padding:0;position:relative}
+.mini.uo .t img{width:auto;height:180px;max-width:none;object-fit:contain}
+.mini.uo .t::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px var(--tile-edge);pointer-events:none}
+.mini.uo .t:has(> .swatch){width:144px}
 .mini .t .swatch{width:50%}
 
 /* sheet: a floating glass panel (desktop) / bottom sheet (phone) */
@@ -514,7 +517,7 @@ table.kv td:first-child{color:var(--muted);width:45%}
 .sh-fav[aria-pressed="true"],.sh-fav[aria-pressed="true"]:hover{color:var(--warn)}
 .sh-fav[aria-pressed="true"] svg{fill:currentColor}
 /* back to the outfit an item was opened from */
-.sh-back{justify-self:start;display:inline-flex;align-items:center;gap:4px;white-space:nowrap;margin:-4px 0 6px -8px;padding:5px 12px 5px 6px;border:0;border-radius:999px;cursor:pointer;
+.sh-back{justify-self:start;display:inline-flex;align-items:center;gap:4px;white-space:nowrap;margin:-4px 0 6px -8px;padding:5px 12px 5px 6px;border:0;border-radius:10px;cursor:pointer;
   background:color-mix(in oklch,var(--ink) 6%,transparent);color:var(--muted);font:600 13px/1 var(--display);letter-spacing:.05em;transition:background-color .15s,color .15s}
 .sh-back:hover{background:color-mix(in oklch,var(--ink) 11%,transparent);color:var(--ink)}
 .sh-back svg{width:15px;height:15px;flex:none}
@@ -535,11 +538,17 @@ table.kv td:first-child{color:var(--muted);width:45%}
 .csug{gap:10px;margin-top:4px}
 .chint{display:block;margin-top:2px}
 .wore{gap:12px}
-.factions{margin-top:8px;padding-top:20px;border-top:1px solid var(--line)}
-/* item and outfit panels: the actions under the image, in groups (log a wear · status · Claude) split by hairlines.
+/* Save · Claude · retire/delete: rows set apart by space; the Claude row is marked by its label, the last row starts a little further down */
+.factions{display:grid;gap:14px;margin-top:10px}
+.fa-g{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.fa-g.ai::before{content:"Claude";flex:0 0 100%;font:600 13px/1.2 var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-top:8px}
+.fa-g.end{margin-top:12px}
+/* item and outfit panels: the actions under the image (log a wear · Approve on a draft) split by a hairline.
    Every group carries its hairline and gap on the left; the row starts 13px early and .pacts clips its left edge,
    so a group that wraps to the start of a line shows no hairline (focus rings still show on the other sides). */
 .pacts{display:grid;gap:8px;clip-path:inset(-8px -8px -8px 0)}
+/* no review yet: the empty box would add a second gap above the form */
+#o-review:empty{display:none}
 .pa-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 0;margin-left:-13px}
 .pa-g{display:flex;flex-wrap:wrap;gap:6px;padding:0 12px;border-left:1px solid var(--line)}
 .form label.f > span{font:600 13px/1 var(--display);letter-spacing:.06em;text-transform:uppercase}
@@ -806,9 +815,9 @@ table.kv td:first-child{color:var(--muted);width:45%}
         <p class="muted small" style="margin:0 0 4px">Pieces you are considering, each optionally the fix for a gap. Open one to <b>Style it</b> with your clothes and see if it is worth buying. They also show in the Closet under Wishlist.</p>
         <div id="wish-list" class="grid shop cands"></div>
       </div>
-      <div class="panel">
+      <div class="panel" id="cover-panel" hidden>
         <h2>Outdoor cover</h2>
-        <p class="muted small" style="margin:0 0 4px">Your coats and jackets in rotation by season, and the saved outfits none of them suits (by season and how smart they are). Pinned coats count.</p>
+        <p class="muted small" style="margin:0 0 4px">Shows only when something is missing: a season with no coat or jacket in rotation, or saved outfits none of them suits (by season and how smart they are). Pinned coats count. To see all your coats, use the Outdoor filter in the Closet.</p>
         <div id="outdoor-cover"></div>
       </div>
       <div class="panel">
@@ -1592,8 +1601,8 @@ function mountGallery(box,cfg){
   const vis=e=>e.img?'<img src="'+e.img+'" alt="">':e.html||'<span class="nofile">Not in this copy</span>';
   const draw=()=>{
     const L=cfg.list(),m=cfg.main();if(sel&&!L.some(e=>e.id===sel))sel=null;
-    strip.innerHTML=L.map((e,k)=>'<button type="button" role="listitem" class="t'+(e.id===m?" on":"")+(e.id===sel?" sel":"")+'" data-g="'+esc(e.id)+'" aria-pressed="'+(e.id===sel)+'" title="'+esc((e.kind||"Photo")+(e.id===m?" · main image":"")+(e.req?" · waiting for a background removal":"")+". Tap to preview")+'">'+vis(e)+
-      (e.id===m?'<span class="lab">Main</span>':e.kind?'<span class="kb">'+esc(e.kind)+'</span>':"")+(e.coat?'<span class="cb" role="img" title="With coat: you are wearing a coat in it" aria-label="With coat">🧥</span>':"")+(e.old&&!e.req?'<span class="ob" title="Older version: from before a piece was swapped, so it shows the old piece">Older</span>':"")+(e.req?'<span class="qb" title="'+esc(CUT_TIP)+'">✂ Waiting</span>':"")+'</button>').join("")||'<span class="small muted">No images yet.</span>';
+    strip.innerHTML=L.map((e,k)=>'<button type="button" role="listitem" class="t'+(e.id===m?" on":"")+(e.id===sel?" sel":"")+'" data-g="'+esc(e.id)+'" aria-pressed="'+(e.id===sel)+'" title="'+esc([e.kind||"Photo",e.id===m?"main image":"",e.coat?"with coat":"",e.old?"older version":"",e.req?"waiting for a background removal":""].filter(Boolean).join(" · ")+". Tap to see it bigger")+'">'+vis(e)+
+      (e.req?'<span class="qb" role="img" aria-label="Waiting for a background removal" title="'+esc(CUT_TIP)+'">✂</span>':"")+'</button>').join("")||'<span class="small muted">No images yet.</span>';
     const nq=L.filter(x=>x.req).length;gn.hidden=!nq;gn.textContent=cutNote(nq);gn.title=nq?CUT_TIP:"";
     const e=sel&&L.find(x=>x.id===sel);pv.hidden=!e;
     if(!e){shown=null;return;}
@@ -1614,6 +1623,10 @@ const IKIND={crop:"Crop",cutout:"Cut-out",render:"✨ Render"};
 /* ---------- item detail ---------- */
 function optList(list,val,labels){return list.map((v,k)=>'<option value="'+esc(v)+'"'+(v===val?" selected":"")+'>'+esc(labels?labels[k]:v)+'</option>').join("");}
 function checkChips(name,list,sel){return '<div class="chips">'+list.map(v=>'<label class="chip"><input type="checkbox" name="'+name+'" value="'+esc(v)+'"'+(arr(sel).includes(v)?" checked":"")+'>'+ic(v)+esc(v)+'</label>').join("")+'</div>';}
+/* the bottom of the item and outfit forms: Save on its own, then the Claude buttons, then retire / replace / delete.
+   Groups are set apart by space, not hairlines. */
+function faHtml(save,ai,end){ai=ai.filter(Boolean);end=end.filter(Boolean);
+  return '<div class="full factions w"><div class="fa-g">'+save+'</div>'+(ai.length?'<div class="fa-g ai">'+ai.join("")+'</div>':"")+(end.length?'<div class="fa-g end">'+end.join("")+'</div>':"")+'</div>';}
 function openItem(id,navIds,selId,back){
   const i=itemById(id);if(!i)return;setNav("item",id,navIds);S.sheetFor={type:"item",id};
   /* opened from an outfit → remember it; a fresh open from another list forgets it; a re-open or prev/next keeps it while the item is one of its pieces */
@@ -1624,15 +1637,18 @@ function openItem(id,navIds,selId,back){
   const wish=isWish(i),gap=wish&&gapById(i.gapId),pots=wish?potOf(i):[];
   const ist=i.status||"active",grp=b=>b.filter(Boolean).length?'<div class="pa-g">'+b.join("")+'</div>':"";
   const rOuts=wish?[]:replaceOutfits(i),rFor=ist==="draft"?replaceFor(i):null,rForN=rFor?replaceOutfits(rFor).length:0;
-  /* actions under the image: log a wear · status · Claude. Save and Delete stay at the bottom of the form. */
+  /* under the image: log a wear, and Approve on a draft. The rest sits at the bottom of the form (faHtml): Save · Claude · retire/delete */
   const acts=[
     wish?"":grp(['<button class="btn" id="i-wore" type="button" title="Log a wear for today on this piece">Wore it today</button>']),
-    grp([ist==="draft"?'<button class="btn primary" type="button" id="i-approve" title="Save your edits and move it into rotation">Approve</button>':"",
-      ist==="retired"?'<button class="btn" type="button" data-dec="restore" data-id="'+esc(i.id)+'" title="Move it back from Retired into your closet">Restore to rotation</button>':
+    ist==="draft"?grp(['<button class="btn primary" type="button" id="i-approve" title="Save your edits and move it into rotation">Approve</button>']):""].join("");
+  const fa=faHtml(ist==="draft"?'<button class="btn" type="submit" title="Save your edits but leave it in Needs review. Approve (under the image) moves it into rotation.">Save, keep in review</button>':
+        '<button class="btn primary" type="submit" title="Save your edits">Save</button>',
+    [((OFF||canDescribe())&&bestPhotos(i).length)?'<button class="btn" type="button" id="i-tag" title="Claude reads your photos again (the uncropped originals) and refills the name, colours, material and other details, replacing the current ones. The images stay as they are.">Describe again</button>':"",
+      (OFF||S.sample)?'<button class="btn" type="button" id="i-fix" title="Tell Claude what is wrong (for example the real colour) and review its proposed fix, optionally for the outfits that use it too">Fix with Claude</button>':""],
+    [ist==="retired"?'<button class="btn" type="button" data-dec="restore" data-id="'+esc(i.id)+'" title="Move it back from Retired into your closet">Restore to rotation</button>':
         wish?"":'<button class="btn" type="button" data-dec="retire" data-id="'+esc(i.id)+'" title="'+TIP.retire+'">Retire</button>',
-      rOuts.length?'<button class="btn" type="button" data-repl="'+esc(i.id)+'" title="Swap another piece in for this one in the '+rOuts.length+' outfit'+(rOuts.length>1?"s":"")+' that use it, then retire this one. For when it wore out and you have a new one.">Replace…</button>':""]),
-    grp([((OFF||canDescribe())&&bestPhotos(i).length)?'<button class="btn" type="button" id="i-tag" title="Claude reads your photos again (the uncropped originals) and refills the name, colours, material and other details, replacing the current ones. The images stay as they are.">Describe again</button>':"",
-      (OFF||S.sample)?'<button class="btn" type="button" id="i-fix" title="Tell Claude what is wrong (for example the real colour) and review its proposed fix, optionally for the outfits that use it too">Fix with Claude</button>':""])].join("");
+      rOuts.length?'<button class="btn" type="button" data-repl="'+esc(i.id)+'" title="Swap another piece in for this one in the '+rOuts.length+' outfit'+(rOuts.length>1?"s":"")+' that use it, then retire this one. For when it wore out and you have a new one.">Replace…</button>':"",
+      '<button class="btn danger" type="button" id="i-del" title="Remove this item from the app, along with any outfit that uses it. Press twice to confirm; Undo appears right after.">Delete</button>']);
   const html='<div class="hero'+(rawPhoto(i)?" photo":"")+'">'+pic(i)+'</div>'+
   '<div class="pacts">'+(acts?'<div class="pa-row w">'+acts+'</div>':"")+
     (wish?"":'<span class="small muted">Worn '+wears+'× · last '+esc(lastWorn(i)||"never")+' · '+esc(cpw)+'</span>')+'</div>'+
@@ -1681,11 +1697,9 @@ function openItem(id,navIds,selId,back){
       (wish?'<label class="btn small" for="i-addinspo" title="Add someone else&#39;s photo of this piece: an influencer, a model, a street shot or a screenshot. It is kept apart from your own photos, marked Inspo.">Add someone else&#39;s photo</label><input type="file" id="i-addinspo" accept="image/*" multiple class="hidden">':"")+'</div>')+
       '<span class="small muted">Tap an image to see it full size, crop it, remove its background, take it off or make it the main one. The main image is the one shown across the app.</span></div>'+
     (pots.length?'<div class="f full"><span class="tagline">Potential outfits · '+pots.length+'</span><div class="mini">'+pots.map(o=>'<button type="button" class="t" data-outfit="'+esc(o.id)+'" title="'+esc(o.name||"Outfit")+'">'+boardThumb(o)+'</button>').join("")+'</div><span class="small muted">Open one to see it with your clothes, and press Try on in Gemini to see it on you.</span></div>':"")+
-    '<div class="full row w factions">'+(ist==="draft"?'<button class="btn" type="submit" title="Save your edits but leave it in Needs review. Approve (under the image) moves it into rotation.">Save, keep in review</button>':
-        '<button class="btn primary" type="submit" title="Save your edits">Save</button>')+
-      '<button class="btn danger" type="button" id="i-del" title="Remove this item from the app, along with any outfit that uses it. Press twice to confirm; Undo appears right after.">Delete</button></div>'+
+    fa+
   '</form>'+
-  (wish?"":use.length?'<div><span class="tagline">'+(coat?"Goes over "+use.length+" outfit"+(use.length>1?"s":"")+" · pinned on "+use.filter(o=>o.coatId===id).length:"In "+use.length+" outfit"+(use.length>1?"s":""))+'</span><div class="mini" style="margin-top:6px">'+use.map(o=>{const st=ostOf(o);return '<button type="button" class="t'+(st==="retired"?" off":"")+'" data-outfit="'+esc(o.id)+'" title="'+esc((o.name||"Outfit")+(st==="retired"?" (retired)":st==="draft"?" (needs review)":""))+'">'+boardThumb(o)+(coat&&o.coatId===id?'<span class="lab">Pinned</span>':"")+'</button>';}).join("")+'</div></div>':'<p class="small muted" style="margin:0">'+(coat?"No saved outfit suits it yet (season and formality).":"Not in any outfit yet.")+'</p>')+
+  (wish?"":use.length?'<div><span class="tagline">'+(coat?"Goes over "+use.length+" outfit"+(use.length>1?"s":"")+" · pinned on "+use.filter(o=>o.coatId===id).length:"In "+use.length+" outfit"+(use.length>1?"s":""))+'</span><div class="mini uo" style="margin-top:6px">'+use.map(o=>{const st=ostOf(o);return '<button type="button" class="t'+(st==="retired"?" off":"")+'" data-outfit="'+esc(o.id)+'" title="'+esc((o.name||"Outfit")+(st==="retired"?" (retired)":st==="draft"?" (needs review)":""))+'">'+boardThumb(o)+(coat&&o.coatId===id?'<span class="lab">Pinned</span>':"")+'</button>';}).join("")+'</div></div>':'<p class="small muted" style="margin:0">'+(coat?"No saved outfit suits it yet (season and formality).":"Not in any outfit yet.")+'</p>')+
   (i.taggedBy==="claude"&&i.status==="draft"?'<p class="small muted" style="margin:0">'+(photos.length?"Filled in by Claude from the photos"+(shop?" and the shop page":"")+". Check the details and the main image, then press Approve to move it into rotation.":"Filled in by Claude from the shop page. Check the details, add your own photos when you have it, then press Approve.")+'</p>':"");
   openSheet(i.name||"Item",html,root=>{
     if(OFF)root.querySelectorAll("#i-form input,#i-form select,#i-form textarea").forEach(e=>e.disabled=true);
@@ -2221,14 +2235,11 @@ function openOutfit(id,navIds,selId){
   const odr=ost==="draft"&&!pot;
   /* swaps (see replace a piece): images from before the latest one show the old piece */
   const swaps=arr(o.swaps).filter(s=>s&&s.from&&s.to),swp=swaps[swaps.length-1]||null,oldCover=!!swp&&olderImg(o,coverImg(o));
-  /* actions under the image: log a wear · status · Claude. Save and Delete stay at the bottom of the form. */
+  /* under the image: log a wear, and Approve on a draft. The rest sits at the bottom of the form (faHtml): Save · Claude · retire/delete */
   const html='<div id="o-hero">'+heroHtml()+'</div>'+
     '<div class="pacts"><div class="pa-row w">'+
       '<div class="pa-g"><button class="btn" id="o-wore" type="button" title="Log a wear for today on the outfit, on each of its pieces and on its pinned coat">Wore it today</button></div>'+
-      '<div class="pa-g">'+(odr?'<button class="btn primary" type="button" id="o-approve" title="Save your edits and move it into rotation">Approve</button>':"")+
-        (ost==="retired"?'<button class="btn" type="button" id="o-restore" title="Move it back from Retired into rotation">Restore to rotation</button>':
-          '<button class="btn" type="button" id="o-retire" title="'+TIP.oretire+'">Retire</button>')+'</div>'+
-      '<div class="pa-g"><button class="btn" id="o-review-go" type="button" title="Claude judges this outfit against your brief, your taste and an outside eye, and the fit if there is a photo of you in it. Honest, not flattering. Saved here.">'+(o.review?"Review again":"Ask review")+'</button></div>'+
+      (odr?'<div class="pa-g"><button class="btn primary" type="button" id="o-approve" title="Save your edits and move it into rotation">Approve</button></div>':"")+
     '</div><span class="small muted" id="o-stats">'+esc(stats())+'</span></div>'+
     (pot?'<div class="sugg"><b>Potential outfit</b><span class="small">It uses '+(wl.length>1?"wishlist pieces":"a wishlist piece")+' you don&#39;t own yet: '+esc(wl.map(i=>idLabel(i)+" "+(i.name||"")).join(", "))+'. It stays under Potential and moves to Needs review once you press Bought it on '+(wl.length>1?"them":"it")+'.</span></div>':"")+
     (ost==="draft"&&!pot?'<div class="sugg"><b>Needs review</b><span class="small">'+(o.source==="fix"?"Claude rethought this outfit after a fix to one of its pieces.":"Claude suggested this outfit.")+' Check it, then press Approve to move it into rotation.</span></div>':"")+
@@ -2256,9 +2267,12 @@ function openOutfit(id,navIds,selId){
         '<label class="btn small" for="o-render" title="Upload an on-body image of you in this outfit that you generated in Gemini. It is labelled as a render: good for judging the look, not the fit. Press Remove background on it to have Claude take away the backdrop.">Add Gemini render</label><input type="file" id="o-render" accept="image/*" multiple class="hidden"></div>')+
         '<div class="row"><button type="button" class="btn small" id="o-tryon" title="Get everything Gemini needs to render you in this outfit: a ready-made prompt, your reference photos and the pieces. Then upload the result with Add Gemini render.">Try on in Gemini</button></div>'+
         '<span class="small muted">Tap an image to see it full size, crop it, remove its background, take it off or make it the main one. The main image is the one shown on the outfit card.</span></div>'+
-      '<div class="full row w factions">'+(odr?'<button class="btn" type="submit" title="Save your edits but leave it in Needs review. Approve (under the image) moves it into rotation.">Save, keep in review</button>':
-          '<button class="btn primary" type="submit" title="Save your edits">Save</button>')+
-        '<button class="btn danger" id="o-del" type="button" title="Delete this outfit: it disappears from the app. Its pieces stay in your closet. Press twice to confirm; Undo appears right after.">Delete</button></div>'+
+      faHtml(odr?'<button class="btn" type="submit" title="Save your edits but leave it in Needs review. Approve (under the image) moves it into rotation.">Save, keep in review</button>':
+          '<button class="btn primary" type="submit" title="Save your edits">Save</button>',
+        ['<button class="btn" id="o-review-go" type="button" title="Claude judges this outfit against your brief, your taste and an outside eye, and the fit if there is a photo of you in it. Honest, not flattering. The review shows near the top of this panel.">'+(o.review?"Review again":"Ask review")+'</button>'],
+        [ost==="retired"?'<button class="btn" type="button" id="o-restore" title="Move it back from Retired into rotation">Restore to rotation</button>':
+          '<button class="btn" type="button" id="o-retire" title="'+TIP.oretire+'">Retire</button>',
+         '<button class="btn danger" id="o-del" type="button" title="Delete this outfit: it disappears from the app. Its pieces stay in your closet. Press twice to confirm; Undo appears right after.">Delete</button>'])+
     '</form>';
   openSheet(o.name||"Outfit",html,root=>{
     if(OFF)root.querySelectorAll("#o-form input,#o-form select,#o-form textarea").forEach(e=>e.disabled=true);
@@ -2324,6 +2338,7 @@ function openOutfit(id,navIds,selId){
       if(!S.sample){toast("Reviews need Claude access on this page. Open it on claude.ai while signed in.");return;}
       rvBusy=true;rvBtn.disabled=true;rvBtn.textContent="Reviewing…";const box=root.querySelector("#o-review");
       box.innerHTML='<p class="small muted" style="margin:0">Claude is looking at the outfit'+(hasPhoto()?" and the fit in your photos":"")+'… this takes up to a minute.</p>';
+      box.scrollIntoView({block:"nearest",behavior:"smooth"});
       try{await q;const r=await reviewOutfit(cur(),pieces());
         await S.db.collection("outfits").doc(id).update({review:r,updatedAt:Date.now()});o.review=r;rvBtn.textContent="Review again";
       }catch(err){rvBtn.textContent=o.review?"Review again":"Ask review";
@@ -2819,13 +2834,17 @@ function outdoorCover(){
   return SEASONS.map(season=>{const cs=coatPool().filter(c=>arr(c.seasons).includes(season));
     return {season,casual:cs.filter(c=>(Number(c.formality)||2)<=3),smart:cs.filter(c=>(Number(c.formality)||2)>=4),
       bare:season==="summer"?[]:outs.filter(o=>arr(o.seasons).includes(season)&&!coatsFor(o,1).length)};});}
+/* Outdoor cover: only the seasons with a problem (no coat at all, or outfits no coat suits); hidden when all is covered.
+   The coats themselves are in the Closet under the Outdoor filter. */
 function renderCover(){
-  const rows=outdoorCover(),th=c=>'<button type="button" class="t" data-item="'+esc(c.id)+'" title="'+esc(idLabel(c)+" "+(c.name||""))+'">'+pic(c)+'</button>';
+  const rows=outdoorCover().filter(r=>r.season!=="summer"&&(!(r.casual.length+r.smart.length)||r.bare.length)),
+    th=c=>'<button type="button" class="t" data-item="'+esc(c.id)+'" title="'+esc(idLabel(c)+" "+(c.name||""))+'">'+pic(c)+'</button>';
+  $("cover-panel").hidden=!rows.length;
   $("outdoor-cover").innerHTML=rows.map(r=>{const cs=r.casual.concat(r.smart),n=r.bare.length;
     return '<div class="gap cover"><div class="h"><b>'+esc(cap(r.season))+'</b><span class="small muted">'+(cs.length?r.smart.length+" smart · "+r.casual.length+" casual":"no coats")+'</span></div>'+
-      (cs.length?'<div class="mini">'+cs.map(th).join("")+'</div>':"")+
-      '<span class="small'+(n?"":" muted")+'">'+(n?n+" "+(r.season)+" outfit"+(n>1?"s":"")+" with no coat that suits "+(n>1?"them":"it")+":":r.season==="summer"?"Summer outfits need no coat.":"Every "+r.season+" outfit has a coat that suits it.")+'</span>'+
-      (n?'<div class="mini">'+r.bare.map(o=>'<button type="button" class="t" data-outfit="'+esc(o.id)+'" title="'+esc(idLabel(o)+" "+(o.name||"Outfit")+" · "+(FORM[o.formality]||""))+'">'+boardThumb(o)+'</button>').join("")+'</div>':"")+'</div>';}).join("");
+      '<span class="small">'+(!cs.length?"No coat or jacket in rotation for "+r.season+".":n+" "+r.season+" outfit"+(n>1?"s":"")+" with no coat that suits "+(n>1?"them":"it")+":")+'</span>'+
+      (n?'<div class="mini">'+r.bare.map(o=>'<button type="button" class="t" data-outfit="'+esc(o.id)+'" title="'+esc(idLabel(o)+" "+(o.name||"Outfit")+" · "+(FORM[o.formality]||""))+'">'+boardThumb(o)+'</button>').join("")+'</div>':"")+
+      (n&&cs.length?'<span class="small muted">Your '+r.season+' coats:</span><div class="mini">'+cs.map(th).join("")+'</div>':"")+'</div>';}).join("");
 }
 $("outdoor-cover").addEventListener("click",e=>{const it=e.target.closest("[data-item]");if(it){openItem(it.dataset.item,navFrom(it,"item"));return;}
   const o=e.target.closest("[data-outfit]");if(o)openOutfit(o.dataset.outfit,navFrom(o,"outfit"));});
