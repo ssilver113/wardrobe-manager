@@ -25,9 +25,8 @@ window.WARDROBE_CONFIG = {
   // Your usual sizes; items far from these are flagged as likely poor fits. e.g. "L / W34 L34 / EU 42"
   usualSizes: "",
 
-  // Occasion tags (what you are doing) used for filters, outfits and the stylist. How dressed up an outfit is
-  // has its own Dress filter, so keep dress levels out of this list. Leave empty for the defaults:
-  // everyday, work, evening out, event, active
+  // Occasion tags (what you are doing) used for filters, outfits and the stylist. Leave empty for the defaults:
+  // everyday, work, evening out, formal, active
   occasions: [],
 
   // Optional emoji for any occasions you add, e.g. { "wedding": "💍" }
