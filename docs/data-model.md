@@ -35,6 +35,7 @@ Images are stored by asset id; the page shows one at `/_blob/<id>` (offline: the
 | `wishReq` | Wishlist work waiting for Claude ("process the wishlist"): `link` = read the pasted link in `source.url`, `find` = find where to buy this exact piece. `wishNote` = your note (colourway, size, which piece in a post). |
 | `worth` | Wishlist: **Style it**'s verdict, `{at, score 1-10, text, outfits}`. |
 | `deletedAt` | Set when you press Delete: the item is hidden everywhere (and so is any outfit that uses it), but keeps its data. |
+| `replacedBy` | Set by **Replace**: the item that took this one's place in its outfits. The item is retired at the same time, with `retiredWhy` naming the new one. |
 
 ### Item images
 
@@ -60,7 +61,8 @@ first; else the shop photos; else the main image (`bestPhotos` in `index.html`).
 | `status` | `draft` (Needs review), `active` (In rotation), `retired`. Older `idea` / `approved` / `favourite` are rewritten on load. |
 | `fav`, `rating` | Favourite (the star beside the name in the outfit panel); 0-5. |
 | `occasions`, `seasons`, `notes`, `wears` | As on items. |
-| `retiredBy`, `prevStatus` | Retired because that item was retired; restoring the item puts it back to `prevStatus`. Retired by hand: `retiredBy: null`. |
+| `retiredBy`, `prevStatus` | Retired because that item was retired; restoring the item puts it back to `prevStatus`, and so does replacing it (see `swaps`). Retired by hand: `retiredBy: null`. |
+| `swaps` | `[{at, from, to}]` (item ids, newest last): pieces swapped in by **Replace**. Photos and renders from before the latest swap are badged Older in the gallery (they show the old piece); they stay, including as the cover. **Undo the last swap** in the outfit panel puts `from` back. |
 | `images` | `[{id, kind, at, src?, box?, coat?}]`, kind `photo` (you wearing it), `render`, `crop`, `cutout`. `coat: true` = you wear a coat over the outfit in it (badged 🧥 in the gallery, set with **Shows a coat**); its crops and cut-outs count as with coat too. |
 | `cover` | The image id shown on the card, or `"board"` for the flat-lay. |
 | `cutReq` | Images waiting for a background removal. |
@@ -71,11 +73,21 @@ first; else the shop photos; else the main image (`bestPhotos` in `index.html`).
 A **potential outfit** is one with a wishlist piece in `itemIds` (or a wishlist coat as `coatId`). It is worked out, not stored: it shows under
 Outfits → Potential (never In rotation or Needs review) until that piece is bought, then it is an ordinary draft.
 
+**Replace** (an item's panel, a retired outfit's panel, the toast after Retire, a "Replace:" gap) swaps a new piece in for an
+old one in the outfits you tick: live outfits with the old piece (a coat: pinned as `coatId`) and the ones it retired.
+A near-identical new piece (same type and a close colour: `sameKind` in `index.html`) keeps each outfit's status and
+brings retired ones back to `prevStatus`; anything else sends them to Needs review. Each outfit gets a `swaps` entry, the
+old item retires with `replacedBy`, and reviews go stale because `itemIds` changed. A draft item that looks like a retired
+piece with outfits waiting offers **Replaces #NNN?** in its panel, and again after Approve.
+
 ## Gaps
 
 `{name, why, priority 1-3, unlocks, budget, status, links: [{label, url, price}], source, suggestCover, boughtId, plan, findReq, options}`.
 `status`: `suggested` (from a re-analysis), `open`, `bought`, `covered`, `dropped`. `boughtId` = the wishlist item
 bought for it. The wishlist items meant to fix a gap are the ones whose `gapId` points at it.
+`replaces` = a retired item: a **Replace:** gap (`source: "replace"`), made from the Replace panel when you have nothing to swap in
+yet. **Bought it** on a wishlist item for it swaps the new piece into the outfits the old one left; **Use a piece I own** does the same
+with something already in the closet and closes the gap.
 
 | Field | Meaning |
 | --- | --- |

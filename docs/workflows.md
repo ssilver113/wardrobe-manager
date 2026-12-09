@@ -117,6 +117,20 @@ the item's or outfit's `cutReq`). "Cut out the outfit renders" means every outfi
 5. It tells you which items and outfits got one, and which were skipped. A cut-out never becomes the main
    image by itself: press **Make main** on it in the app.
 
+## "Replace #NNN with #MMM"
+
+For swapping a piece from chat, for example after logging a new pair of jeans. It does what **Replace** in the app does.
+
+1. Claude reads the two items and lists the outfits that use the old one: live ones with it in `itemIds` (a coat: pinned as
+   `coatId`) and the ones it retired (`retiredBy`). It shows them, says which keep their status (same type and a close
+   colour) and which go to Needs review, and waits for you to confirm or leave some out.
+2. For each confirmed outfit it puts the new id in place of the old one (keeping the order; a coat goes in `coatId`),
+   recomputes `formality`, appends `{at, from, to}` to `swaps`, and sets the status: kept, or back to `prevStatus` for one the
+   old piece retired (clearing `retiredBy`, `prevStatus`, `retiredAt`), or `draft` when the pieces differ. It never touches
+   images, `cover` or `review`.
+3. It retires the old item with `replacedBy` = the new id and `retiredWhy` naming it, and closes a live gap whose
+   `replaces` is the old item as `bought` with `boughtId`.
+
 ## "Refresh the guru"
 
 `meta/profile.guru` is what **Ask review** judges outfits against (shown on Profile). Claude re-reads your

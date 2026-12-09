@@ -342,6 +342,9 @@ details.dd[open] > summary::after{transform:translateY(1px) rotate(-135deg)}
 /* waiting for a background removal by Claude */
 .gal .t .cb{position:absolute;top:4px;right:4px;font:600 10px/1.5 Geist,system-ui,sans-serif;padding:0 3px;border-radius:6px;background:var(--solid);color:var(--ink);box-shadow:0 0 0 1px var(--line)}
 .gal .t:has(.cb) .kb{max-width:calc(100% - 30px)}
+.gal .t:has(.cb) .ob{top:24px}
+.gal .t:has(.ob) .kb{max-width:calc(100% - 50px)}
+.gal .t .ob{position:absolute;right:4px;top:4px;font:600 9px/1.5 Geist,system-ui,sans-serif;padding:0 5px;border-radius:6px;background:var(--solid);color:var(--muted);box-shadow:0 0 0 1px var(--line)}
 .gal .t .qb{position:absolute;right:4px;bottom:4px;font:600 9px/1.5 Geist,system-ui,sans-serif;padding:0 5px;border-radius:6px;background:var(--ink);color:var(--bg)}
 .nofile{padding:0 4px;font:500 11px/1.3 var(--body);color:var(--muted);text-align:center}
 .mini.gal .t .nofile{width:72px}
@@ -1126,7 +1129,7 @@ function itemFixes(){const out=[];for(const i of S.items){const oc=occFix(i.occa
 /* a fix already sent is skipped until the outfit's snapshot shows it (another collection's snapshot can arrive first) */
 const fixKey=d=>JSON.stringify(Object.keys(d).filter(k=>!/At$/.test(k)).sort().map(k=>[k,d[k]]));
 async function upkeepOutfits(){
-  if(OFF||!S.db||S._oup||S._oupOff||!S.ready.items||!S.ready.outfits)return;
+  if(OFF||!S.db||S._oup||S._oupOff||!S.ready.items||!S.ready.outfits||(S._oupPause&&Date.now()<S._oupPause))return;
   const sent=S._oupSent||(S._oupSent={}),all=outfitFixes().map(([id,d])=>["outfits/"+id,d]).concat(itemFixes().map(([id,d])=>["items/"+id,d])),ids=new Set(all.map(f=>f[0]));
   for(const id of Object.keys(sent))if(!ids.has(id))delete sent[id];
   const fx=all.filter(([id,d])=>sent[id]!==fixKey(d));if(!fx.length)return;S._oup=true;
@@ -1590,12 +1593,12 @@ function mountGallery(box,cfg){
   const draw=()=>{
     const L=cfg.list(),m=cfg.main();if(sel&&!L.some(e=>e.id===sel))sel=null;
     strip.innerHTML=L.map((e,k)=>'<button type="button" role="listitem" class="t'+(e.id===m?" on":"")+(e.id===sel?" sel":"")+'" data-g="'+esc(e.id)+'" aria-pressed="'+(e.id===sel)+'" title="'+esc((e.kind||"Photo")+(e.id===m?" · main image":"")+(e.req?" · waiting for a background removal":"")+". Tap to preview")+'">'+vis(e)+
-      (e.id===m?'<span class="lab">Main</span>':e.kind?'<span class="kb">'+esc(e.kind)+'</span>':"")+(e.coat?'<span class="cb" role="img" title="With coat: you are wearing a coat in it" aria-label="With coat">🧥</span>':"")+(e.req?'<span class="qb" title="'+esc(CUT_TIP)+'">✂ Waiting</span>':"")+'</button>').join("")||'<span class="small muted">No images yet.</span>';
+      (e.id===m?'<span class="lab">Main</span>':e.kind?'<span class="kb">'+esc(e.kind)+'</span>':"")+(e.coat?'<span class="cb" role="img" title="With coat: you are wearing a coat in it" aria-label="With coat">🧥</span>':"")+(e.old&&!e.req?'<span class="ob" title="Older version: from before a piece was swapped, so it shows the old piece">Older</span>':"")+(e.req?'<span class="qb" title="'+esc(CUT_TIP)+'">✂ Waiting</span>':"")+'</button>').join("")||'<span class="small muted">No images yet.</span>';
     const nq=L.filter(x=>x.req).length;gn.hidden=!nq;gn.textContent=cutNote(nq);gn.title=nq?CUT_TIP:"";
     const e=sel&&L.find(x=>x.id===sel);pv.hidden=!e;
     if(!e){shown=null;return;}
     if(shown!==e.id){pvImg.innerHTML=e.pv||vis(e);shown=e.id;}
-    pv.querySelector(".pv-k").textContent=[e.kind||"Photo",e.coat?"with coat":"",e.id===m?"main image":"",e.req?"waiting for a background removal":""].filter(Boolean).join(" · ");
+    pv.querySelector(".pv-k").textContent=[e.kind||"Photo",e.coat?"with coat":"",e.old?"older version: shows the piece swapped out":"",e.id===m?"main image":"",e.req?"waiting for a background removal":""].filter(Boolean).join(" · ");
     pv.querySelector(".pv-acts").innerHTML=cfg.acts(e,e.id===m).map(a=>'<button type="button" class="btn small'+(a.danger?" danger":"")+'" data-act="'+a.act+'"'+(a.title?' title="'+esc(a.title)+'"':"")+(a.off?" disabled":"")+'>'+esc(a.label)+'</button>').join("");
   };
   strip.addEventListener("click",ev=>{const b=ev.target.closest("[data-g]");if(!b)return;sel=sel===b.dataset.g?null:b.dataset.g;draw();
@@ -1620,12 +1623,14 @@ function openItem(id,navIds,selId,back){
   const cpw=price&&wears?(price/wears).toFixed(2)+" "+CUR+" per wear":price?"not worn yet":"add a price to see cost per wear";
   const wish=isWish(i),gap=wish&&gapById(i.gapId),pots=wish?potOf(i):[];
   const ist=i.status||"active",grp=b=>b.filter(Boolean).length?'<div class="pa-g">'+b.join("")+'</div>':"";
+  const rOuts=wish?[]:replaceOutfits(i),rFor=ist==="draft"?replaceFor(i):null,rForN=rFor?replaceOutfits(rFor).length:0;
   /* actions under the image: log a wear · status · Claude. Save and Delete stay at the bottom of the form. */
   const acts=[
     wish?"":grp(['<button class="btn" id="i-wore" type="button" title="Log a wear for today on this piece">Wore it today</button>']),
     grp([ist==="draft"?'<button class="btn primary" type="button" id="i-approve" title="Save your edits and move it into rotation">Approve</button>':"",
       ist==="retired"?'<button class="btn" type="button" data-dec="restore" data-id="'+esc(i.id)+'" title="Move it back from Retired into your closet">Restore to rotation</button>':
-        wish?"":'<button class="btn" type="button" data-dec="retire" data-id="'+esc(i.id)+'" title="'+TIP.retire+'">Retire</button>']),
+        wish?"":'<button class="btn" type="button" data-dec="retire" data-id="'+esc(i.id)+'" title="'+TIP.retire+'">Retire</button>',
+      rOuts.length?'<button class="btn" type="button" data-repl="'+esc(i.id)+'" title="Swap another piece in for this one in the '+rOuts.length+' outfit'+(rOuts.length>1?"s":"")+' that use it, then retire this one. For when it wore out and you have a new one.">Replace…</button>':""]),
     grp([((OFF||canDescribe())&&bestPhotos(i).length)?'<button class="btn" type="button" id="i-tag" title="Claude reads your photos again (the uncropped originals) and refills the name, colours, material and other details, replacing the current ones. The images stay as they are.">Describe again</button>':"",
       (OFF||S.sample)?'<button class="btn" type="button" id="i-fix" title="Tell Claude what is wrong (for example the real colour) and review its proposed fix, optionally for the outfits that use it too">Fix with Claude</button>':""])].join("");
   const html='<div class="hero'+(rawPhoto(i)?" photo":"")+'">'+pic(i)+'</div>'+
@@ -1640,6 +1645,7 @@ function openItem(id,navIds,selId,back){
       (i.wishReq?'<button class="btn small" type="button" id="i-unreq" title="Claude won&#39;t look into this one">Cancel the request</button>':shop?"":
         '<button class="btn small" type="button" id="i-find" title="Ask Claude to find where to buy this exact piece (or the closest match) the next time you say &quot;process the wishlist&quot; in Claude Code">Find where to buy</button>')+'</div></div>':"")+
   (i.suggest&&i.suggest.type==="retire"&&(i.status||"active")!=="retired"?'<div class="sugg"><b>Consider retiring</b><span class="small">'+esc(i.suggest.why||"")+'</span><div class="row w"><button class="btn small" type="button" data-dec="retire" data-id="'+esc(i.id)+'" title="'+TIP.retire+'">Retire</button><button class="btn small" type="button" data-dec="keep" data-id="'+esc(i.id)+'" title="'+TIP.keep+'">Keep for now</button></div></div>':"")+
+  (rFor?'<div class="sugg"><b>Replaces '+esc((idLabel(rFor)+" "+(rFor.name||"")).trim())+'?</b><span class="small">It looks like that retired piece: same kind and colour. '+rForN+' outfit'+(rForN>1?"s":"")+' with it '+(rForN>1?"are":"is")+' waiting. Replace swaps this piece into them and brings them back.</span><div class="row w"><button class="btn small" type="button" data-repl="'+esc(rFor.id)+'" data-repl-new="'+esc(i.id)+'" title="Swap this piece in for '+esc(idLabel(rFor))+' in its outfits">Replace…</button></div></div>':"")+
   ((i.status||"active")==="retired"?'<div class="sugg"><b>Retired</b><span class="small">'+esc(i.retiredWhy||"Still logged; restore it any time.")+'</span></div>':"")+
   '<form class="form" id="i-form">'+
     '<label class="f full"><span>Name</span><input type="text" id="i-name" value="'+esc(i.name)+'"></label>'+
@@ -1738,7 +1744,8 @@ function openItem(id,navIds,selId,back){
       const u=root.querySelector("#i-url").value.trim();
       if(!u)data.source=null;else if(!shop||u!==shop.url){if(!urlOk(u)){toast("The shop link should start with https://");return;}data.source={url:u,store:storeOf(u)};}
       const approving=i.status==="draft"&&data.status==="draft"&&approve;if(approving)data.status="active";
-      try{await S.db.collection("items").doc(id).update(data);toast(approving?"Approved: now in rotation.":"Saved.");closeSheet();}catch(err){toast(errMsg(err));}
+      try{await S.db.collection("items").doc(id).update(data);const rf=approving&&replaceFor(Object.assign({},i,data));
+        toast(approving?"Approved: now in rotation."+(rf?" It looks like a replacement for "+idLabel(rf)+".":""):"Saved.",rf?{label:"Replace "+idLabel(rf)+"…",run:()=>openReplace(rf.id,id)}:null);closeSheet();}catch(err){toast(errMsg(err));}
     });
     const wo=root.querySelector("#i-wore");
     if(wo)wo.addEventListener("click",async()=>{
@@ -1891,6 +1898,10 @@ function coverOf(o){const c=coverImg(o);return c?c.id:null;}
    outfit's images, else the flat-lay (null). Only for drawing: the Main label and every write go by coverOf. */
 function showImg(o){const c=coverImg(o);return !OFF||!c||blob(c.id)?c:outfitImages(o).find(x=>blob(x.id))||null;}
 const isCut=x=>!!x&&x.kind==="cutout";
+/* an image taken before the outfit's latest swap shows the old piece: a crop or cut-out goes by its source; no date = older */
+function olderImg(o,x,n){const s=arr(o&&o.swaps),at=s.length?Number(s[s.length-1].at)||0:0;if(!at||!x)return false;
+  if(x.src&&(n||0)<4){const src=outfitImages(o).find(y=>y.id===x.src);if(src)return olderImg(o,src,(n||0)+1);}
+  return !(Number(x.at)>=at);}
 /* the images a card or the preview steps through: the one shown (cover) first, then the outfit's other images of the same
    kind of picture (cut-outs with a cut-out, photos and renders with those), at most 4. Crops never; an offline copy only
    the ones it has. */
@@ -2180,7 +2191,7 @@ Each lens text: one to three sentences.`;
    and the images save on every tap and redraw in place, so unsaved form edits survive */
 function openOutfit(id,navIds,selId){
   const o=S.outfits.find(x=>x.id===id);if(!o)return;setNav("outfit",id,navIds);S.sheetFor={type:"outfit",id};S.back=null;
-  const st={images:outfitImages(o),cover:o.cover,itemIds:arr(o.itemIds).slice(),formality:o.formality,cutReq:arr(o.cutReq),coatId:o.coatId||null};
+  const st={images:outfitImages(o),cover:o.cover,itemIds:arr(o.itemIds).slice(),formality:o.formality,cutReq:arr(o.cutReq),coatId:o.coatId||null,swaps:arr(o.swaps)};
   const cur=()=>Object.assign({},o,st);
   const pieces=()=>st.itemIds.map(itemById).filter(Boolean).sort(bySlot);
   const cov=()=>coverOf(cur());
@@ -2208,6 +2219,8 @@ function openOutfit(id,navIds,selId){
   const pHint=()=>sel.size<2?"An outfit needs at least two pieces.":"Tap a piece to add or remove it. Each tap saves.";
   const ost=ostOf(o),by=o.retiredBy&&itemById(o.retiredBy),wl=wishIn(o),pot=ost!=="retired"&&wl.length>0;
   const odr=ost==="draft"&&!pot;
+  /* swaps (see replace a piece): images from before the latest one show the old piece */
+  const swaps=arr(o.swaps).filter(s=>s&&s.from&&s.to),swp=swaps[swaps.length-1]||null,oldCover=!!swp&&olderImg(o,coverImg(o));
   /* actions under the image: log a wear · status · Claude. Save and Delete stay at the bottom of the form. */
   const html='<div id="o-hero">'+heroHtml()+'</div>'+
     '<div class="pacts"><div class="pa-row w">'+
@@ -2219,7 +2232,11 @@ function openOutfit(id,navIds,selId){
     '</div><span class="small muted" id="o-stats">'+esc(stats())+'</span></div>'+
     (pot?'<div class="sugg"><b>Potential outfit</b><span class="small">It uses '+(wl.length>1?"wishlist pieces":"a wishlist piece")+' you don&#39;t own yet: '+esc(wl.map(i=>idLabel(i)+" "+(i.name||"")).join(", "))+'. It stays under Potential and moves to Needs review once you press Bought it on '+(wl.length>1?"them":"it")+'.</span></div>':"")+
     (ost==="draft"&&!pot?'<div class="sugg"><b>Needs review</b><span class="small">'+(o.source==="fix"?"Claude rethought this outfit after a fix to one of its pieces.":"Claude suggested this outfit.")+' Check it, then press Approve to move it into rotation.</span></div>':"")+
-    (ost==="retired"?'<div class="sugg"><b>Retired</b><span class="small">'+(by?"Retired with "+esc(idLabel(by)+" "+(by.name||"a piece"))+". It comes back when you restore that piece.":"Still logged with its review and wears; restore it any time.")+'</span></div>':"")+
+    (ost==="retired"?'<div class="sugg"><b>Retired</b><span class="small">'+(by?"Retired with "+esc(idLabel(by)+" "+(by.name||"a piece"))+". It comes back when you restore that piece, or when you replace it with another one.":"Still logged with its review and wears; restore it any time.")+'</span>'+
+      (by?'<div class="row w"><button class="btn small" type="button" data-repl="'+esc(by.id)+'" title="Pick a piece to take the place of '+esc(idLabel(by))+' in this outfit and the others it retired">Replace '+esc(idLabel(by))+'…</button></div>':"")+'</div>':"")+
+    (swp?'<div class="sugg" id="o-swaps"><span class="small"><b>Pieces swapped:</b> '+swaps.map(s=>{const f=itemById(s.from),t=itemById(s.to);return esc((f?idLabel(f)+" "+(f.name||""):"a piece")+" → "+(t?idLabel(t)+" "+(t.name||""):"a piece")+" ("+localIso(new Date(s.at)).slice(0,10)+")");}).join("; ")+'.'+
+      (oldCover?" The main image was taken before, so it still shows the old piece: Try on in Gemini for a new one.":"")+'</span>'+
+      '<div class="row w"><button class="btn small" type="button" id="o-unswap" title="Put '+esc(idLabel(itemById(swp.from))||"the old piece")+' back in place of '+esc(idLabel(itemById(swp.to))||"the new one")+'. If the old piece is retired, the outfit retires with it again.">Undo the last swap</button></div></div>':"")+
     '<div id="o-review">'+reviewHtml(o)+'</div>'+
     '<form class="form" id="o-form">'+
       '<label class="f full"><span>Name</span><input type="text" id="o-name" value="'+esc(o.name||"")+'" placeholder="e.g. Grey flannel office"></label>'+
@@ -2321,11 +2338,19 @@ function openOutfit(id,navIds,selId){
         toast(pinnedCoat(cur())?"Logged for the outfit, its pieces and its coat.":"Logged for the outfit and its pieces.");closeSheet();
       }catch(err){toast(errMsg(err));}
     });
+    /* undo the latest swap: the old piece goes back in place of the new one (a retired old piece retires the outfit again) */
+    const us=root.querySelector("#o-unswap");
+    if(us)us.addEventListener("click",async()=>{if(OFF||!swp)return;const f=itemById(swp.from);if(!f){toast("The old piece is no longer in the app.");return;}
+      const d={swaps:swaps.slice(0,-1)};
+      if(isOut(f)){if(st.coatId===swp.to)d.coatId=swp.from;}
+      else if(st.itemIds.includes(swp.to)){const ids=[];for(const k of st.itemIds){const v=k===swp.to?swp.from:k;if(!ids.includes(v))ids.push(v);}d.itemIds=ids;d.formality=outfitFormality(ids.map(itemById).filter(Boolean));}
+      us.disabled=true;pauseUpkeep();
+      if(await save(d,(idLabel(f)+" "+(f.name||"")).trim()+" is back in this outfit"+(f.status==="retired"?". It is retired, so the outfit retires with it again.":".")))setTimeout(()=>{if(S.sheetFor&&S.sheetFor.id===id)openOutfit(id);},300);else us.disabled=false;});
     const imgOf=k=>st.images.find(x=>x.id===k),cutsOf=k=>st.images.filter(x=>isCut(x)&&x.src===k).map(x=>x.id);
     /* coat: true marks a photo or render that shows you in a coat (not one of the pieces); its crops and cut-outs follow it */
     const hasCoat=(x,n)=>!!x&&(x.coat||(n<4&&x.src&&hasCoat(imgOf(x.src),n+1)));
     const gal=mountGallery(root.querySelector("#o-imgs"),{
-      list:()=>st.images.map(x=>({id:x.id,kind:KIND[x.kind]||"Image",img:blob(x.id),req:st.cutReq.includes(x.id),coat:hasCoat(x,0)})).concat([{id:"board",kind:"Flat-lay",html:'<span class="flat-t">'+pieces().slice(0,4).map(pic).join("")+'</span>',pv:boardHtml(cur(),true)}]),
+      list:()=>st.images.map(x=>({id:x.id,kind:KIND[x.kind]||"Image",img:blob(x.id),req:st.cutReq.includes(x.id),coat:hasCoat(x,0),old:olderImg(cur(),x)})).concat([{id:"board",kind:"Flat-lay",html:'<span class="flat-t">'+pieces().slice(0,4).map(pic).join("")+'</span>',pv:boardHtml(cur(),true)}]),
       main:()=>cov()||"board",
       /* crop and background removal: your photos, renders and their crops; never the flat-lay or a cut-out */
       acts:(e,isMain)=>{const x=imgOf(e.id),own=!!x&&!isCut(x);
@@ -2626,11 +2651,120 @@ async function decide(id,dec){
     dec==="restore"?S.outfits.filter(o=>ostOf(o)==="retired"&&o.retiredBy===id&&!arr(o.itemIds).some(k=>retd.has(k))).length:0;
   const ofs=nO+" outfit"+(nO>1?"s":"");
   try{await S.db.collection("items").doc(id).update(data);
-    toast(dec==="retire"?(nO?"Retired, with the "+ofs+" that use"+(nO>1?"":"s")+" it. Find them under Retired and All.":"Retired: find it under Retired and All."):
-      dec==="keep"?"Kept. It won't be suggested again unless something changes.":(nO?"Back in rotation, with "+ofs+" that retired with it.":"Back in rotation."));
+    toast(dec==="retire"?(nO?"Retired, with the "+ofs+" that use"+(nO>1?"":"s")+" it. Replace it to bring them back with another piece.":"Retired: find it under Retired and All."):
+      dec==="keep"?"Kept. It won't be suggested again unless something changes.":(nO?"Back in rotation, with "+ofs+" that retired with it.":"Back in rotation."),
+      dec==="retire"&&nO?{label:"Replace…",run:()=>openReplace(id)}:null);
     if(S.sheetFor&&S.sheetFor.type==="item"&&S.sheetFor.id===id)closeSheet();}catch(err){toast(errMsg(err));}
 }
 document.addEventListener("click",e=>{const b=e.target.closest("[data-dec]");if(!b||OFF)return;e.preventDefault();e.stopPropagation();decide(b.dataset.id,b.dataset.dec);},true);
+
+/* ---------- replace a piece: swap a new piece in for an old one in the outfits that use it, then retire the old one ----------
+   The outfits: live ones (in rotation, in review, potential) with the old piece among their pieces (a coat: pinned on them),
+   plus the ones it retired (retiredBy). A near-identical swap (sameKind: same type, close colour) keeps an outfit's status and
+   brings a retired one back where it was; any other swap sends it to Needs review. Each outfit keeps swaps:[{at, from, to}];
+   its photos and renders from before the latest swap are badged Older (they show the old piece). The old piece retires with
+   replacedBy = the new one. A gap with replaces = the old piece is a "Replace:" gap on Shopping; Bought it there swaps too. */
+const subWords=i=>String((i&&i.subcategory)||"").toLowerCase().split(/\s+/).filter(Boolean);
+const subMatch=(a,b)=>{const x=subWords(a),y=subWords(b);if(!x.length||!y.length)return false;const [s,l]=x.length<=y.length?[x,y]:[y,x];return s.every(w=>l.includes(w));};
+const primHex=i=>arr(i&&i.colors).map(c=>c&&c.hex).find(hexOk);
+const primName=i=>String((arr(i&&i.colors)[0]||{}).name||"").trim().toLowerCase();
+function colDist(a,b){const p=primHex(a),q=primHex(b);if(!p||!q)return 1e9;const [r,g,bl]=hexRgb(p),[R,G,B]=hexRgb(q);return Math.sqrt((r-R)**2*.3+(g-G)**2*.59+(bl-B)**2*.11);}
+const sameKind=(a,b)=>!!a&&!!b&&a.category===b.category&&subMatch(a,b)&&(colDist(a,b)<=35||(!!primName(a)&&primName(a)===primName(b)));
+/* pieces that could take its place: same category, the same kind first, then the closest colour */
+function replaceCands(old){
+  return S.items.filter(i=>i.id!==old.id&&!isWish(i)&&i.status!=="retired"&&i.category===old.category)
+    .sort((a,b)=>(sameKind(old,b)-sameKind(old,a))||(subMatch(old,b)-subMatch(old,a))||colDist(old,a)-colDist(old,b));}
+function replaceOutfits(old){
+  if(isOut(old))return S.outfits.filter(o=>o.coatId===old.id&&ostOf(o)!=="retired");
+  return S.outfits.filter(o=>arr(o.itemIds).includes(old.id)&&(ostOf(o)!=="retired"||o.retiredBy===old.id));}
+/* a retired piece with outfits waiting that this one looks like (offered when you review a new piece) */
+const replaceFor=i=>i&&!isWish(i)?S.items.find(r=>r.status==="retired"&&!r.replacedBy&&r.id!==i.id&&sameKind(r,i)&&replaceOutfits(r).length):null;
+/* the status an outfit ends up with after the swap */
+function swapStatus(o,old,nw){const st=ostOf(o),keep=sameKind(old,nw);
+  if(st==="retired")return keep&&o.prevStatus!=="draft"?"active":"draft";return st==="active"&&!keep?"draft":st;}
+function swapDoc(o,old,nw,now){
+  const d={swaps:arr(o.swaps).concat({at:now,from:old.id,to:nw.id})},st=swapStatus(o,old,nw);
+  if(isOut(old))d.coatId=nw.id;
+  else{const ids=[];for(const k of arr(o.itemIds)){const v=k===old.id?nw.id:k;if(!ids.includes(v))ids.push(v);}
+    d.itemIds=ids;d.formality=outfitFormality(ids.map(x=>x===nw.id?nw:itemById(x)).filter(Boolean));}
+  if(ostOf(o)==="retired")Object.assign(d,{status:st,prevStatus:null,retiredBy:null,retiredAt:null,restoredAt:now});
+  else if(st!==ostOf(o))d.status=st;
+  return d;}
+const prevOf=(x,d)=>{const p={};Object.keys(d).forEach(k=>{if(k!=="updatedAt")p[k]=x[k]===undefined?null:x[k];});return p;};
+/* upkeepOutfits waits while a swap lands, so it never acts on half-arrived snapshots */
+const pauseUpkeep=()=>{S._oupPause=Date.now()+5000;setTimeout(upkeepOutfits,5200);};
+async function runReplace(old,nw,outs,gid){
+  const now=Date.now(),undo=[],put=async(path,d,x)=>{undo.push([path,prevOf(x,d)]);await S.db.doc(path).update(Object.assign({},d,{updatedAt:now}));};
+  pauseUpkeep();
+  try{
+    for(const o of outs)await put("outfits/"+o.id,swapDoc(o,old,nw,now),o);
+    const why="Replaced by "+(idLabel(nw)+" "+(nw.name||"")).trim()+".";
+    await put("items/"+old.id,old.status==="retired"?Object.assign({replacedBy:nw.id},old.retiredWhy?{}:{retiredWhy:why}):
+      {status:"retired",retiredAt:now,retiredWhy:why,replacedBy:nw.id,suggest:null},old);
+    const g=gid&&gapById(gid);if(gapLive(g))await put("gaps/"+gid,{status:"bought",boughtId:nw.id,findReq:null,suggestCover:null},g);
+  }catch(err){err.undo=undo;throw err;}
+  return undo;}
+async function undoReplace(undo){if(!undo||!undo.length)return;pauseUpkeep();
+  try{for(const [path,p] of undo.slice().reverse())await S.db.doc(path).update(Object.assign({},p,{updatedAt:Date.now()}));toast("Swap undone.");}
+  catch(err){toast(errMsg(err));}}
+function replaceMsg(old,nw,outs){
+  const n=outs.length,to=outs.map(o=>swapStatus(o,old,nw)),rot=to.filter(s=>s==="active").length,rev=to.filter(s=>s==="draft").length;
+  return (n?"Swapped into "+n+" outfit"+(n>1?"s":"")+" ("+[rot?rot+" in rotation":"",rev?rev+" to check under Needs review":""].filter(Boolean).join(", ")+"). ":"")+
+    (old.status==="retired"?"":idLabel(old)+" retired.");}
+/* a "Replace:" gap on Shopping for a piece you haven't got yet; its plan = the outfits it left */
+async function replaceGap(old){
+  const ex=S.gaps.find(g=>gapLive(g)&&g.replaces===old.id);if(ex){toast("Already on Shopping: "+ex.name+".");return false;}
+  const outs=replaceOutfits(old),now=Date.now();
+  const pl=cleanPlan(outs.map(o=>({itemIds:arr(o.itemIds).filter(k=>k!==old.id),note:[o.name,arr(o.occasions).join(", ")].filter(Boolean).join(" · ")})),now);
+  try{await S.db.collection("gaps").doc().set({name:("Replace: "+(old.name||"piece")).slice(0,100),
+      why:(idLabel(old)+" "+(old.name||"")).trim()+(!outs.length?" needs a replacement.":old.status==="retired"?" leaves "+outs.length+" outfit"+(outs.length>1?"s":"")+" waiting for a replacement.":
+        " needs a replacement for the "+outs.length+" outfit"+(outs.length>1?"s":"")+" that use it."),
+      priority:2,budget:Number(old.price)||null,unlocks:pl?pl.outfits.length:outs.length||null,plan:pl,replaces:old.id,links:[],status:"open",source:"replace",createdAt:now,updatedAt:now});
+    toast("Added to Shopping. When you buy it, Bought it swaps it into those outfits.");return true;}
+  catch(err){toast(errMsg(err));return false;}}
+function openReplace(oldId,newId,opt){
+  const old=itemById(oldId);if(!old)return;opt=opt||{};
+  const outs=replaceOutfits(old),cands=replaceCands(old),on=new Set(outs.map(o=>o.id));
+  let pick=newId&&cands.some(c=>c.id===newId)?newId:null;
+  const near=cands.filter(c=>subMatch(old,c)),rest=cands.filter(c=>!subMatch(old,c)),gapOn=S.gaps.some(g=>gapLive(g)&&g.replaces===old.id);
+  const ctile=i=>'<button type="button" class="t'+(i.id===pick?" on":"")+'" data-rp="'+esc(i.id)+'" aria-pressed="'+(i.id===pick)+'" title="'+esc((idLabel(i)+" "+(i.name||"")).trim()+(sameKind(old,i)?" · same kind and colour":""))+'">'+pic(i)+(i.id===pick?'<span class="lab">New</span>':"")+'</button>';
+  const otile=o=>{const nw=pick&&itemById(pick),st=ostOf(o),to=nw?swapStatus(o,old,nw):st,OL={active:"In rotation",draft:"Needs review",retired:"Retired"};
+    return '<button type="button" class="t'+(on.has(o.id)?" on":" off")+'" data-ro="'+esc(o.id)+'" aria-pressed="'+on.has(o.id)+'" title="'+esc((idLabel(o)+" "+(o.name||"Outfit")).trim()+": "+OL[st]+(on.has(o.id)&&nw&&to!==st?" → "+OL[to]:"")+(on.has(o.id)?". Tap to leave it out":". Left out: tap to include it"))+'">'+boardThumb(o)+(on.has(o.id)&&nw&&to!==st?'<span class="lab">'+(to==="draft"?"Review":"Back")+'</span>':"")+'</button>';};
+  const sum=()=>{const nw=pick&&itemById(pick),sel=outs.filter(o=>on.has(o.id));
+    if(!nw)return cands.length?"Pick the piece that takes its place.":"Nothing in your closet can take its place yet.";
+    const k=sameKind(old,nw),back=sel.filter(o=>ostOf(o)==="retired").length;
+    return (k?"Same kind and colour: the outfits keep their status"+(back?", and the "+(back>1?back+" ":"")+"retired with it come"+(back>1?"":"s")+" back where "+(back>1?"they were":"it was"):"")+".":"A different kind or colour: the outfits go to Needs review so you can check them.")+
+      " Their photos and renders show the old piece; they stay, badged Older, until you add new ones (Try on in Gemini).";};
+  const html='<div id="rp" style="display:grid;gap:20px"><div class="row" style="gap:12px;align-items:center"><div class="mini"><span class="t">'+pic(old)+'</span></div><div style="display:grid;gap:2px"><b>'+esc((idLabel(old)+" "+(old.name||"")).trim())+'</b>'+
+      '<span class="small muted">'+(old.status==="retired"?"Retired":"Retires once it is replaced")+' · in '+outs.length+' outfit'+(outs.length===1?"":"s")+'</span></div></div>'+
+    '<div><span class="tagline">The new piece</span>'+(cands.length?'<div class="mini" id="rp-c" style="margin-top:6px">'+near.map(ctile).join("")+'</div>'+
+      (rest.length?'<details'+(near.length?"":" open")+'><summary class="small">Other '+esc(CATS.find(c=>c[0]===old.category)?.[1]||old.category||"pieces").toLowerCase()+' ('+rest.length+')</summary><div class="mini" id="rp-c2" style="margin-top:6px">'+rest.map(ctile).join("")+'</div></details>':""):
+      '<p class="small muted" style="margin:4px 0 0">No '+esc(old.subcategory||old.category||"piece")+' in your closet can take its place.</p>')+'</div>'+
+    (outs.length?'<div><span class="tagline">Outfits · <span id="rp-n">'+on.size+'</span> of '+outs.length+'</span><div class="mini" id="rp-o" style="margin-top:6px">'+outs.map(otile).join("")+'</div><span class="small muted">Tap an outfit to leave it out; it stays as it is'+(old.status==="retired"?"":" and retires with the old piece")+'.</span></div>':"")+
+    '<p class="small" id="rp-sum" style="margin:0">'+esc(sum())+'</p>'+
+    '<div class="row w"><button type="button" class="btn primary" id="rp-go"'+(pick?"":" disabled")+' title="Swap the new piece into the outfits you kept ticked and retire the old one. Undo appears right after.">Replace</button>'+
+      '<button type="button" class="btn" id="rp-no">Cancel</button>'+
+      (opt.gapId||gapOn?"":'<button type="button" class="btn" id="rp-gap" title="Add a Replace gap to Shopping with these outfits as its plan. When you buy the piece, Bought it swaps it into them.">Not got one yet: add to Shopping</button>')+'</div></div>';
+  openSheet("Replace "+(old.name||"piece"),html,root=>{
+    const draw=()=>{root.querySelectorAll("#rp-c,#rp-c2").forEach(b=>{b.innerHTML=(b.id==="rp-c"?near:rest).map(ctile).join("");});
+      const ob=root.querySelector("#rp-o");if(ob)ob.innerHTML=outs.map(otile).join("");
+      const n=root.querySelector("#rp-n");if(n)n.textContent=on.size;root.querySelector("#rp-sum").textContent=sum();
+      const go=root.querySelector("#rp-go");go.disabled=!pick;const k=outs.filter(o=>on.has(o.id)).length;go.textContent=k?"Replace in "+k+" outfit"+(k>1?"s":""):"Replace";};
+    draw();
+    root.querySelector("#rp").addEventListener("click",e=>{const c=e.target.closest("[data-rp]");if(c){pick=pick===c.dataset.rp?null:c.dataset.rp;draw();return;}
+      const o=e.target.closest("[data-ro]");if(o){on.has(o.dataset.ro)?on.delete(o.dataset.ro):on.add(o.dataset.ro);draw();}});
+    root.querySelector("#rp-no").addEventListener("click",()=>opt.back?opt.back():closeSheet());
+    const gb=root.querySelector("#rp-gap");if(gb)gb.addEventListener("click",async()=>{if(OFF)return;gb.disabled=true;if(await replaceGap(old))closeSheet();else gb.disabled=false;});
+    root.querySelector("#rp-go").addEventListener("click",async()=>{if(OFF||!pick)return;const nw=itemById(pick),sel=outs.filter(o=>on.has(o.id));if(!nw)return;
+      root.querySelectorAll("button").forEach(b=>b.disabled=true);
+      try{const undo=await runReplace(old,nw,sel,opt.gapId);closeSheet();toast(replaceMsg(old,nw,sel),{label:"Undo",run:()=>undoReplace(undo)},9000);}
+      catch(err){toast(errMsg(err)+(err.undo&&err.undo.length?" Some outfits changed already.":""),err.undo&&err.undo.length?{label:"Undo",run:()=>undoReplace(err.undo)}:null);draw();
+        root.querySelectorAll("button").forEach(b=>b.disabled=false);}});
+  },idLabel(old));
+}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-repl]");if(!b)return;e.preventDefault();if(OFF)return;
+  if($("sheet").classList.contains("on")&&S.sheetDirty&&S.sheetDirty()){toast("Save or undo your edits first: Replace opens another screen.");return;}
+  openReplace(b.dataset.repl,b.dataset.replNew||null,b.dataset.replGap?{gapId:b.dataset.replGap}:null);});
 function renderCleanup(){
   const sug=S.items.filter(i=>i.suggest&&i.suggest.type==="retire"&&(i.status||"active")!=="retired");
   $("cr-count").textContent=sug.length?"("+sug.length+")":"";
@@ -2706,9 +2840,11 @@ function renderGaps(){
   const row=g=>{
     const st=g.status||"open",live=gapLive(g),cs=live?candidates(g.id):[],bought=g.boughtId&&itemById(g.boughtId);
     const pl=planOf(g),opts=live?optsOf(g):[],n=pl.length||Number(g.unlocks)||0,gid=esc(g.id);
+    const rpl=g.replaces&&itemById(g.replaces),rplN=rpl&&live?replaceOutfits(rpl).length:0;
     const links=arr(g.links).filter(l=>l&&urlOk(l.url)).map(l=>'<a href="'+esc(l.url)+'" target="_blank" rel="noopener noreferrer">'+esc(l.label||"Link")+(l.price?" · "+esc(l.price):"")+'</a>').join("");
     return '<div class="gap p'+pri(g)+'"'+(live?"":' style="opacity:.6"')+'><div class="h"><b>'+esc(g.name)+'</b><span class="small muted">'+(n?n+" new outfit"+(n>1?"s":"")+" · ":"")+(g.budget?"≤ "+esc(g.budget)+" "+esc(CUR)+" · ":"")+esc(GST[st]||st)+'</span></div>'+
-      (g.why?'<span class="small">'+esc(g.why)+'</span>':"")+(links?'<div class="links">'+links+'</div>':"")+
+      (g.why?'<span class="small">'+esc(g.why)+'</span>':"")+
+      (rpl&&live?'<span class="small muted">Replaces '+esc((idLabel(rpl)+" "+(rpl.name||"")).trim())+(rplN?": Bought it on a wishlist item for this gap swaps it into the "+rplN+" outfit"+(rplN>1?"s":"")+" it left.":".")+'</span>':"")+(links?'<div class="links">'+links+'</div>':"")+
       (cs.length?'<span class="small wl">On the wishlist: '+cs.map(i=>'<button type="button" class="lk" data-item="'+esc(i.id)+'" title="Open it">'+esc((idLabel(i)+" "+(i.name||"Untitled")).trim())+'</button>').join(", ")+'</span>':"")+
       (bought?'<div class="row" style="gap:10px"><div class="mini"><button type="button" class="t" data-item="'+esc(bought.id)+'" title="'+esc(bought.name)+'">'+pic(bought)+'</button></div><span class="small muted">Bought: '+esc(idLabel(bought)+" "+(bought.name||""))+'</span></div>':"")+
       (pl.length?'<details><summary class="small">The plan: '+pl.length+' outfit'+(pl.length>1?"s":"")+' it completes</summary><div class="plan">'+
@@ -2720,6 +2856,7 @@ function renderGaps(){
       (g.suggestCover&&st==="open"?'<div class="sugg"><span class="small"><b>You may already have this:</b> '+esc(g.suggestCover.why||"")+'</span><div class="mini">'+arr(g.suggestCover.itemIds).map(itemById).filter(Boolean).map(i=>'<span class="t" title="'+esc(i.name)+'">'+pic(i)+'</span>').join("")+'</div><div class="row w"><button class="btn small" data-gap="'+esc(g.id)+'" data-st="covered" type="button" title="A piece you own already does this job: close the gap">Yes, close it</button><button class="btn small" data-gap="'+esc(g.id)+'" data-st="open" data-clear="1" type="button" title="Keep the gap open and drop this suggestion">No, still need it</button></div></div>':"")+
       '<div class="row w">'+(st==="suggested"?'<button class="btn small" data-gap="'+esc(g.id)+'" data-st="open" type="button" title="Accept Claude&#39;s suggestion into your shopping gaps">Add to gaps</button><button class="btn small" data-gap="'+esc(g.id)+'" data-st="dropped" type="button" title="Throw this suggestion away">Dismiss</button>':st==="open"?(g.findReq?"":'<button class="btn small primary" data-gfind="'+gid+'" type="button" title="Ask Claude to search shops for 3-4 real pieces that fit this gap. They show up here with a photo, price and link; add the ones you like to your wishlist.">'+(opts.length?"Find more options":"Find options")+'</button>')+
         '<button class="btn small" data-gplan="'+gid+'" type="button" title="Claude works out which outfits from your closet this piece would complete">'+(pl.length?"Redo the plan":"Work out the plan")+'</button>'+
+        (rpl?'<button class="btn small" data-repl="'+esc(rpl.id)+'" data-repl-gap="'+gid+'" type="button" title="You already have a piece that can take its place: swap it into the outfits '+esc(idLabel(rpl))+' left and close this gap as bought">Use a piece I own…</button>':"")+
         '<button class="btn small" data-gap="'+gid+'" data-st="bought" type="button" title="'+(cs.length?"Close the gap as bought. To log what you bought, open its wishlist item and press Bought it there instead.":"Close the gap as bought. Add the new piece to your closet separately.")+'">Bought it</button><button class="btn small" data-gap="'+gid+'" data-st="dropped" type="button" title="Close the gap without buying anything. Its wishlist items stay on the wishlist.">Not needed</button>':'<button class="btn small" data-gap="'+esc(g.id)+'" data-st="open" type="button" title="Put it back on the open list">Reopen</button>')+'</div></div>';
   };
   const liveG=list.filter(gapLive),closed=list.filter(g=>!gapLive(g));
@@ -2954,6 +3091,8 @@ Return JSON only: {"outfits":[{"name":"2-5 words","itemIds":[${coat?'"..."':`"${
 function openBought(id){
   const i=itemById(id);if(!i)return;
   const g=gapById(i.gapId),others=gapLive(g)?candidates(g.id).filter(x=>x.id!==id):[],pots=potOf(i);
+  /* a "Replace:" gap: the piece bought takes the retired one's place in the outfits it left */
+  const rpl=gapLive(g)&&g.replaces&&itemById(g.replaces),routs=rpl&&rpl.category===i.category?replaceOutfits(rpl):[];
   const d=new Date(),ym=d.getFullYear()+"-"+pad(d.getMonth()+1);
   const html='<div class="row" style="gap:12px;align-items:center"><div class="mini"><span class="t">'+pic(i)+'</span></div><div style="display:grid;gap:2px"><b>'+esc(i.name||"Wishlist item")+'</b><span class="small muted">'+esc([idLabel(i),money(i.listPrice)&&"shop price "+money(i.listPrice)].filter(Boolean).join(" · "))+'</span></div></div>'+
     '<form class="form" id="b-form">'+
@@ -2961,6 +3100,7 @@ function openBought(id){
       '<label class="f"><span>Bought</span><input type="month" id="b-month" value="'+ym+'"></label>'+
       '<label class="f"><span>Size</span><input type="text" id="b-size" value="'+esc(i.size||"")+'" placeholder="M, 52, W34 L34"></label>'+
       (gapLive(g)?'<label class="small row full" style="gap:8px;flex-wrap:nowrap;align-items:flex-start"><input type="checkbox" id="b-gap" checked> Close the gap “'+esc(g.name)+'” as bought</label>':"")+
+      (routs.length?'<label class="small row full" style="gap:8px;flex-wrap:nowrap;align-items:flex-start"><input type="checkbox" id="b-repl" checked> Swap it into the '+routs.length+' outfit'+(routs.length>1?"s":"")+' '+esc((idLabel(rpl)+" "+(rpl.name||"")).trim())+' left ('+(sameKind(rpl,i)?"same kind and colour: they keep their status or come back":"they go to Needs review")+')</label>':"")+
       (others.length?'<label class="small row full" style="gap:8px;flex-wrap:nowrap;align-items:flex-start"><input type="checkbox" id="b-others" checked> Remove the other '+others.length+' wishlist item'+(others.length>1?"s":"")+' for this gap (hidden like a delete; Claude can bring one back)</label>':"")+
       '<p class="small muted full" style="margin:0">It moves to your closet under <b>Needs review</b>'+(pots.length?", and its "+pots.length+" potential outfit"+(pots.length>1?"s move":" moves")+" to Needs review under Outfits":"")+'. Add your own photos once you have it, then approve it.</p>'+
       '<div class="full row"><button class="btn primary" type="submit">Bought it</button><button class="btn" type="button" id="b-back">Back</button></div></form>';
@@ -2973,6 +3113,9 @@ function openBought(id){
         await S.db.collection("items").doc(id).update({status:"draft",price:pr===""?null:Number(pr),purchased:root.querySelector("#b-month").value,size:root.querySelector("#b-size").value.trim(),wishReq:null,boughtAt:now,updatedAt:now});
         if(gc&&gc.checked)await S.db.collection("gaps").doc(g.id).update({status:"bought",boughtId:id,suggestCover:null,findReq:null,updatedAt:now});
         if(oc&&oc.checked)for(const x of others)await S.db.collection("items").doc(x.id).update({deletedAt:now,updatedAt:now});
+        const rc=root.querySelector("#b-repl");
+        if(rc&&rc.checked){const nw=Object.assign({},itemById(id)||i,{status:"draft"});await runReplace(rpl,nw,routs,null);
+          toast("In your closet under Needs review. "+replaceMsg(rpl,nw,routs));closeSheet();return;}
         toast("In your closet under Needs review"+(pots.length?", with "+pots.length+" outfit"+(pots.length>1?"s":"")+" to review":"")+".");
         closeSheet();
       }catch(err){toast(errMsg(err));root.querySelectorAll("button").forEach(b=>b.disabled=false);}

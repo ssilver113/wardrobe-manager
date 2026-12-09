@@ -129,6 +129,20 @@ ITEMS = [
      dict(material="wool", formality=2, warmth=4, pattern="texture", seasons=["autumn", "winter"],
           occasions=["everyday", "active"], details=["cable knit"], status="wishlist", listPrice=89,
           source={"url": "https://example.com/products/ecru-fisherman-knit", "store": "example.com"})),
+    # Replace: the worn-out black jeans were swapped for new ones in their outfit (replacedBy, outfit swaps);
+    # the grey suede sneakers retired with an outfit that waits for a replacement (a "Replace:" gap on Shopping)
+    ("washed-black-jeans", "Washed black jeans", "bottom", "jeans", "jeans", [("washed black", "#2e2e31")],
+     dict(brand="Demo Denim", size="W32 L32", material="stretch denim", formality=2, warmth=3, pattern="solid",
+          seasons=["spring", "autumn", "winter"], occasions=["everyday", "evening out"], details=["five pocket", "slim leg"],
+          status="retired", retiredWhy="Replaced by #017 Black slim jeans.", price=70, purchased="2023-02", wears=[60, 90, 120])),
+    ("black-slim-jeans", "Black slim jeans", "bottom", "jeans", "jeans", [("black", "#1d1d20")],
+     dict(brand="Demo Denim", size="W32 L32", material="rigid denim", formality=2, warmth=3, pattern="solid",
+          seasons=["spring", "autumn", "winter"], occasions=["everyday", "evening out"], details=["five pocket", "slim leg"],
+          price=85, purchased="2026-11", fit="slim", wears=[4])),
+    ("grey-suede-sneakers", "Grey suede sneakers", "shoes", "sneakers", "sneaker", [("grey", "#8f8d89")],
+     dict(brand="Courtside", size="EU 43", material="suede", formality=2, warmth=2, pattern="solid",
+          seasons=["spring", "autumn"], occasions=["everyday"], details=["gum sole"], status="retired",
+          retiredWhy="The sole split.", price=90, purchased="2024-04", wears=[30, 50, 80])),
 ]
 
 
@@ -155,6 +169,9 @@ def build():
         items.append(it)
 
     by = {it["name"]: it["id"] for it in items}
+    for it in items:  # Replace: the old pair points at the one that took its place
+        if it["name"] == "Washed black jeans":
+            it["replacedBy"] = by["Black slim jeans"]
 
     def ids(*names):
         return [by[k] for k in names]
@@ -193,6 +210,18 @@ def build():
          "itemIds": ids("White oxford shirt", "Navy unstructured wool blazer", "Stone chinos", "Dark brown suede boots"),
          "status": "draft", "rating": 0, "occasions": ["work"], "seasons": ["spring", "autumn"],
          "notes": "Blazer open, no tie, collar outside.", "wears": [], "images": [], "cover": "board", "source": "wishlist"},
+        # Replace: the new black jeans took the old pair's place (swaps); same kind and colour, so it stayed in rotation
+        {"id": "demo-o06", "num": 6, "name": "Black and white",
+         "itemIds": ids("White oxford shirt", "Black slim jeans", "White leather sneakers"),
+         "swaps": [{"at": NOW_MS - 3 * DAY, "from": by["Washed black jeans"], "to": by["Black slim jeans"]}],
+         "status": "active", "rating": 4, "occasions": ["everyday", "evening out"], "seasons": ["spring", "autumn"],
+         "notes": "Sleeves rolled, shirt untucked.", "wears": [days_ago(4), days_ago(60)], "images": [], "cover": "board", "source": "manual"},
+        # retired with its sneakers: it comes back when they are replaced (the Replace gap below)
+        {"id": "demo-o07", "num": 7, "name": "Grey and navy weekend",
+         "itemIds": ids("Navy crew-neck tee", "Mid-blue straight jeans", "Grey suede sneakers"),
+         "status": "retired", "prevStatus": "active", "retiredBy": by["Grey suede sneakers"], "retiredAt": NOW_MS - 20 * DAY,
+         "rating": 3, "occasions": ["everyday"], "seasons": ["spring", "autumn"],
+         "notes": "", "wears": [days_ago(30)], "images": [], "cover": "board", "source": "manual"},
     ]
     for o in outfits:
         o.setdefault("createdAt", NOW_MS - 120 * DAY)
@@ -250,6 +279,9 @@ def build():
          "findReq": {"at": NOW_MS - DAY, "note": "merino or lambswool, not too slim"},
          "plan": plan(("Over the oxford with chinos: easy office.", ("White oxford shirt", "Stone chinos", "Dark brown suede boots")),
                       ("With jeans and suede boots for cold weekends.", ("Mid-blue straight jeans", "Dark brown suede boots")))},
+        {"id": "demo-g05", "name": "Replace: Grey suede sneakers", "why": "#018 Grey suede sneakers leaves 1 outfit waiting for a replacement.",
+         "priority": 2, "unlocks": 1, "budget": 90, "status": "open", "links": [], "source": "replace", "replaces": by["Grey suede sneakers"],
+         "plan": plan(("Grey and navy weekend · everyday", ("Navy crew-neck tee", "Mid-blue straight jeans")))},
         {"id": "demo-g03", "name": "Grey hooded sweatshirt", "why": "A softer layer for weekends.", "priority": 3,
          "budget": 60, "status": "bought", "links": [], "source": "manual"},
     ]
