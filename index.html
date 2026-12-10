@@ -1573,12 +1573,12 @@ $("sheet-fav").addEventListener("click",async()=>{const b=$("sheet-fav"),fn=S.fa
 function closeSheet(){$("scrim").classList.remove("on");$("sheet").classList.remove("on");$("sheet").setAttribute("aria-hidden","true");S.sheetFor=null;S.back=null;}
 /* S.back = {type, id, ids, nav, prev}: the panel this one was opened from. type "outfit": an item opened from an outfit, kept
    while stepping through its pieces (ids). type "item": an outfit opened from an item's outfit list, kept while stepping
-   through that list (ids); prev = the item's own back, so back on the item still leads on to the outfit it came from. */
+   through that list (ids); prev = the back the panel we return to had (either way), so going back keeps leading back. */
 function drawBack(){const b=S.back,el=$("sheet-back"),x=b&&(b.type==="item"?itemById(b.id):S.outfits.find(o=>o.id===b.id));el.hidden=!x;if(!x)return;
   $("sheet-back-t").textContent=b.type==="item"?"Back to the item":"Back to the outfit";el.title=x.name||"";}
 $("sheet-back").addEventListener("click",()=>{const b=S.back;if(!b)return;
   if(S.sheetDirty&&S.sheetDirty()&&$("sheet-back").dataset.armed!=="1"){$("sheet-back").dataset.armed="1";setTimeout(()=>{$("sheet-back").dataset.armed="";},4000);toast("Unsaved changes. Press again to discard them.");return;}
-  $("sheet-back").dataset.armed="";if(b.type==="item")openItem(b.id,b.nav,null,b.prev);else openOutfit(b.id,b.nav);});
+  $("sheet-back").dataset.armed="";if(b.type==="item")openItem(b.id,b.nav,null,b.prev);else openOutfit(b.id,b.nav,null,b.prev);});
 $("scrim").addEventListener("click",closeSheet);$("sheet-close").addEventListener("click",closeSheet);
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeSheet();});
 
@@ -2337,7 +2337,7 @@ function openOutfit(id,navIds,selId,back){
     if(OFF)root.querySelectorAll("#o-form input,#o-form select,#o-form textarea").forEach(e=>e.disabled=true);
     /* delegated: the hero is redrawn when the main image or the pieces change */
     root.querySelector("#o-hero").addEventListener("click",e=>{const b=e.target.closest("[data-item]");
-      if(b)openItem(b.dataset.item,navFrom(b,"item"),null,{type:"outfit",id,ids:st.itemIds.slice(),nav:S.nav&&S.nav.type==="outfit"?S.nav.ids:null});});
+      if(b)openItem(b.dataset.item,navFrom(b,"item"),null,{type:"outfit",id,ids:st.itemIds.slice(),nav:S.nav&&S.nav.type==="outfit"?S.nav.ids:null,prev:S.back&&S.back.type==="item"?S.back:null});});
     fitHero();
     const redraw=()=>{root.querySelector("#o-hero").innerHTML=heroHtml();fitHero();gal.draw();
       root.querySelector("#o-stats").textContent=stats();root.querySelector("#o-n").textContent=sel.size;root.querySelector("#o-pnote").textContent=pHint();
