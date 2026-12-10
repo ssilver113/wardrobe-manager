@@ -348,8 +348,9 @@ details.dd[open] > summary::after{transform:translateY(1px) rotate(-135deg)}
 .pv-img > .nofile{padding:48px 0;font-size:13px}
 .gal-note{margin:0;cursor:help}
 .gal-note[hidden]{display:none}
-.gal .flat-t{display:flex;flex-wrap:wrap;justify-content:center;align-content:center;gap:3px;width:108px;height:136px;padding:5px}
-.mini.gal .t .flat-t img,.gal .flat-t .swatch{width:calc(50% - 1px);height:calc(50% - 1px);object-fit:contain}
+/* two pieces per row: each is half the box less half the gap (any wider and they wrap into one column) */
+.gal .flat-t{--fg:3px;display:flex;flex-wrap:wrap;justify-content:center;align-content:center;gap:var(--fg);width:108px;height:136px;padding:5px}
+.mini.gal .t .flat-t img,.gal .flat-t .swatch{width:calc(50% - var(--fg)/2);height:calc(50% - var(--fg)/2);object-fit:contain}
 .mini.gal .t .flat-t img:only-child{width:100%;height:100%}
 
 /* outfit panel top: the main image (photo or flat-lay) with its pieces in a column beside it when the image is
@@ -1570,12 +1571,14 @@ $("sheet-fav").addEventListener("click",async()=>{const b=$("sheet-fav"),fn=S.fa
   const f=b.getAttribute("aria-pressed")!=="true";b.dataset.busy="1";b.setAttribute("aria-pressed",String(f));
   if(!await fn(f)&&S.favFn===fn)b.setAttribute("aria-pressed",String(!f));b.dataset.busy="";});
 function closeSheet(){$("scrim").classList.remove("on");$("sheet").classList.remove("on");$("sheet").setAttribute("aria-hidden","true");S.sheetFor=null;S.back=null;}
-/* S.back = {id, items, nav}: the outfit an item panel was opened from; kept while stepping through that outfit's pieces */
-function drawBack(){const b=S.back,o=b&&S.outfits.find(x=>x.id===b.id),el=$("sheet-back");el.hidden=!o;if(!o)return;
-  $("sheet-back-t").textContent="Back to the outfit";el.title=o.name||"";}
+/* S.back = {type, id, ids, nav, prev}: the panel this one was opened from. type "outfit": an item opened from an outfit, kept
+   while stepping through its pieces (ids). type "item": an outfit opened from an item's outfit list, kept while stepping
+   through that list (ids); prev = the item's own back, so back on the item still leads on to the outfit it came from. */
+function drawBack(){const b=S.back,el=$("sheet-back"),x=b&&(b.type==="item"?itemById(b.id):S.outfits.find(o=>o.id===b.id));el.hidden=!x;if(!x)return;
+  $("sheet-back-t").textContent=b.type==="item"?"Back to the item":"Back to the outfit";el.title=x.name||"";}
 $("sheet-back").addEventListener("click",()=>{const b=S.back;if(!b)return;
   if(S.sheetDirty&&S.sheetDirty()&&$("sheet-back").dataset.armed!=="1"){$("sheet-back").dataset.armed="1";setTimeout(()=>{$("sheet-back").dataset.armed="";},4000);toast("Unsaved changes. Press again to discard them.");return;}
-  $("sheet-back").dataset.armed="";openOutfit(b.id,b.nav);});
+  $("sheet-back").dataset.armed="";if(b.type==="item")openItem(b.id,b.nav,null,b.prev);else openOutfit(b.id,b.nav);});
 $("scrim").addEventListener("click",closeSheet);$("sheet-close").addEventListener("click",closeSheet);
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeSheet();});
 
@@ -1662,7 +1665,7 @@ function faHtml(save,ai,end){ai=ai.filter(Boolean);end=end.filter(Boolean);
 function openItem(id,navIds,selId,back){
   const i=itemById(id);if(!i)return;setNav("item",id,navIds);S.sheetFor={type:"item",id};
   /* opened from an outfit → remember it; a fresh open from another list forgets it; a re-open or prev/next keeps it while the item is one of its pieces */
-  if(back)S.back=back;else if(navIds||!(S.back&&S.back.items.includes(id)))S.back=null;
+  if(back)S.back=back;else if(navIds||!(S.back&&S.back.type==="outfit"&&S.back.ids.includes(id)))S.back=null;
   const g=itemGal(i),photos=g.own,shop=shopOf(i),coat=isOut(i),use=coat?coatOutfits(i).sort((a,b)=>(b.coatId===id)-(a.coatId===id)):S.outfits.filter(o=>arr(o.itemIds).includes(id));
   const wears=arr(i.wears).length,price=Number(i.price)||0;
   const cpw=price&&wears?(price/wears).toFixed(2)+" "+CUR+" per wear":price?"not worn yet":"add a price to see cost per wear";
@@ -1855,7 +1858,8 @@ function openItem(id,navIds,selId,back){
       if(del.dataset.armed!=="1"){del.dataset.armed="1";del.textContent="Tap again to delete";setTimeout(()=>{del.dataset.armed="";del.textContent="Delete";},4000);return;}
       softDelete("items",id,i.name||"Item");
     });
-    root.querySelectorAll("[data-outfit]").forEach(b=>b.addEventListener("click",()=>openOutfit(b.dataset.outfit,navFrom(b,"outfit"))));
+    root.querySelectorAll("[data-outfit]").forEach(b=>b.addEventListener("click",()=>{const ids=navFrom(b,"outfit");
+      openOutfit(b.dataset.outfit,ids,null,{type:"item",id,ids:ids||[b.dataset.outfit],nav:S.nav&&S.nav.type==="item"?S.nav.ids:null,prev:S.back&&S.back.type==="outfit"?S.back:null});}));
     if(!OFF){const fm=root.querySelector("#i-form"),snap=()=>JSON.stringify([[...fm.elements].filter(x=>x.matches("select,textarea,input:not([type=file])")).map(x=>x.type==="checkbox"?x.checked:x.value),[...det]]),s0=snap();S.sheetDirty=()=>snap()!==s0;}
   },idLabel(i));
   drawNav("item",id);drawBack();
@@ -2093,7 +2097,7 @@ $("outfit-stage").addEventListener("click",e=>{
       if(fl)im.dataset.fl=fl.slice(10,-1);else delete im.dataset.fl;im.src=blob(d.dataset.osi);}
     $("outfit-stage").querySelectorAll("[data-osi]").forEach(b=>b.setAttribute("aria-pressed",String(b===d)));return;}
   const it=e.target.closest("[data-item]");
-  if(it){const o=S.outfits.find(x=>x.id===S.osel);openItem(it.dataset.item,navFrom(it,"item"),null,{id:S.osel,items:arr(o&&o.itemIds),nav:S.olist.slice()});return;}
+  if(it){const o=S.outfits.find(x=>x.id===S.osel);openItem(it.dataset.item,navFrom(it,"item"),null,{type:"outfit",id:S.osel,ids:arr(o&&o.itemIds),nav:S.olist.slice()});return;}
   if(e.target.closest("[data-open]"))openOutfit(S.osel,S.olist.slice());
 });
 /* the stage image opens the outfit only on a double click (double tap); a single click does nothing */
@@ -2256,8 +2260,10 @@ Each lens text: one to three sentences.`;
 }
 /* the outfit panel works like the item panel: the fields are a form saved with Save; the pieces (behind Edit pieces)
    and the images save on every tap and redraw in place, so unsaved form edits survive */
-function openOutfit(id,navIds,selId){
-  const o=S.outfits.find(x=>x.id===id);if(!o)return;setNav("outfit",id,navIds);S.sheetFor={type:"outfit",id};S.back=null;
+function openOutfit(id,navIds,selId,back){
+  const o=S.outfits.find(x=>x.id===id);if(!o)return;setNav("outfit",id,navIds);S.sheetFor={type:"outfit",id};
+  /* opened from an item → remember it; a fresh open from another list forgets it; a re-open or prev/next keeps it while the outfit is in that item's list */
+  if(back)S.back=back;else if(navIds||!(S.back&&S.back.type==="item"&&S.back.ids.includes(id)))S.back=null;
   const st={images:outfitImages(o),cover:o.cover,itemIds:arr(o.itemIds).slice(),formality:o.formality,cutReq:arr(o.cutReq),coatId:o.coatId||null,swaps:arr(o.swaps)};
   const cur=()=>Object.assign({},o,st);
   const pieces=()=>st.itemIds.map(itemById).filter(Boolean).sort(bySlot);
@@ -2331,7 +2337,7 @@ function openOutfit(id,navIds,selId){
     if(OFF)root.querySelectorAll("#o-form input,#o-form select,#o-form textarea").forEach(e=>e.disabled=true);
     /* delegated: the hero is redrawn when the main image or the pieces change */
     root.querySelector("#o-hero").addEventListener("click",e=>{const b=e.target.closest("[data-item]");
-      if(b)openItem(b.dataset.item,navFrom(b,"item"),null,{id,items:st.itemIds.slice(),nav:S.nav&&S.nav.type==="outfit"?S.nav.ids:null});});
+      if(b)openItem(b.dataset.item,navFrom(b,"item"),null,{type:"outfit",id,ids:st.itemIds.slice(),nav:S.nav&&S.nav.type==="outfit"?S.nav.ids:null});});
     fitHero();
     const redraw=()=>{root.querySelector("#o-hero").innerHTML=heroHtml();fitHero();gal.draw();
       root.querySelector("#o-stats").textContent=stats();root.querySelector("#o-n").textContent=sel.size;root.querySelector("#o-pnote").textContent=pHint();
@@ -2452,7 +2458,7 @@ function openOutfit(id,navIds,selId){
       softDelete("outfits",id,o.name||"Outfit");});
     if(!OFF){const fm=root.querySelector("#o-form"),snap=()=>JSON.stringify([...fm.elements].filter(x=>x.matches("select,textarea,input:not([type=file])")).map(x=>x.type==="checkbox"?x.checked:x.value)),s0=snap();S.sheetDirty=()=>snap()!==s0;}
   },idLabel(o));
-  drawNav("outfit",id);
+  drawNav("outfit",id);drawBack();
 }
 
 
