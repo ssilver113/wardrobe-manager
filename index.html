@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Wardrobe</title>
+<meta name="claude:search" content="Wardrobe manager: a catalogue of clothes and the outfits made from them. Opens on the outfits as photo cards, with tabs for the closet, shopping gaps and wishlist, and a style profile. Add garments from photos, build outfits, log what was worn, ask the AI stylist for ideas or a review. Also called a digital closet or outfit planner.">
 <script>/* apply the saved theme before first paint; "system" = no attribute */
 try{var t=localStorage.getItem("wardrobe-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -705,11 +706,11 @@ table.kv td:first-child{color:var(--muted);width:45%}
      FORM: direction C "Frosted studio", picked by the owner from three previews. No seed key: impeccable's scripts need Node. -->
 <div class="field" aria-hidden="true"></div>
 <header class="top">
-  <a class="brand" id="brand" href="#closet">Wardrobe</a>
+  <a class="brand" id="brand" href="#outfits">Wardrobe</a>
   <div class="wx" id="wx" role="group" aria-label="Weather" hidden></div>
   <nav class="tabs" id="tabs" aria-label="Sections">
-    <a href="#closet" data-v="closet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6a2 2 0 1 1 2-2"/><path d="M12 6v2L3 15a1.5 1.5 0 0 0 1 2.6h16a1.5 1.5 0 0 0 1-2.6L12 8"/></svg>Closet</a>
     <a href="#outfits" data-v="outfits"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg>Outfits</a>
+    <a href="#closet" data-v="closet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6a2 2 0 1 1 2-2"/><path d="M12 6v2L3 15a1.5 1.5 0 0 0 1 2.6h16a1.5 1.5 0 0 0 1-2.6L12 8"/></svg>Closet</a>
     <a href="#gaps" data-v="gaps"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 7h12l-1 13H7z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg>Shopping</a>
     <a href="#profile" data-v="profile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Profile</a>
   </nav>
@@ -720,13 +721,13 @@ table.kv td:first-child{color:var(--muted);width:45%}
        search + actions on the right. Each view shows only its own [data-v] rows. -->
   <div class="head">
     <div class="head-top">
-      <h1 id="view-title">Closet</h1>
+      <h1 id="view-title">Outfits</h1>
       <p class="summary" id="stats"><span id="sub"></span><span><b id="st-items">–</b> items</span><span><b id="st-outfits">–</b> outfits</span><span id="st-worn-w" hidden><b id="st-worn">–</b> need review</span><span><b id="st-gaps">–</b> open gaps</span></p>
     </div>
-    <div class="head-tabs" data-v="closet">
+    <div class="head-tabs" data-v="closet" hidden>
       <div class="seg" id="f-status" role="tablist" aria-label="Status"></div>
     </div>
-    <div class="head-row" data-v="closet">
+    <div class="head-row" data-v="closet" hidden>
       <div class="filters">
         <div class="chips" id="f-cat" role="group" aria-label="Type"></div>
         <span class="sep" aria-hidden="true"></span>
@@ -741,10 +742,10 @@ table.kv td:first-child{color:var(--muted);width:45%}
         </div>
       </div>
     </div>
-    <div class="head-tabs" data-v="outfits" hidden>
+    <div class="head-tabs" data-v="outfits">
       <div class="seg" id="o-tabs" role="tablist" aria-label="Outfit status"></div>
     </div>
-    <div class="head-row" data-v="outfits" hidden>
+    <div class="head-row" data-v="outfits">
       <div class="filters">
         <details class="dd" id="dd-oseason"><summary class="chip">Season</summary><div class="dd-panel glass"><div class="menu" id="o-season" role="group" aria-label="Season"></div></div></details>
         <details class="dd" id="dd-oocc"><summary class="chip">Occasion</summary><div class="dd-panel glass"><div class="menu" id="o-occ" role="group" aria-label="Occasion"></div></div></details>
@@ -3449,9 +3450,9 @@ $("sync-off").addEventListener("click",async()=>{
 });
 
 /* ---------- routing ---------- */
-const VIEWS=["closet","outfits","gaps","profile"];
+const VIEWS=["outfits","closet","gaps","profile"];/* tab order; the app opens on the first one */
 function route(){
-  const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):"closet";
+  const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):VIEWS[0];
   VIEWS.forEach(k=>$("v-"+k).classList.toggle("on",k===v));
   $("view-title").textContent=v==="gaps"?"Shopping":cap(v);
   document.querySelector(".head").dataset.v=v;

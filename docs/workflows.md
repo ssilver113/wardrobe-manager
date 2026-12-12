@@ -158,7 +158,7 @@ next press. Claude can do the same from chat. Without Drive, export the JSON bac
 If the artifact is lost, or you start a fresh one:
 
 1. Publish `index.html` as a new artifact (see the README for the capabilities).
-2. Open it. While the closet is empty it offers **Restore from offline copy** (on the empty closet and under
+2. Open it. While the closet is empty it offers **Restore from offline copy** (on the Closet tab and under
    Profile → Data).
 3. Pick `data.js` (or a JSON backup), then the whole wardrobe folder, and press **Restore**. Photos are matched by
    their full path in the catalogue (`synced/…`, `items/…`, `outfits/…`, `me/…`); the panel says how many it found.

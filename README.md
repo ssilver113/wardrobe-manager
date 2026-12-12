@@ -5,12 +5,12 @@ A single-page wardrobe catalogue with outfits, shopping gaps and an AI stylist. 
 offline copy you open by double-clicking `index.html`. Downloaded fresh, it opens on a demo wardrobe
 of made-up clothes, so you can look around before setting it up.
 
+- **Outfits**: build them from your closet, from a photo of yourself, or ask the stylist for three
+  ideas for an occasion and temperature. **Ask review** gives an honest score against your style brief.
 - **Closet**: every garment with a cut-out photo, colours, formality, warmth, seasons and occasions.
   Add an item with several photos (front, label, details); Claude describes it, picks the main
   photo and crops it. Any image can be cropped in the app, or marked for Claude to take its
   background off with `tools/cutout.py`.
-- **Outfits**: build them from your closet, from a photo of yourself, or ask the stylist for three
-  ideas for an occasion and temperature. **Ask review** gives an honest score against your style brief.
 - **Shopping**: gaps worth filling, each with its plan (the outfits it would complete). **Find options**
   has Claude look for real pieces in shops; add the ones you like to your wishlist, or add your own from a
   shop or influencer link or a photo, each marked as the fix for a gap. **Style it** builds outfits with a
