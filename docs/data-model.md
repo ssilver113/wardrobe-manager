@@ -21,7 +21,7 @@ Images are stored by asset id; the page shows one at `/_blob/<id>` (offline: the
 | `name`, `category`, `subcategory` | `category` is one of `top`, `layer`, `outerwear`, `bottom`, `shoes`. `outerwear` = coats and jackets you put on to go outside: the closet lists them under All and under their own **Outdoor** chip, and they are never an outfit's pieces (see `coatId`). |
 | `brand`, `size`, `material`, `fit`, `pattern` | `pattern`: `solid`, `stripe`, `check`, `print`, `texture`, `other`. |
 | `colors` | `[{name, hex}]`, primary first, at most two. |
-| `formality`, `warmth` | 1-5. Formality: Lounge, Casual, Smart casual, Business, Formal. |
+| `formality`, `warmth` | 1-5. Formality: Lounge, Casual, Smart casual, Business, Formal. Warmth = how warm the piece keeps you (fabric, weight, lining), never its colour: Summer-light, Light, Medium, Warm, Winter-heavy. |
 | `seasons`, `occasions`, `details`, `tags`, `notes` | Lists and free text. `occasions` = what you are doing (default list: `everyday`, `work`, `evening out`, `formal`, `active`; yours is in `config.js`). How dressed up is `formality`, never an occasion. Older names (`office`, `travel`, `date night`, `formal event`, `event`, `outdoor`, `smart casual`) are rewritten on load unless they are in your own list. `occasion-kept` in `tags` = never suggest retiring it. |
 | `status` | `active` (In rotation), `draft` (Needs review), `wishlist`, `retired`. |
 | `taggedBy` | `"claude"` when Claude filled it in. |

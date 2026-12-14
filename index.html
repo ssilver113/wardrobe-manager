@@ -940,6 +940,8 @@ const NOW_SEASON=["winter","spring","summer","autumn"][Math.floor((new Date().ge
 const CATS=[["top","Tops"],["layer","Layers"],["outerwear","Outerwear"],["bottom","Bottoms"],["shoes","Shoes"]];
 const CATSET=new Set(CATS.map(c=>c[0]));
 const FORM=["","Lounge","Casual","Smart casual","Business","Formal"];
+/* warmth = how warm the piece keeps you (fabric, weight, lining), never warm or cool colours */
+const WARM=["","Summer-light","Light","Medium","Warm","Winter-heavy"];
 const PATTERNS=["solid","stripe","check","print","texture","other"];
 const SLOT={outerwear:0,layer:1,top:2,bottom:3,shoes:4,accessory:5,sport:6};
 const S={items:[],outfits:[],allItems:[],allOutfits:[],gaps:[],profile:null,ready:{items:false,outfits:false,gaps:false,profile:false},
@@ -1473,7 +1475,7 @@ Return JSON only, no prose, with exactly these keys:
  "brand": brand if a logo or label is readable, else "",
  "size": size if a label is readable, else "",
  "formality": integer 1-5 (1 lounge, 2 casual, 3 smart casual, 4 business, 5 formal),
- "warmth": integer 1-5 (1 summer-light, 5 winter-heavy),
+ "warmth": integer 1-5, how warm it keeps the wearer, from fabric, weight and lining, never its colour (1 summer-light, 2 light, 3 medium, 4 warm, 5 winter-heavy),
  "seasons": subset of ["spring","summer","autumn","winter"],
  "occasions": subset of ${JSON.stringify(OCC)}${occHint()},
  "notes": one short line on fit, condition or how to style it${withCrop?",\n"+CROP_KEYS:""}}`;
@@ -1714,7 +1716,7 @@ function openItem(id,navIds,selId,back){
     '<label class="f"><span>Pattern</span><select id="i-pattern">'+optList(PATTERNS,i.pattern||"solid")+'</select></label>'+
     '<label class="f"><span>Material</span><input type="text" id="i-mat" value="'+esc(i.material)+'"></label>'+
     '<hr class="fsep full">'+'<label class="f"><span>Formality: <b id="i-fl">'+esc(FORM[i.formality||2])+'</b></span><input type="range" id="i-form-r" min="1" max="5" value="'+(i.formality||2)+'"></label>'+
-    '<label class="f"><span>Warmth: <b id="i-wl">'+(i.warmth||3)+'/5</b></span><input type="range" id="i-warm" min="1" max="5" value="'+(i.warmth||3)+'"></label>'+
+    '<label class="f"><span>Warmth: <b id="i-wl">'+esc(WARM[i.warmth||3])+'</b></span><input type="range" id="i-warm" min="1" max="5" value="'+(i.warmth||3)+'" aria-describedby="i-wh"><small class="small muted" id="i-wh">How warm it keeps you, not its colour.</small></label>'+
     '<hr class="fsep full">'+'<div class="f full"><span class="tagline">Seasons</span>'+checkChips("i-season",SEASONS,i.seasons)+'</div>'+
     '<div class="f full"><span class="tagline">Occasions</span>'+checkChips("i-occ",OCC,i.occasions)+'</div>'+
     '<hr class="fsep full">'+'<label class="f"><span>Status</span><select id="i-status">'+optList(["active","draft","wishlist","retired"],i.status||"active",["In rotation","Needs review","Wishlist","Retired"])+'</select></label>'+
@@ -1741,7 +1743,7 @@ function openItem(id,navIds,selId,back){
     if(OFF)root.querySelectorAll("#i-form input,#i-form select,#i-form textarea").forEach(e=>e.disabled=true);
     const r=root.querySelector("#i-form-r"),w=root.querySelector("#i-warm");
     r.addEventListener("input",()=>root.querySelector("#i-fl").textContent=FORM[r.value]);
-    w.addEventListener("input",()=>root.querySelector("#i-wl").textContent=w.value+"/5");
+    w.addEventListener("input",()=>root.querySelector("#i-wl").textContent=WARM[w.value]);
     /* colours: slots, suggestions, eyedropper */
     let slot=1;const slotEl=n=>root.querySelector('.slot[data-slot="'+n+'"]');
     const setSlot=n=>{slot=n;root.querySelectorAll(".colpick .slot").forEach(x=>x.classList.toggle("act",x.dataset.slot===String(n)));};
@@ -2465,7 +2467,7 @@ function openOutfit(id,navIds,selId,back){
 
 /* ---------- fix with Claude ---------- */
 const FIX_FIELDS=["name","subcategory","colors","pattern","material","fit","formality","warmth","seasons","occasions","details","notes"];
-function fmtVal(k,v){if(v==null||v==="")return "—";if(k==="colors")return arr(v).map(c=>c&&c.name+(c.hex?" "+c.hex:"")).join(" / ");if(Array.isArray(v))return v.join(", ");if(k==="formality")return FORM[v]||v;return String(v);}
+function fmtVal(k,v){if(v==null||v==="")return "—";if(k==="colors")return arr(v).map(c=>c&&c.name+(c.hex?" "+c.hex:"")).join(" / ");if(Array.isArray(v))return v.join(", ");if(k==="formality")return FORM[v]||v;if(k==="warmth")return WARM[v]||v;return String(v);}
 function openFix(id){
   const i=itemById(id);if(!i)return;
   const use=S.outfits.filter(o=>ostOf(o)!=="retired"&&arr(o.itemIds).includes(id));
@@ -2489,7 +2491,7 @@ Correction from ${who}: ${JSON.stringify(txt)}
 ${rethink?`Outfits that use this item: ${JSON.stringify(outs)}
 Closet for swaps (only these ids): ${JSON.stringify(inv)}
 For each outfit decide: keep (still works), update (swap pieces and/or rename/renote so it works with the corrected item), or remove (no longer makes sense). Optionally propose up to 2 new outfits that the corrected item now enables.`:"Do not change outfits."}
-Allowed values: formality 1-5, warmth 1-5, seasons ${JSON.stringify(SEASONS)}, occasions ${JSON.stringify(OCC)}${occHint()}, pattern ${JSON.stringify(PATTERNS)}. Colours: primary first, optional distinct secondary, each {"name","hex"} with a realistic hex for the real colour. Details: 1-6 short lowercase tags.
+Allowed values: formality 1-5, warmth 1-5 (how warm it keeps the wearer, never its colour: 1 summer-light, 5 winter-heavy), seasons ${JSON.stringify(SEASONS)}, occasions ${JSON.stringify(OCC)}${occHint()}, pattern ${JSON.stringify(PATTERNS)}. Colours: primary first, optional distinct secondary, each {"name","hex"} with a realistic hex for the real colour. Details: 1-6 short lowercase tags.
 Return JSON only: {"item":{only the fields that should change},"summary":"one sentence","outfits":[{"id":"outfit id","action":"keep|update|remove","itemIds":["..."],"name":"...","notes":"...","why":"one sentence"}],"newOutfits":[{"name":"...","itemIds":["..."],"occasions":["..."],"seasons":["..."],"notes":"..."}]}`;
         const v=await S.sample.json(prompt,imgs.length?{images:imgs,modelTier:"default"}:{modelTier:"default"});
         const valid=new Set(S.items.map(x=>x.id)),oids=new Set(use.map(o=>o.id));
