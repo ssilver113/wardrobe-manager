@@ -4,266 +4,215 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Wardrobe</title>
-<meta name="claude:search" content="Wardrobe manager: a catalogue of clothes and the outfits made from them. Opens on the outfits as photo cards, with tabs for the closet, shopping gaps and wishlist, and a style profile. Add garments from photos, build outfits, log what was worn, ask the AI stylist for ideas or a review. Also called a digital closet or outfit planner.">
+<meta name="claude:search" content="Wardrobe manager: a catalogue of clothes and the outfits made from them. Opens on today: the two best outfits for the weather, with tabs for an outfit lookbook, the closet, shopping gaps and wishlist, and a style profile. Add garments from photos, build outfits, log what was worn, ask the AI stylist for ideas or a review. Also called a digital closet or outfit planner.">
 <script>/* apply the saved theme before first paint; "system" = no attribute */
 try{var t=localStorage.getItem("wardrobe-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;1,400&family=Jost:wght@400;500&display=swap" rel="stylesheet">
 <style>
-/* Frosted studio. Garments float over a soft colour field made from the wardrobe's own colours.
-   Glass (live blur) is reserved for the controls layer: top bar, phone tab bar, sheet, menus, toast.
-   Tiles and panels are translucent fills over the field, so 80+ items stay cheap to scroll.
-   Barlow Condensed caps name things (views, garment types); Geist does the reading. */
+/* Atelier. The wardrobe as a tailor's lookbook: renders stand on paper, each outfit a plate with its pieces captioned
+   beside it; the closet is a catalogue page divided by hairlines. Jost in wide-tracked capitals names and labels things,
+   EB Garamond reads. Square corners, no cards, no glass; the only shadow is a cut-out's floor shadow.
+   One green for the primary action, selection and "in rotation"; ochre for "needs review". */
 :root{
-  --display:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;
-  --body:"Geist",system-ui,-apple-system,"Segoe UI",sans-serif;
-  --r:20px;--r-sm:12px;--r-ctl:12px;--blur:24px;
-  --ease:cubic-bezier(.2,.7,.2,1);--ease-sheet:cubic-bezier(.32,.72,0,1);
-  /* field colours: replaced at runtime by the wardrobe's most common garment colours */
+  --display:"Jost","Futura","Century Gothic",system-ui,sans-serif;
+  --body:"EB Garamond","Garamond",Georgia,serif;
+  --r:0px;--r-sm:0px;--r-ctl:0px;--pad:clamp(16px,3vw,40px);--maxw:1440px;--bar:56px;
+  --ease:cubic-bezier(.2,.8,.2,1);--ease-sheet:cubic-bezier(.32,.72,0,1);
+  /* kept for the script (paintField sets them); the colour field is gone */
   --c1:#a08060;--c2:#3f5a7e;--c3:#8a8a86;--c4:#62684a;
-  --bg:#eceae6;--field-base:#efede9;--fl:.86;--fc:.1;
-  --surface:rgba(255,255,255,.52);--tile-edge:rgba(255,255,255,.8);--solid:#f7f6f3;
-  --ink:#15161a;--muted:#53585f;--line:rgba(20,22,26,.13);
-  --accent:#1f2a3a;--accent-ink:#ffffff;--chip:rgba(255,255,255,.62);
-  --good:#2f7a4d;--warn:#9a5d14;--bad:#a63a32;
-  --board:rgba(255,255,255,.42);--studio:rgba(255,255,255,.5);
-  --floor:rgba(40,30,20,.2);--lift:drop-shadow(0 3px 6px rgba(0,0,0,.12));
-  --glass:rgba(250,249,247,.5);--glass-edge:rgba(255,255,255,.72);--glass-hi:rgba(255,255,255,.85);
-  --sheet:rgba(246,245,242,.86);
-  --shadow:0 14px 34px -18px rgba(30,30,50,.35);--scrim:rgba(30,30,40,.18);
+  --bg:#f3efe7;--paper-2:#ebe5da;--solid:#f3efe7;
+  --ink:#22201c;--muted:#5e574c;--faint:#6b6357;--line:rgba(34,32,28,.15);--line-2:rgba(34,32,28,.28);
+  --accent:#2e4a3b;--accent-ink:#f3efe7;--chip:transparent;--surface:transparent;--tile-edge:var(--line);--glass-hi:transparent;
+  --good:#2e4a3b;--warn:#8a5e16;--bad:#8e2f25;
+  --board:transparent;--studio:var(--paper-2);
+  --floor:rgba(40,30,15,.32);--lift:none;--blend:multiply;
+  --shadow:0 14px 30px -14px rgba(40,30,15,.38);--scrim:rgba(34,32,28,.18);
   color-scheme:light;
 }
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]){
-    --bg:#0d0e11;--field-base:#0d0e11;--fl:.33;--fc:.08;
-    --surface:rgba(255,255,255,.055);--tile-edge:rgba(255,255,255,.1);--solid:#16181d;
-    --ink:#eff0f2;--muted:#a3a7af;--line:rgba(255,255,255,.11);
-    --accent:#dfe6f1;--accent-ink:#11151b;--chip:rgba(255,255,255,.07);
-    --good:#6cc28e;--warn:#e0a85a;--bad:#e8857c;
-    --board:rgba(255,255,255,.05);--studio:rgba(255,255,255,.055);
-    --floor:rgba(0,0,0,.55);--lift:drop-shadow(0 3px 8px rgba(0,0,0,.42));
-    --glass:rgba(20,22,28,.5);--glass-edge:rgba(255,255,255,.1);--glass-hi:rgba(255,255,255,.07);
-    --sheet:rgba(18,20,25,.88);
-    --shadow:0 18px 36px -18px rgba(0,0,0,.8);--scrim:rgba(0,0,0,.42);
+    --bg:#1c1a17;--paper-2:#24211d;--solid:#1c1a17;
+    --ink:#ece6da;--muted:#b9b0a1;--faint:#958c7e;--line:rgba(236,230,218,.13);--line-2:rgba(236,230,218,.26);
+    --accent:#8fb59c;--accent-ink:#14130f;--good:#8fb59c;--warn:#d6a55a;--bad:#e0897d;
+    --floor:rgba(0,0,0,.6);--blend:normal;--shadow:0 16px 34px -14px rgba(0,0,0,.75);--scrim:rgba(0,0,0,.4);
     color-scheme:dark;
   }
 }
 :root[data-theme="dark"]{
-  --bg:#0d0e11;--field-base:#0d0e11;--fl:.33;--fc:.08;
-  --surface:rgba(255,255,255,.055);--tile-edge:rgba(255,255,255,.1);--solid:#16181d;
-  --ink:#eff0f2;--muted:#a3a7af;--line:rgba(255,255,255,.11);
-  --accent:#dfe6f1;--accent-ink:#11151b;--chip:rgba(255,255,255,.07);
-  --good:#6cc28e;--warn:#e0a85a;--bad:#e8857c;
-  --board:rgba(255,255,255,.05);--studio:rgba(255,255,255,.055);
-  --floor:rgba(0,0,0,.55);--lift:drop-shadow(0 3px 8px rgba(0,0,0,.42));
-  --glass:rgba(20,22,28,.5);--glass-edge:rgba(255,255,255,.1);--glass-hi:rgba(255,255,255,.07);
-  --sheet:rgba(18,20,25,.88);
-  --shadow:0 18px 36px -18px rgba(0,0,0,.8);--scrim:rgba(0,0,0,.42);
+  --bg:#1c1a17;--paper-2:#24211d;--solid:#1c1a17;
+  --ink:#ece6da;--muted:#b9b0a1;--faint:#958c7e;--line:rgba(236,230,218,.13);--line-2:rgba(236,230,218,.26);
+  --accent:#8fb59c;--accent-ink:#14130f;--good:#8fb59c;--warn:#d6a55a;--bad:#e0897d;
+  --floor:rgba(0,0,0,.6);--blend:normal;--shadow:0 16px 34px -14px rgba(0,0,0,.75);--scrim:rgba(0,0,0,.4);
   color-scheme:dark;
 }
 *{box-sizing:border-box}
 html,body{margin:0}
-html{accent-color:var(--accent);scrollbar-color:color-mix(in oklch,var(--ink) 28%,transparent) transparent}
+html{accent-color:var(--accent);scrollbar-color:var(--line-2) transparent;-webkit-text-size-adjust:100%}
 /* read-only copy (offline or the demo): controls that write stay in place, greyed out (aria-disabled); a tap says what they do in the Claude app */
-body.ro .ro-off{opacity:.5;cursor:not-allowed}
-body.ro .btn.ro-off:hover{background:color-mix(in oklch,var(--ink) 7%,transparent)}
+body.ro .ro-off{opacity:.45;cursor:not-allowed}
+body.ro .btn.ro-off:hover{border-color:var(--line-2)}
 body.ro .btn.primary.ro-off:hover{background:var(--accent)}
-body.ro .ro-off:active{transform:none}
-body{background:var(--bg);color:var(--ink);font:15px/1.5 var(--body);min-height:100vh;-webkit-font-smoothing:antialiased}
-::selection{background:color-mix(in oklch,var(--accent) 24%,transparent)}
+body{background:var(--bg);color:var(--ink);font:400 17px/1.45 var(--body);font-variant-numeric:oldstyle-nums;min-height:100vh;-webkit-font-smoothing:antialiased}
+::selection{background:var(--accent);color:var(--accent-ink)}
 img{max-width:100%;display:block}
-a{color:inherit;text-underline-offset:3px}
+a{color:inherit;text-underline-offset:4px;text-decoration-thickness:1px}
 button,input,select,textarea{font:inherit;color:inherit}
-:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+:focus-visible{outline:1.5px solid var(--accent);outline-offset:3px}
 [hidden]{display:none!important}
-@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+/* the voice of labels: wide-tracked geometric capitals */
+.caps{font:500 11.5px/1.2 var(--display);letter-spacing:.2em;text-transform:uppercase;font-variant-numeric:lining-nums tabular-nums}
+.caps.s{font-size:11px;letter-spacing:.16em}
+.arr{width:15px;height:10px;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle;flex:0 0 auto}
 
-/* the colour field */
-.field{position:fixed;inset:-12%;z-index:-1;pointer-events:none;filter:blur(48px) saturate(1.5);background:
-  radial-gradient(38% 42% at 12% 16%,oklch(from var(--c1) var(--fl) min(c,var(--fc)) h) 0,transparent 70%),
-  radial-gradient(40% 45% at 88% 10%,oklch(from var(--c2) var(--fl) min(c,var(--fc)) h) 0,transparent 70%),
-  radial-gradient(45% 40% at 72% 86%,oklch(from var(--c3) var(--fl) min(c,var(--fc)) h) 0,transparent 70%),
-  radial-gradient(40% 45% at 16% 90%,oklch(from var(--c4) var(--fl) min(c,var(--fc)) h) 0,transparent 70%),var(--field-base)}
+/* the old colour field and glass: gone. .glass now means a paper menu with a hairline */
+.field{display:none}
+.glass{background:var(--bg);box-shadow:0 0 0 1px var(--line-2),var(--shadow)}
 
-/* glass: only the floating controls layer */
-.glass{background:var(--glass);-webkit-backdrop-filter:blur(var(--blur)) saturate(170%);backdrop-filter:blur(var(--blur)) saturate(170%);
-  box-shadow:inset 0 1px 0 var(--glass-hi),0 0 0 1px var(--glass-edge),var(--shadow)}
-@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.glass,.top::before,.sheet{background:var(--solid)!important}}
-@media (prefers-reduced-transparency: reduce){
-  .glass,.top::before,.sheet{background:var(--solid)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
-  .field{display:none}
-}
-
-/* top bar. The blur lives on ::before so the phone tab bar inside it can still be position:fixed. */
-/* same width as the content column below (.wrap: 1180 max minus 2×24 padding) */
-/* three columns, the outer two equal, so the section tabs sit dead centre whatever is on the left (weather or brand) */
-.top{position:sticky;top:10px;z-index:10;width:min(1132px,calc(100% - 48px));margin:10px auto 0;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:16px;padding:8px 8px 8px 20px;isolation:isolate}
-.top > .brand,.top > .wx{justify-self:start}
+/* top bar: wordmark, sections in tracked caps, theme */
+/* the blur lives on ::before: on .top itself it would make the phone section bar inside it stick to the header, not the screen */
+.top{position:sticky;top:0;z-index:10;height:var(--bar);display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:16px;padding:0 var(--pad);isolation:isolate;border-bottom:1px solid var(--line)}
+.top::before{content:"";position:absolute;inset:0;z-index:-1;background:color-mix(in srgb,var(--bg) 94%,transparent)}
+@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.top::before{background:color-mix(in srgb,var(--bg) 84%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}}
+.top > .brand{justify-self:start}
 .top > .ib{justify-self:end}
-.top::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:20px;background:var(--glass);
-  -webkit-backdrop-filter:blur(var(--blur)) saturate(170%);backdrop-filter:blur(var(--blur)) saturate(170%);
-  box-shadow:inset 0 1px 0 var(--glass-hi),0 0 0 1px var(--glass-edge),var(--shadow)}
-.brand{font:700 22px/1 var(--display);letter-spacing:.06em;text-transform:uppercase;text-decoration:none;color:var(--ink);white-space:nowrap}
-/* weather: four parts of the day where the brand sits; the brand only shows when there's no forecast.
-   The part we're in gets the same soft pill as the current tab. The bar's left inset matches the theme button's. */
-.top:has(.wx:not([hidden])){padding-left:8px}
-.wx{display:flex;gap:2px;flex:0 0 auto}
-.wx-p{display:grid;justify-items:center;padding:3px 9px;border-radius:12px;line-height:1.15;cursor:default}
-.wx-p small{font-size:11px;font-weight:500;letter-spacing:.02em;color:var(--muted)}
-.wx-p .s{display:none}
-.wx-p b{display:flex;align-items:center;gap:4px;font-weight:600;font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
-.wx-p svg{width:16px;height:16px;flex:0 0 16px;color:var(--muted)}
-.wx-p.now{background:color-mix(in oklch,var(--ink) 8%,transparent)}
-.wx-p.now small,.wx-p.now svg{color:var(--ink)}
-nav.tabs{display:flex;gap:2px;margin:0 auto}
-nav.tabs a{display:flex;align-items:center;gap:6px;padding:8px 14px;border-radius:var(--r-ctl);color:var(--muted);text-decoration:none;font-weight:500;font-size:14px;white-space:nowrap;transition:color .15s,background-color .15s}
-nav.tabs a svg{width:20px;height:20px;display:none}
-nav.tabs a:hover{color:var(--ink)}
-nav.tabs a[aria-current="page"]{color:var(--ink);background:color-mix(in oklch,var(--ink) 8%,transparent)}
-.ib{width:38px;height:38px;flex:0 0 38px;border-radius:50%;border:0;background:color-mix(in oklch,var(--ink) 6%,transparent);display:grid;place-items:center;color:var(--ink);cursor:pointer;padding:0;transition:background-color .15s}
-.ib:hover{background:color-mix(in oklch,var(--ink) 11%,transparent)}
-.ib svg{width:18px;height:18px}
+.top > .wx{display:none!important}
+.brand{font:500 13px/1 var(--display);letter-spacing:.42em;text-transform:uppercase;text-decoration:none;color:var(--ink);white-space:nowrap}
+nav.tabs{display:flex;gap:clamp(18px,2.6vw,38px);margin:0 auto}
+nav.tabs a{position:relative;padding:20px 0;color:var(--muted);text-decoration:none;font:500 11.5px/1.2 var(--display);letter-spacing:.2em;text-transform:uppercase;white-space:nowrap;transition:color .15s}
+nav.tabs a svg{display:none}
+nav.tabs a:hover,nav.tabs a[aria-current="page"]{color:var(--ink)}
+nav.tabs a[aria-current="page"]::after{content:"";position:absolute;left:0;right:.2em;bottom:13px;height:1px;background:var(--ink)}
+.ib{width:36px;height:36px;flex:0 0 36px;border:0;background:none;display:grid;place-items:center;color:var(--muted);cursor:pointer;padding:0;transition:color .15s}
+.ib:hover{color:var(--ink)}
+.ib svg{width:19px;height:19px}
 
-/* page head: no boxes, just type on the field */
-.wrap{max-width:1180px;margin:0 auto;padding:0 24px}
-/* page head. 1: title | summary on one baseline, the summary right-aligned. 2 (Closet): status tabs.
-   3: one row, filters on the left | search + actions on the right.
-   Gaps: title to the next row 18px (14 + the title's 4px margin), tabs to the filter row 14px. */
-.head{padding:34px 0 0;display:grid;grid-template-columns:minmax(0,1fr);row-gap:14px}
-.head-top{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;column-gap:40px;row-gap:8px;min-width:0}
-.head h1{margin:0 0 4px;font:700 48px/.9 var(--display);letter-spacing:.03em;text-transform:uppercase;text-wrap:balance}
-.summary{margin:0 0 0 auto;color:var(--muted);font-size:14px;font-variant-numeric:tabular-nums;display:flex;flex-wrap:wrap;justify-content:flex-end;row-gap:2px}
-.head-tabs{min-width:0}
-.head-tabs .seg{max-width:100%}
-.head-row{display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px;min-width:0}
-.head .filters{margin:0;min-width:0}
-/* the tools' base size is search at 180px + buttons, so the row only wraps once the search can't shrink further;
-   with room it grows, the search widens to 300px and the rest of the space goes to its left */
-.head-tools{flex:1 0 auto;display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;min-width:0}
-.head-tools .search{width:180px;flex:1 1 auto;max-width:300px}
-.head-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-/* list footer under the cards (Approve all on Needs review); collapses when its button is hidden */
-.list-foot{display:flex;justify-content:flex-start;margin-top:20px}
-.list-foot:not(:has(> :not(.hidden))){display:none}
-.summary b{color:var(--ink);font-weight:600}
+/* page frame */
+.wrap{max-width:var(--maxw);margin:0 auto;padding:0 var(--pad)}
+.head{padding:34px 0 0;display:grid;grid-template-columns:minmax(0,1fr);row-gap:0}
+.head[data-v="today"]{display:none}
+.head-top{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;column-gap:40px;row-gap:8px;min-width:0;padding-bottom:18px}
+.head h1{margin:0;font:500 15px/1 var(--display);letter-spacing:.3em;text-transform:uppercase}
+.summary{margin:0 0 0 auto;color:var(--muted);font-size:16px;display:flex;flex-wrap:wrap;justify-content:flex-end;row-gap:2px}
+.summary b{color:var(--ink);font-weight:500;font-variant-numeric:lining-nums}
 .summary > span:not(:first-child)::before{content:"·";margin:0 8px;opacity:.55}
-.note{margin:16px 0 0;padding:8px 14px;border-radius:var(--r-sm);background:var(--chip);box-shadow:inset 0 0 0 1px var(--tile-edge);color:var(--ink);font-size:13px;width:fit-content;max-width:100%}
+.head-tabs{min-width:0;border-top:1px solid var(--line);padding:12px 0}
+.head-tabs .seg{max-width:100%}
+.head-row{display:flex;flex-wrap:wrap;align-items:center;gap:14px 28px;min-width:0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:12px 0}
+.head .filters{margin:0;min-width:0}
+.head-tools{flex:1 0 auto;display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:10px 14px;min-width:0}
+.head-tools .search{width:200px;flex:1 1 auto;max-width:300px}
+.head-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.list-foot{display:flex;justify-content:flex-start;margin-top:24px}
+.list-foot:not(:has(> :not(.hidden))){display:none}
+.note{margin:16px 0 0;padding:8px 14px;border:1px solid var(--line);color:var(--muted);font-size:15px;font-style:italic;width:fit-content;max-width:100%}
 .note:empty{display:none}
-main{padding:24px 0 72px}
+main{padding:28px 0 96px}
 .view{display:none}
 .view.on{display:block}
 
-/* controls */
+/* controls: square, in the world's type */
 .bar{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;margin-bottom:16px}
 .toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
-.search{display:flex;align-items:center;gap:8px;width:300px;max-width:100%;padding:0 12px;border-radius:999px;background:var(--chip);box-shadow:inset 0 0 0 1px var(--line);color:var(--muted)}
-.search:focus-within{box-shadow:inset 0 0 0 1.5px var(--accent)}
-.search svg{width:16px;height:16px;flex:0 0 16px}
-.search input{border:0!important;background:none!important;padding:9px 0!important;outline:none;box-shadow:none;color:var(--ink);min-width:0;flex:1}
-input[type=search],input[type=text],input[type=url],input[type=number],input[type=month],select,textarea{background:var(--chip);border:1px solid var(--line);border-radius:var(--r-ctl);padding:9px 12px;width:100%;color:var(--ink)}
-input::placeholder,textarea::placeholder{color:var(--muted);opacity:1}
+.search{display:flex;align-items:center;gap:8px;width:300px;max-width:100%;padding:0;border-bottom:1px solid var(--line-2);color:var(--faint)}
+.search:focus-within{border-bottom-color:var(--ink)}
+.search svg{width:15px;height:15px;flex:0 0 15px}
+.search input{border:0!important;background:none!important;padding:6px 0!important;outline:none;box-shadow:none;color:var(--ink);min-width:0;flex:1;font:400 16px/1.3 var(--body)}
+.search input::placeholder{font-style:italic}
+input[type=search],input[type=text],input[type=url],input[type=number],input[type=month],select,textarea{background:transparent;border:1px solid var(--line-2);border-radius:0;padding:9px 12px;width:100%;color:var(--ink);font:400 16.5px/1.35 var(--body)}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--ink)}
+input::placeholder,textarea::placeholder{color:var(--faint);opacity:1;font-style:italic}
 select{width:auto}
-/* the native option list is painted by the OS on an opaque sheet: give it solid theme colours, not the translucent field fill */
 select option,select optgroup{background-color:var(--solid);color:var(--ink)}
 .form select{width:100%}
-textarea{min-height:84px;resize:vertical}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;background:color-mix(in oklch,var(--ink) 7%,transparent);border-radius:var(--r-ctl);padding:9px 16px;cursor:pointer;font-weight:500;white-space:nowrap;color:var(--ink);transition:background-color .15s,transform .15s var(--ease)}
-.btn:hover{background:color-mix(in oklch,var(--ink) 12%,transparent)}
-.btn:active{transform:scale(.97)}
-.btn.primary{background:var(--accent);color:var(--accent-ink);font-weight:600}
-.btn.primary:hover{background:color-mix(in oklch,var(--accent) 88%,var(--ink))}
+textarea{min-height:90px;resize:vertical}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:0 18px;border:1px solid var(--line-2);border-radius:0;background:transparent;cursor:pointer;
+  font:500 11.5px/1.1 var(--display);letter-spacing:.18em;text-transform:uppercase;white-space:nowrap;color:var(--ink);transition:background-color .2s,border-color .2s,color .2s}
+.btn:hover{border-color:var(--ink)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.primary:hover{background:color-mix(in srgb,var(--accent) 86%,var(--ink))}
 .btn.danger{color:var(--bad)}
-.btn.small{padding:6px 12px;font-size:13px;border-radius:10px}
-.btn[disabled]{opacity:.5;cursor:not-allowed}
+.btn.small{min-height:32px;padding:0 12px;font-size:11px;letter-spacing:.15em}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
-.chip .ic{margin-right:6px;font-size:13px;line-height:1}
-#f-cat .ic{display:none}
-.chip{border:0;box-shadow:inset 0 0 0 1px var(--line);background:var(--chip);border-radius:999px;padding:6px 13px;font-size:13px;font-weight:500;cursor:pointer;user-select:none;white-space:nowrap;transition:background-color .15s,color .15s}
-.chip:hover{box-shadow:inset 0 0 0 1px color-mix(in oklch,var(--ink) 30%,transparent)}
-.chip[aria-pressed="true"],.chip.on{background:var(--accent);box-shadow:none;color:var(--accent-ink)}
+/* the emoji icons the script still adds to types, seasons and occasions: words carry them here */
+.ic{display:none!important}
+.chip{border:1px solid var(--line-2);background:none;border-radius:0;padding:6px 11px;font:500 11px/1.2 var(--display);letter-spacing:.15em;text-transform:uppercase;cursor:pointer;user-select:none;white-space:nowrap;color:var(--ink);transition:background-color .15s,color .15s,border-color .15s}
+.chip:hover{border-color:var(--ink)}
+.chip[aria-pressed="true"],.chip.on{background:var(--ink);border-color:var(--ink);color:var(--bg)}
 label.chip{position:relative}
 label.chip input{position:absolute;opacity:0;pointer-events:none}
-label.chip:has(input:checked){background:var(--accent);box-shadow:none;color:var(--accent-ink)}
-.count{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+label.chip:has(input:checked){background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.count{color:var(--faint);font:400 11px/1 var(--display);letter-spacing:.1em;font-variant-numeric:lining-nums tabular-nums}
 
-/* filter row: type chips inline, the rest in menus */
-.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 22px}
-.sep{width:1px;height:20px;background:var(--line);flex:0 0 1px;margin:0 4px}
+/* filter row: types as words with a hairline under the current one; season, occasion and sort as quiet menus */
+.filters{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;margin:0 0 22px}
+.filters > .chips{gap:4px 22px}
+.filters > .chips .chip{border:0;padding:6px 0;background:none;color:var(--faint);font-size:11.5px;letter-spacing:.2em;position:relative}
+.filters > .chips .chip:hover{color:var(--ink)}
+.filters > .chips .chip[aria-pressed="true"],.filters > .chips .chip.on{background:none;color:var(--ink)}
+.filters > .chips .chip[aria-pressed="true"]::after,.filters > .chips .chip.on::after{content:"";position:absolute;left:0;right:.2em;bottom:0;height:1px;background:var(--ink)}
+.sep{width:1px;height:18px;background:var(--line);flex:0 0 1px;margin:0}
 details.dd{position:relative}
 details.dd > summary{list-style:none;display:inline-flex;align-items:center}
 details.dd > summary::-webkit-details-marker{display:none}
-details.dd > summary::after{content:"";width:6px;height:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:translateY(-2px) rotate(45deg);margin-left:9px;opacity:.65;transition:transform .2s var(--ease)}
+details.dd > summary.chip{border:0;border-bottom:1px solid var(--line-2);padding:6px 0;background:none;color:var(--ink);font-size:11.5px;letter-spacing:.16em}
+details.dd > summary::after{content:"";width:5px;height:5px;border-right:1px solid currentColor;border-bottom:1px solid currentColor;transform:translateY(-2px) rotate(45deg);margin-left:10px;opacity:.7;transition:transform .2s var(--ease)}
+details.dd > summary.chip.on{border-bottom-color:var(--ink)}
 details.dd[open] > summary::after{transform:translateY(1px) rotate(-135deg)}
-.dd-panel{position:absolute;z-index:15;top:calc(100% + 8px);left:0;width:max-content;min-width:210px;max-width:min(320px,calc(100vw - 32px));padding:6px;border-radius:18px;transform-origin:top left;
-  transition:opacity .16s var(--ease),transform .16s var(--ease)}
-@starting-style{details.dd[open] > .dd-panel{opacity:0;transform:translateY(-4px) scale(.97)}}
-/* invisible bridge over the 8px gap so a hover-opened menu survives the trip from the button */
+.dd-panel{position:absolute;z-index:15;top:calc(100% + 8px);left:0;width:max-content;min-width:210px;max-width:min(320px,calc(100vw - 32px));padding:6px;transform-origin:top left;transition:opacity .16s var(--ease),transform .16s var(--ease)}
+@starting-style{details.dd[open] > .dd-panel{opacity:0;transform:translateY(-4px)}}
 .dd-panel::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:10px}
-.menu{display:grid;gap:1px}
-.menu button{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;padding:8px 10px;border-radius:12px;font-size:14px;font-weight:500;text-align:left;color:var(--ink);cursor:pointer;white-space:nowrap;transition:background-color .12s}
-.menu button:hover,.menu button:focus-visible{background:color-mix(in oklch,var(--ink) 8%,transparent)}
+.menu{display:grid;gap:0}
+.menu button{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;padding:8px 10px;font:400 16px/1.3 var(--body);text-align:left;color:var(--ink);cursor:pointer;white-space:nowrap;transition:background-color .12s}
+.menu button:hover,.menu button:focus-visible{background:var(--paper-2)}
 .menu button:focus-visible{outline:none}
 .menu .ic{flex:0 0 20px;margin:0;text-align:center;font-size:15px}
 .menu .l{flex:1}
-.menu .tick{width:16px;height:16px;flex:0 0 16px;opacity:0;color:var(--ink)}
-.menu button[aria-checked="true"]{font-weight:600}
+.menu .tick{width:16px;height:16px;flex:0 0 16px;opacity:0;color:var(--accent)}
+.menu button[aria-checked="true"]{font-weight:500}
 .menu button[aria-checked="true"] .tick{opacity:1}
 
-/* status tabs */
-.seg{display:flex;gap:20px;overflow-x:auto;scrollbar-width:none}
+/* status tabs: words, a hairline under the current one */
+.seg{display:flex;gap:24px;overflow-x:auto;scrollbar-width:none}
 .seg::-webkit-scrollbar{display:none}
-.seg button{background:none;border:0;border-bottom:2px solid transparent;padding:6px 0;font:500 14px/1.2 var(--body);color:var(--muted);cursor:pointer;white-space:nowrap}
+.seg button{position:relative;background:none;border:0;padding:6px 0;font:500 11.5px/1.2 var(--display);letter-spacing:.2em;text-transform:uppercase;color:var(--faint);cursor:pointer;white-space:nowrap}
 .seg button:hover{color:var(--ink)}
-.seg button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--ink)}
-.seg .n{margin-left:5px;opacity:.6;font-variant-numeric:tabular-nums}
+.seg button[aria-selected="true"]{color:var(--ink)}
+.seg button[aria-selected="true"]::after{content:"";position:absolute;left:0;right:.2em;bottom:0;height:1px;background:var(--ink)}
+.seg .n{margin-left:6px;font-variant-numeric:lining-nums tabular-nums;color:var(--faint)}
 
-/* grids */
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:18px}
-.card{background:var(--surface);border:0;border-radius:var(--r);box-shadow:inset 0 0 0 1px var(--tile-edge),inset 0 1px 0 var(--glass-hi);overflow:hidden;cursor:pointer;display:flex;flex-direction:column;text-align:left;padding:0;color:var(--ink);transition:transform .25s var(--ease),box-shadow .25s}
-.card:hover{transform:translateY(-3px);box-shadow:inset 0 0 0 1px var(--tile-edge),inset 0 1px 0 var(--glass-hi),var(--shadow)}
-.card:focus-visible{outline:none;box-shadow:0 0 0 2px var(--accent)}
-.card .ph{aspect-ratio:4/5;background:var(--board);display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);place-items:center;position:relative;overflow:hidden}
-.card .ph img{width:100%;height:100%;object-fit:contain}
-.swatch{width:46%;aspect-ratio:1;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12)}
-.card .meta{padding:10px 14px 14px;display:flex;flex-direction:column;gap:4px}
-.card .name{font-weight:550;font-size:14px;line-height:1.3}
-/* closet: the garment tile is the card, text sits on the field */
-.grid.shop{gap:28px 18px}
-.shop .card{background:none;box-shadow:none;border-radius:0;overflow:visible}
-.shop .card:hover{transform:none;box-shadow:none}
-.shop .card .ph{background:var(--studio);border-radius:var(--r);padding:11%;aspect-ratio:1/1.12;box-shadow:inset 0 0 0 1px var(--tile-edge),inset 0 1px 0 var(--glass-hi);transition:transform .25s var(--ease),box-shadow .25s}
-.shop .card .ph img{filter:drop-shadow(0 8px 12px rgba(0,0,0,.14))}
-:root[data-theme="dark"] .shop .card .ph img{filter:drop-shadow(0 8px 14px rgba(0,0,0,.5))}
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .shop .card .ph img{filter:drop-shadow(0 8px 14px rgba(0,0,0,.5))}}
-.shop .card:hover .ph{transform:translateY(-3px);box-shadow:inset 0 0 0 1px var(--tile-edge),inset 0 1px 0 var(--glass-hi),var(--shadow)}
-.shop .card:focus-visible .ph{box-shadow:0 0 0 2px var(--accent)}
-.shop .card .meta{padding:10px 4px 0;gap:3px}
+/* grids: a catalogue page divided by hairlines */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(176px,1fr));gap:0;border-top:1px solid var(--line);border-left:1px solid var(--line)}
+.card{position:relative;background:none;border:0;border-right:1px solid var(--line);border-bottom:1px solid var(--line);border-radius:0;overflow:hidden;cursor:pointer;display:flex;flex-direction:column;
+  text-align:left;padding:30px 14px 14px;color:var(--ink);font:inherit;transition:background-color .25s}
+.card:hover{background:var(--paper-2)}
+.card:focus-visible{outline:1.5px solid var(--accent);outline-offset:-2px}
+.card .ph{aspect-ratio:4/5;background:none;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);place-items:center;position:relative;overflow:hidden;padding:6%}
+.card .ph img{width:100%;height:100%;object-fit:contain;mix-blend-mode:var(--blend);transition:transform .35s var(--ease)}
+.card:hover .ph img{transform:translateY(-3px)}
+.swatch{width:46%;aspect-ratio:1;border-radius:50%;box-shadow:inset 0 0 0 1px var(--line-2)}
+.card .meta{padding:10px 0 0;display:flex;flex-direction:column;gap:4px}
+.card .name{font:400 15.5px/1.25 var(--body)}
 .shop .card .name{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.sub{display:flex;align-items:center;gap:7px;color:var(--muted);font:600 13px/1.2 var(--display);letter-spacing:.06em;text-transform:uppercase}
-.cdots{display:inline-flex;gap:4px;align-items:center;flex:0 0 auto}
+.sub{display:flex;align-items:center;gap:7px;color:var(--faint);font:500 11px/1.2 var(--display);letter-spacing:.16em;text-transform:uppercase}
+.cdots{display:inline-flex;gap:3px;align-items:center;flex:0 0 auto}
 .cdots:empty{display:none}
-/* id number, top-right of a tile */
-.card{position:relative}
-/* the id sits on photos of any colour: a small pill like .badge, with its own fill and a faint hairline */
-.idtag{position:absolute;top:10px;right:10px;z-index:1;font:600 12px/1 var(--display);letter-spacing:.06em;font-variant-numeric:tabular-nums;pointer-events:none;
-  padding:5px 7px;border-radius:999px;background:color-mix(in oklch,var(--solid) 86%,transparent);color:var(--muted);box-shadow:0 0 0 .5px color-mix(in oklch,var(--ink) 8%,transparent)}
-.cdots i{width:10px;height:10px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.18)}
-.tagline{font:600 13px/1.2 var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
-/* status pill, top-left: same fill and hairline as .idtag, above the photos (their drop-shadows would paint over it) */
-.badge{position:absolute;top:10px;left:10px;z-index:1;font:600 12px/1 var(--display);letter-spacing:.06em;text-transform:uppercase;padding:5px 8px;border-radius:999px;pointer-events:none;
-  background:color-mix(in oklch,var(--solid) 86%,transparent);color:var(--ink);box-shadow:0 0 0 .5px color-mix(in oklch,var(--ink) 8%,transparent)}
-.badge.draft{color:var(--warn)}
+.cdots i{width:8px;height:8px;border-radius:50%;box-shadow:inset 0 0 0 1px var(--line-2)}
+/* the catalogue number, top-left of the cell; status and favourite top-right, as words */
+.idtag{position:absolute;top:12px;left:14px;z-index:1;font:400 11px/1 var(--display);letter-spacing:.12em;font-variant-numeric:lining-nums tabular-nums;color:var(--faint);pointer-events:none}
+.tagline{font:500 11px/1.25 var(--display);letter-spacing:.16em;text-transform:uppercase;color:var(--faint)}
+.badge{position:absolute;top:12px;right:14px;z-index:1;font:500 11px/1 var(--display);letter-spacing:.16em;text-transform:uppercase;pointer-events:none;color:var(--accent)}
+.badge.draft,.badge.wait{color:var(--warn)}
 .badge.wish{color:var(--accent)}
-.badge.retired{color:var(--muted)}
-/* top-left corner group: the favourite star first, then the status pill */
-.corner{position:absolute;top:10px;left:10px;z-index:1;display:flex;gap:4px;pointer-events:none}
+.badge.retired{color:var(--faint)}
+.corner{position:absolute;top:10px;right:14px;z-index:1;display:flex;gap:8px;align-items:center;pointer-events:none}
 .corner > .badge{position:static}
-.badge.fav{padding:4px 5px;color:var(--warn)}
-.badge.fav svg{display:block;width:14px;height:14px;fill:currentColor}
-.os-img > .corner{top:14px;left:14px}
-.os-img > .corner .badge.fav{padding:6px}
-.os-img > .corner .badge.fav svg{width:18px;height:18px}
+.badge.fav{color:var(--warn)}
+.badge.fav svg{display:block;width:13px;height:13px;fill:currentColor}
+.os-img > .corner{top:14px;right:14px}
 .mini .t.off{opacity:.45}
 .dots{display:flex;gap:3px}
 .dots i{width:7px;height:7px;border-radius:50%;background:var(--line)}
@@ -271,444 +220,562 @@ details.dd[open] > summary::after{transform:translateY(1px) rotate(-135deg)}
 
 /* item detail: colour editing */
 .colpick{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.colpick .slot{display:grid;gap:6px;padding:12px;border-radius:var(--r-sm);box-shadow:inset 0 0 0 1px var(--line);cursor:pointer}
-.colpick .slot.act{box-shadow:inset 0 0 0 2px var(--accent)}
+.colpick .slot{display:grid;gap:6px;padding:12px;border:1px solid var(--line);cursor:pointer}
+.colpick .slot.act{border-color:var(--ink)}
 .colpick .sw{display:flex;gap:8px;align-items:center}
-.colpick input[type=color]{-webkit-appearance:none;appearance:none;width:44px;height:44px;padding:0;border:1px solid var(--line);border-radius:10px;background:none;cursor:pointer;overflow:hidden;flex:none}
+.colpick input[type=color]{-webkit-appearance:none;appearance:none;width:44px;height:44px;padding:0;border:1px solid var(--line-2);border-radius:0;background:none;cursor:pointer;overflow:hidden;flex:none}
 .colpick input[type=color]::-webkit-color-swatch-wrapper{padding:0}
 .colpick input[type=color]::-webkit-color-swatch{border:0;border-radius:0}
 .colpick input[type=color]::-moz-color-swatch{border:0;border-radius:0}
-.colpick .hex{font:500 12px/1 ui-monospace,monospace;color:var(--muted)}
+.colpick .hex{font:400 12px/1 var(--display);letter-spacing:.06em;color:var(--faint)}
 .sugg-sw{display:flex;gap:6px;flex-wrap:wrap}
-.sugg-sw button{width:28px;height:28px;border-radius:8px;border:1px solid var(--line);cursor:pointer;padding:0}
-.hero.pick{cursor:crosshair;box-shadow:0 0 0 2px var(--accent)}
+.sugg-sw button{width:28px;height:28px;border-radius:0;border:1px solid var(--line-2);cursor:pointer;padding:0}
+.hero.pick{cursor:crosshair;outline:1.5px solid var(--accent)}
 /* item photos: main marker, add-item picker, crop editor */
 .mini .t{position:relative}
-.mini .t.on{box-shadow:inset 0 0 0 2px var(--accent)}
-.mini .t .lab{position:absolute;left:4px;right:4px;bottom:4px;font:600 10px/1.5 Geist,system-ui,sans-serif;text-align:center;border-radius:6px;background:var(--accent);color:var(--accent-ink)}
-.mini .t .x{position:absolute;top:3px;right:3px;width:22px;height:22px;border-radius:50%;border:0;padding:0;background:rgba(0,0,0,.62);color:#fff;font-size:14px;line-height:22px;cursor:pointer}
-.crop-wrap{display:grid;place-items:center;background:var(--studio);border-radius:18px;box-shadow:inset 0 0 0 1px var(--tile-edge);padding:14px}
+.mini .t.on{box-shadow:inset 0 0 0 1.5px var(--ink)}
+.mini .t .lab{position:absolute;left:3px;right:3px;bottom:3px;font:500 9.5px/1.6 var(--display);letter-spacing:.1em;text-transform:uppercase;text-align:center;background:var(--accent);color:var(--accent-ink)}
+.mini .t .x{position:absolute;top:3px;right:3px;width:22px;height:22px;border-radius:0;border:0;padding:0;background:var(--ink);color:var(--bg);font-size:15.5px;line-height:22px;cursor:pointer}
+.crop-wrap{display:grid;place-items:center;background:var(--paper-2);padding:14px}
 .crop-stage{position:relative;display:inline-block;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
 .crop-stage img{display:block;max-width:100%;max-height:min(62vh,520px);pointer-events:none}
-.crop-box{position:absolute;box-shadow:0 0 0 9999px rgba(0,0,0,.45);outline:2px solid #fff;cursor:move}
-.crop-box i{position:absolute;width:24px;height:24px;background:#fff;border-radius:50%;box-shadow:0 1px 4px rgba(0,0,0,.4)}
-.crop-box i[data-h=nw]{left:-12px;top:-12px;cursor:nwse-resize}
-.crop-box i[data-h=ne]{right:-12px;top:-12px;cursor:nesw-resize}
-.crop-box i[data-h=sw]{left:-12px;bottom:-12px;cursor:nesw-resize}
-.crop-box i[data-h=se]{right:-12px;bottom:-12px;cursor:nwse-resize}
+.crop-box{position:absolute;box-shadow:0 0 0 9999px color-mix(in srgb,#22201c 58%,transparent);outline:1.5px solid #f3efe7;cursor:move}
+.crop-box i{position:absolute;width:22px;height:22px;background:#f3efe7;border-radius:50%;box-shadow:0 1px 4px color-mix(in srgb,#22201c 45%,transparent)}
+.crop-box i[data-h=nw]{left:-11px;top:-11px;cursor:nwse-resize}
+.crop-box i[data-h=ne]{right:-11px;top:-11px;cursor:nesw-resize}
+.crop-box i[data-h=sw]{left:-11px;bottom:-11px;cursor:nesw-resize}
+.crop-box i[data-h=se]{right:-11px;bottom:-11px;cursor:nwse-resize}
 .det .chip{display:inline-flex;align-items:center;gap:6px}
 .det .chip button{border:0;background:none;color:inherit;cursor:pointer;padding:0;font-size:13px;line-height:1}
 .diff{display:grid;gap:6px}
-.diff label{display:flex;gap:8px;align-items:flex-start;font-size:13px}
-.diff .old{color:var(--muted);text-decoration:line-through}
+.diff label{display:flex;gap:8px;align-items:flex-start;font-size:15px}
+.diff .old{color:var(--faint);text-decoration:line-through}
 
-/* outfit boards */
-/* two pieces per row (garments are taller than wide); a lone last piece is centred: 3 = 2+1, 4 = 2×2, 5 = 2+2+1 */
-.board{--g:6px;background:var(--board);display:flex;flex-wrap:wrap;justify-content:center;align-content:stretch;gap:var(--g);padding:10px;aspect-ratio:1}
-.card .board{background:transparent}
+/* outfit plates. A flat-lay: two pieces per row (garments are taller than wide), a lone last piece centred */
+.board{--g:6px;background:var(--board);display:flex;flex-wrap:wrap;justify-content:center;align-content:stretch;gap:var(--g);padding:10px;aspect-ratio:3/4}
 .board .cell{flex:0 0 calc((100% - var(--g))/2);position:relative;display:grid;place-items:center;min-height:0}
-/* the flat-lay as an outfit's main image: sized to its pieces (--ar from JS), so no empty band above or below */
-.board.big{--g:10px;aspect-ratio:var(--ar,1);padding:14px;border-radius:18px;background:var(--studio);box-shadow:inset 0 0 0 1px var(--tile-edge)}
-.board.big .cell img{filter:drop-shadow(0 8px 12px rgba(0,0,0,.14))}
-.board .cell img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.board .cell img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;mix-blend-mode:var(--blend)}
+.board.big{--g:10px;aspect-ratio:var(--ar,1);padding:14px;background:var(--paper-2)}
 .board .cell .swatch{width:60%}
 .board .cell.wide{flex-basis:100%}
 .board.has-render{padding:0}
 .board.has-render .cell{flex-basis:100%}
-.board.has-render .cell img{object-fit:cover}
-/* a cut-out render (person without the Gemini backdrop): stands on the card like the garments on a flat-lay,
-   feet on a common floor line with a soft floor shadow under them. Here, in the panel and on the stage the shadow is
-   placed per image where the feet stand (placeFloor: --flx/--fly/--flw/--flh in px); the values here are only until then */
+.board.has-render .cell img{object-fit:contain;mix-blend-mode:normal}
+/* a cut-out render stands on the paper, feet on a common floor line with a soft shadow where they stand (placeFloor) */
 .board.has-cut{position:relative;padding:0;background:radial-gradient(closest-side,var(--floor),transparent) var(--flx,50%) var(--fly,91%)/var(--flw,40%) var(--flh,5%) no-repeat}
-.board.has-cut img{position:absolute;left:0;top:7%;width:100%;height:85%;object-fit:contain;object-position:50% 100%;filter:var(--lift)}
-/* an outfit with more images (e.g. with and without the coat): stacked, one shown; hover (or press and hold) shows the next */
+.board.has-cut img{position:absolute;left:0;top:6%;width:100%;height:88%;object-fit:contain;object-position:50% 100%;filter:var(--lift)}
 .board[data-n] img{transition:opacity .22s var(--ease)}
 .board[data-n] img:not(.on){opacity:0}
 .ogrid .card img{-webkit-touch-callout:none}
-.idots{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);display:flex;gap:4px;pointer-events:none}
-.idots i{width:5px;height:5px;border-radius:50%;background:color-mix(in oklch,var(--ink) 25%,transparent);transition:background-color .22s}
+.idots{position:absolute;left:50%;bottom:4px;transform:translateX(-50%);display:flex;gap:5px;pointer-events:none}
+.idots i{width:5px;height:5px;border-radius:50%;background:var(--line-2);transition:background-color .22s}
 .idots i.on{background:var(--ink)}
-/* image gallery in item and outfit panels: thumbnails, preview above them, per-image actions */
+
+/* image gallery in item and outfit pages */
 .imgs{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
-/* thumbnails fill their tile; the ring sits on an overlay so the image can't cover it and the scroll box can't clip it.
-   Main is marked by its label only, the ring marks the image being previewed. */
 .gal{padding:2px 0}
-/* .mini.gal: beats the shared .mini .t rules further down */
-/* fixed height, width follows each image's shape: the whole image shows, nothing is cropped */
 .mini.gal{gap:10px}
 .mini.gal .t,.mini.gal .t.on{width:auto;min-width:64px;height:136px;flex:0 0 auto;padding:0;box-shadow:none}
 .mini.gal .t img{width:auto;height:136px;max-width:none;object-fit:contain}
-.mini.gal .t::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px var(--line);pointer-events:none}
-.mini.gal .t.sel::after{box-shadow:inset 0 0 0 2px var(--ink),inset 0 0 0 4px var(--bg)}
+.mini.gal .t::after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 0 1px var(--line);pointer-events:none}
+.mini.gal .t.sel::after{box-shadow:inset 0 0 0 1.5px var(--ink)}
 .mini.gal .t .flat-t img{object-fit:contain}
-/* thumbnails carry no labels (kind, main, coat, older: the line under the opened image says them), only ✂ while
-   a background removal waits for Claude */
-.gal .t .qb{position:absolute;right:5px;bottom:5px;display:grid;place-items:center;width:20px;height:20px;font-size:11px;line-height:1;border-radius:6px;background:var(--ink);color:var(--bg)}
-.nofile{padding:0 4px;font:500 11px/1.3 var(--body);color:var(--muted);text-align:center}
+.gal .t .qb{position:absolute;right:5px;bottom:5px;display:grid;place-items:center;width:20px;height:20px;font-size:11px;line-height:1;background:var(--ink);color:var(--bg)}
+.nofile{padding:0 4px;font:italic 400 13px/1.3 var(--body);color:var(--faint);text-align:center}
 .mini.gal .t .nofile{width:96px}
-.pv-img > .nofile{padding:48px 0;font-size:13px}
+.pv-img > .nofile{padding:48px 0;font-size:15px}
 .gal-note{margin:0;cursor:help}
 .gal-note[hidden]{display:none}
-/* two pieces per row: each is half the box less half the gap (any wider and they wrap into one column) */
 .gal .flat-t{--fg:3px;display:flex;flex-wrap:wrap;justify-content:center;align-content:center;gap:var(--fg);width:108px;height:136px;padding:5px}
 .mini.gal .t .flat-t img,.gal .flat-t .swatch{width:calc(50% - var(--fg)/2);height:calc(50% - var(--fg)/2);object-fit:contain}
 .mini.gal .t .flat-t img:only-child{width:100%;height:100%}
 
-/* outfit panel top: the main image (photo or flat-lay) with its pieces in a column beside it when the image is
-   tall, or in a row under it when it is wide. The image takes all the width the pieces leave. */
-.ohero{display:flex;flex-direction:column;align-items:flex-start;gap:12px;touch-action:pan-y}
+/* outfit page top: the main image with its pieces in a column beside it (tall image) or a row under it (wide) */
+.ohero{display:flex;flex-direction:column;align-items:flex-start;gap:14px;touch-action:pan-y}
 .ohero.tall{flex-direction:row}
-.ohero .oh-img{display:block;min-width:0;max-width:100%;max-height:min(72vh,720px);width:auto;height:auto;border-radius:18px}
+.ohero .oh-img{display:block;min-width:0;max-width:100%;max-height:min(76vh,820px);width:auto;height:auto}
 .ohero.wide .oh-img{width:100%;object-fit:contain}
-.ohero .oh-img.cut{aspect-ratio:3/4;height:min(72vh,720px);max-height:none;padding:24px 0 26px;object-fit:contain;object-position:50% 100%;
-  background:radial-gradient(closest-side,var(--floor),transparent) var(--flx,50%) var(--fly,calc(100% - 30px))/var(--flw,40%) var(--flh,24px) no-repeat,var(--studio);box-shadow:inset 0 0 0 1px var(--tile-edge)}
+.ohero .oh-img.cut{aspect-ratio:3/4;height:min(76vh,820px);max-height:none;padding:16px 0 26px;object-fit:contain;object-position:50% 100%;
+  background:radial-gradient(closest-side,var(--floor),transparent) var(--flx,50%) var(--fly,calc(100% - 30px))/var(--flw,40%) var(--flh,24px) no-repeat}
 .ohero.wide .board.big{width:100%}
-.ohero.tall .board.big{flex:0 1 calc(min(72vh,720px) * var(--ar,1));min-width:0}
+.ohero.tall .board.big{flex:0 1 calc(min(76vh,820px) * var(--ar,1));min-width:0}
 .ohero .oh-items{margin:0;flex:none}
 .ohero.wide .oh-items{align-self:stretch}
-.ohero.tall .oh-items{display:grid;grid-template-columns:repeat(var(--ic,1),84px);gap:8px;overflow:visible}
-.ohero.tall .oh-items .t{width:84px;height:105px}
-@media (max-width:720px){
-  .ohero.tall .oh-items{grid-template-columns:repeat(var(--ic,1),64px)}
-  .ohero.tall .oh-items .t{width:64px;height:80px}
-}
+.ohero.tall .oh-items{display:grid;grid-template-columns:repeat(var(--ic,1),76px);gap:6px;overflow:visible}
+.ohero.tall .oh-items .t{width:76px;height:95px}
 .pv{display:grid;gap:8px}
 .pv[hidden]{display:none}
-.pv-img{background:var(--studio);box-shadow:inset 0 0 0 1px var(--tile-edge);border-radius:16px;display:grid;place-items:center;overflow:hidden;padding:4%}
-/* the picked image at full panel width and its own height: the whole picture, as big as the panel allows */
+.pv-img{background:var(--paper-2);display:grid;place-items:center;overflow:hidden;padding:4%}
 .pv-img > img{display:block;width:100%;height:auto}
-.pv-img > .board{width:100%;height:auto;box-shadow:none;background:none}
-.pv-img.pick{cursor:crosshair;box-shadow:0 0 0 2px var(--accent)}
+.pv-img > .board{width:100%;height:auto;background:none}
+.pv-img.pick{cursor:crosshair;outline:1.5px solid var(--accent)}
 .pv-bar{justify-content:space-between;gap:8px}
 
-/* Outfits: bigger cards than the closet's. Preview puts the picked outfit large on a studio stage that stays put
-   beside the list (phone: above a sideways strip); tapping a card picks it, tapping it again or Details opens it. */
-.grid.ogrid{grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:22px}
-.ogrid .card .meta{padding:12px 16px 16px}
-.ogrid .card .name{font-size:15px}
-.vtog{display:inline-flex;gap:2px;padding:3px;border-radius:var(--r-ctl);background:var(--chip);box-shadow:inset 0 0 0 1px var(--line)}
-.vtog button{width:34px;height:28px;border:0;border-radius:9px;background:none;color:var(--muted);display:grid;place-items:center;cursor:pointer;padding:0;transition:background-color .15s,color .15s}
+/* Outfits, Grid: the catalogue page with plates. Lookbook (.oview.book): one look per row, the plate large on the left,
+   its pieces captioned beside it with the look number in its own margin column */
+.grid.ogrid{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
+.ogrid .card .board{aspect-ratio:3/4}
+.ogrid .card .meta{padding:12px 0 0}
+.o-no,.o-pieces{display:none}
+.oview.book .ogrid{grid-template-columns:minmax(0,1fr);border:0}
+.oview.book .ogrid .card{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:0 clamp(24px,4vw,64px);border:0;border-bottom:1px solid var(--line);padding:36px 0;overflow:visible}
+.oview.book .ogrid .card:hover{background:none}
+.oview.book .ogrid .card .board{aspect-ratio:auto;height:min(70vh,760px)}
+.oview.book .ogrid .card .meta{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 24px;align-content:start;padding:28px 0 0}
+.oview.book .ogrid .card .meta > *{grid-column:2}
+.oview.book .o-no{display:block;grid-column:1!important;grid-row:1/4;padding-top:10px;font:400 11px/1 var(--display);letter-spacing:.16em;text-transform:uppercase;color:var(--faint);font-variant-numeric:lining-nums}
+.oview.book .ogrid .card .name{font:400 32px/1.1 var(--body);text-wrap:balance}
+.oview.book .o-pieces{display:block;margin-top:8px;counter-reset:p}
+.o-pieces > span{display:flex;align-items:baseline;gap:10px;padding:3px 0;font:400 17px/1.3 var(--body);counter-increment:p}
+.o-pieces > span::before{content:counter(p);font:400 11px/1 var(--display);color:var(--faint);min-width:10px;font-variant-numeric:lining-nums}
+.o-pieces > span.coat::before{content:"+"}
+.oview.book .idtag{display:none}
+.oview.book .corner{top:40px;right:auto;left:0}
+.vtog{display:inline-flex;gap:18px}
+.vtog button{position:relative;border:0;background:none;color:var(--faint);padding:6px 0;cursor:pointer;font:500 11.5px/1.2 var(--display);letter-spacing:.2em;text-transform:uppercase}
 .vtog button:hover{color:var(--ink)}
-.vtog button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
-.vtog svg{width:17px;height:17px}
+.vtog button[aria-pressed="true"]{color:var(--ink)}
+.vtog button[aria-pressed="true"]::after{content:"";position:absolute;left:0;right:.2em;bottom:0;height:1px;background:var(--ink)}
+.vtog svg{display:none}
+/* the old Preview stage (no longer offered; kept quiet in case a saved choice still asks for it) */
 .oview.preview{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:28px;align-items:start}
 .ostage{position:sticky;top:84px;display:grid;grid-template-rows:minmax(0,1fr) auto;gap:16px;height:calc(100dvh - 296px);min-height:470px;max-height:860px}
-.os-img{position:relative;container-type:size;min-height:0;display:grid;place-items:center;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:pan-y;border-radius:var(--r);
-  background:var(--studio);box-shadow:inset 0 0 0 1px var(--tile-edge),inset 0 1px 0 var(--glass-hi)}
+.os-img{position:relative;container-type:size;min-height:0;display:grid;place-items:center;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:pan-y}
 .os-img > img{width:100%;height:100%;object-fit:contain}
-.os-img.cut{position:relative;background:radial-gradient(closest-side,var(--floor),transparent) var(--flx,50%) var(--fly,calc(100% - 46px))/var(--flw,34%) var(--flh,26px) no-repeat,var(--studio)}
-.os-img.cut > img{position:absolute;left:0;top:36px;height:calc(100% - 80px);object-position:50% 100%;filter:var(--lift)}
-/* the flat-lay fills the stage at its own shape: as wide as the stage allows, or as tall */
-.os-img .board.big{width:min(100cqw,100cqh * var(--ar,1));padding:clamp(16px,5cqw,44px);--g:clamp(10px,2.4cqw,22px);background:none;box-shadow:none;border-radius:0}
-.os-img .board.big .cell img{filter:drop-shadow(0 14px 22px rgba(0,0,0,.16))}
+.os-img.cut{background:radial-gradient(closest-side,var(--floor),transparent) var(--flx,50%) var(--fly,calc(100% - 46px))/var(--flw,34%) var(--flh,26px) no-repeat}
+.os-img.cut > img{position:absolute;left:0;top:36px;height:calc(100% - 80px);object-position:50% 100%}
+.os-img .board.big{width:min(100cqw,100cqh * var(--ar,1));padding:clamp(16px,5cqw,44px);--g:clamp(10px,2.4cqw,22px);background:none}
 .os-img.sw > *{animation:os-in .34s var(--ease)}
 .os-dots{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);display:flex;gap:2px;z-index:2}
 .os-dots button{width:22px;height:22px;border:0;padding:0;background:none;cursor:pointer;display:grid;place-items:center}
-.os-dots button::before{content:"";width:7px;height:7px;border-radius:50%;background:color-mix(in oklch,var(--ink) 25%,transparent);transition:background-color .2s}
+.os-dots button::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--line-2)}
 .os-dots button[aria-pressed="true"]::before{background:var(--ink)}
-@keyframes os-in{from{opacity:.2;transform:scale(.985)}}
+@keyframes os-in{from{opacity:.2}}
 .os-cap{display:grid;gap:12px;min-width:0}
 .os-top{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
 .os-t{min-width:0}
-.os-name{margin:0;font:700 32px/.95 var(--display);letter-spacing:.03em;text-transform:uppercase;text-wrap:balance}
+.os-name{margin:0;font:400 30px/1.1 var(--body);text-wrap:balance}
 .os-meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-top:8px}
-.os-meta .rv-verdict{font-variant-numeric:tabular-nums}
 .os-meta .rv-verdict.stale{opacity:.55}
 .os-act{display:flex;align-items:center;gap:6px;flex:none}
 .os-nav{display:flex;align-items:center;gap:2px;margin-right:4px}
 .os-nav .ib:disabled{opacity:.35;cursor:default}
-.os-sum{margin:0;font-size:14px;line-height:1.45;color:var(--muted);max-width:70ch;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;text-wrap:pretty}
-.os-pieces{padding:2px}
-.os-pieces .t{width:52px;height:64px;flex:0 0 52px;border-radius:10px;transition:transform .2s var(--ease)}
-.os-pieces .t:hover{transform:translateY(-2px)}
-.oview.preview .ogrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
-.oview.preview .ogrid .card{scroll-margin:96px 0 24px}
-.oview.preview .ogrid .card .meta{padding:9px 12px 12px;gap:3px}
-.oview.preview .ogrid .card .name{font-size:14px}
-.oview.preview .ogrid .card .tagline{display:none}
-.oview.preview .ogrid .card[aria-current="true"]{box-shadow:inset 0 0 0 2px var(--ink),inset 0 1px 0 var(--glass-hi)}
+.os-sum{margin:0;font-size:16px;line-height:1.45;color:var(--muted);max-width:70ch}
+.os-pieces .t{width:52px;height:64px;flex:0 0 52px}
+.oview.preview .ogrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.oview.preview .ogrid .card[aria-current="true"]{background:var(--paper-2)}
 
-/* frosted panels for the text-heavy views */
-.empty{background:var(--surface);box-shadow:inset 0 0 0 1px var(--tile-edge);border-radius:var(--r);padding:22px;display:grid;gap:10px;max-width:72ch}
-.empty h3{margin:0;font:700 24px/1.1 var(--display);letter-spacing:.04em;text-transform:uppercase}
+/* Today: the date and weather on one line, then the two best looks for it as a spread with a gutter hairline */
+.day{display:flex;align-items:baseline;gap:10px 24px;flex-wrap:wrap;padding:14px 0 12px;border-bottom:1px solid var(--line)}
+.day .date{font:400 22px/1.1 var(--body)}
+.day .city{color:var(--muted)}
+.day .wxl{display:flex;gap:24px;margin-left:auto}
+.day .wxl span{display:flex;align-items:baseline;gap:7px;cursor:default}
+.day .wxl b{font:400 17px/1 var(--display);letter-spacing:.02em;font-variant-numeric:lining-nums tabular-nums}
+.day .wxl .now b{font-weight:500;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px}
+#v-today{margin-top:-28px}
+.spread{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--line)}
+.spread > .look + .look{border-left:1px solid var(--line)}
+.look{display:flex;flex-direction:column;padding:18px clamp(16px,3vw,48px) 26px;min-width:0}
+.look .plate{display:block;width:100%;border:0;background:none;padding:0;cursor:pointer;color:inherit}
+.look .plate .board{aspect-ratio:auto;height:min(60vh,680px);width:100%}
+/* a flat-lay (no render) keeps its own shape, centred, at the same height */
+.look .plate .board:not(.has-cut):not(.has-render),.oview.book .ogrid .card .board:not(.has-cut):not(.has-render){aspect-ratio:3/4;width:auto;max-width:100%;margin:0 auto}
+.look.one{grid-column:1/-1}
+.cap{margin-top:16px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 22px;align-items:start}
+.cap .no{grid-row:1/3;padding-top:9px}
+.cap h2{margin:0;font:400 28px/1.12 var(--body);text-wrap:balance}
+.cap h2 button{all:unset;cursor:pointer}
+.cap h2 button:hover{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px}
+.cap h2 button:focus-visible{outline:1.5px solid var(--accent);outline-offset:3px}
+.cap .why{color:var(--muted);font-style:italic;font-size:16px}
+.cap .row{grid-column:2;margin-top:14px}
+.cap .num-inline{display:none}
+.pieces{grid-column:2;list-style:none;margin:14px 0 0;padding:0;counter-reset:p;columns:2;column-gap:28px}
+.pieces li{counter-increment:p;break-inside:avoid;display:flex;align-items:baseline;gap:10px;padding:3px 0;font-size:16px}
+.pieces li::before{content:counter(p);font:400 11px/1 var(--display);color:var(--faint);min-width:10px;font-variant-numeric:lining-nums}
+.pieces li.coat::before{content:"+"}
+.pieces button{all:unset;cursor:pointer;border-bottom:1px solid transparent;transition:border-color .2s}
+.pieces button:hover{border-bottom-color:var(--muted)}
+.pieces button:focus-visible{outline:1.5px solid var(--accent);outline-offset:2px}
+.cap .no,.day .wxl .caps{color:var(--faint)}
+.swipe{display:none}
+.rest-h{display:flex;align-items:baseline;justify-content:space-between;gap:16px;padding:40px 0 14px}
+.rest-h a{display:inline-flex;align-items:center;gap:8px;text-decoration:none;color:var(--faint)}
+.rest-h a:hover{color:var(--ink)}
+.today-empty{padding:48px 0;color:var(--muted);font-style:italic;font-size:22px;max-width:60ch}
+/* signature: pointing at a piece named in a caption lifts its cut-out beside it */
+.lift{position:fixed;z-index:30;width:120px;height:150px;pointer-events:none;opacity:0;transform:translateY(6px);transition:opacity .18s ease-out,transform .25s var(--ease)}
+.lift.on{opacity:1;transform:none}
+.lift img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 8px 12px rgba(0,0,0,.25))}
+
+/* Shopping and Profile: sections divided by hairlines, no boxes */
+.empty{border-top:1px solid var(--line);padding:26px 0;display:grid;gap:10px;max-width:72ch}
+.empty h2,.empty h3{margin:0;font:500 13px/1.2 var(--display);letter-spacing:.26em;text-transform:uppercase}
 .empty ol{margin:0;padding-left:20px;display:grid;gap:6px}
-.panel{background:var(--surface);box-shadow:inset 0 0 0 1px var(--tile-edge),inset 0 1px 0 var(--glass-hi);border-radius:var(--r);padding:20px 22px;margin-bottom:16px}
-.panel h2{margin:0 0 8px;font:700 24px/1.1 var(--display);letter-spacing:.04em;text-transform:uppercase}
-.panel h3{margin:18px 0 6px;font:600 15px/1.2 var(--display);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.panel{background:none;border-top:1px solid var(--line);padding:24px 0 30px;margin:0}
+.panel h2{margin:0 0 12px;font:500 13px/1.2 var(--display);letter-spacing:.26em;text-transform:uppercase;display:flex;align-items:baseline;gap:12px}
+.panel h3{margin:22px 0 8px;font:500 11px/1.2 var(--display);letter-spacing:.18em;text-transform:uppercase;color:var(--faint)}
 .panel p,.panel .small{max-width:75ch}
 .panel summary{cursor:pointer;color:var(--muted)}
-table.kv{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
-table.kv td{padding:7px 0;border-bottom:1px solid var(--line);vertical-align:top}
-table.kv td:first-child{color:var(--muted);width:45%}
-.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+table.kv{border-collapse:collapse;width:100%}
+table.kv td{padding:9px 0;border-bottom:1px solid var(--line);vertical-align:top}
+table.kv td:first-child{color:var(--faint);width:45%;font:500 11px/1.6 var(--display);letter-spacing:.16em;text-transform:uppercase;padding-top:12px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:0 56px}
 .cols .panel{margin-bottom:0}
-.cols+.panel,.panel+.cols{margin-top:16px}
-/* gap and retirement rows: hairline list, priority as a dot */
-.gap{display:grid;gap:6px;padding:14px 0 6px;border-top:1px solid var(--line)}
+.gap{display:grid;gap:6px;padding:16px 0 10px;border-top:1px solid var(--line)}
 .gap:first-child{border-top:0;padding-top:2px}
 .gap .h{display:flex;justify-content:space-between;gap:8px;align-items:baseline;flex-wrap:wrap}
-.gap .h b{font-size:15px;font-weight:600}
-.gap .h b::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:9px;vertical-align:1px;background:var(--muted)}
+.gap .h b{font:400 22px/1.25 var(--body)}
+.gap .h b::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:10px;vertical-align:3px;background:var(--faint)}
 .gap.p1 .h b::before{background:var(--bad)}
 .gap.p2 .h b::before{background:var(--warn)}
 .gap.p3 .h b::before{background:var(--good)}
-/* wishlist items: closet-style tiles in the Wishlist panel; the dashed tile adds one */
-.grid.cands{grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:18px 14px;margin:8px 0 6px}
-.cands .card .name{font-size:13.5px}
-.cands .card .sub{font-size:12px}
-.c-meta{font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
-.c-meta b{font-weight:600;color:var(--ink)}
-.shop .add-c .ph{background:none;box-shadow:none;border:1.5px dashed color-mix(in oklch,var(--ink) 22%,transparent);color:var(--muted);font:500 30px/1 var(--body)}
-.shop .add-c:hover .ph{border-color:color-mix(in oklch,var(--ink) 45%,transparent);color:var(--ink);box-shadow:none}
-.shop .add-c .name{color:var(--muted);font-weight:500}
-.badge.wait{color:var(--warn)}
-.worth{display:inline-flex;align-items:baseline;gap:3px;font:600 13px/1 var(--display);letter-spacing:.04em}
+.grid.cands{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));margin:10px 0 6px}
+.cands .card .name{font-size:15px}
+.c-meta{font-size:15.5px;color:var(--muted)}
+.c-meta b{font-weight:500;color:var(--ink)}
+.shop .add-c .ph{border:1px dashed var(--line-2);color:var(--faint);font:300 30px/1 var(--display)}
+.shop .add-c:hover .ph{border-color:var(--ink);color:var(--ink)}
+.shop .add-c .name{color:var(--faint)}
+.worth{display:inline-flex;align-items:baseline;gap:3px;font:500 12px/1 var(--display);letter-spacing:.06em}
 .worth.hi{color:var(--good)}.worth.mid{color:var(--warn)}.worth.lo{color:var(--bad)}
 .wtabs{display:flex;gap:6px;flex-wrap:wrap}
 .tryon .mini .t{cursor:grab}
-.tryon textarea{min-height:190px;font-size:13px;line-height:1.5}
-.c-gap{display:block;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-/* a gap's plan: the outfits from your closet the missing piece would complete */
+.tryon textarea{min-height:190px;font-size:15.5px;line-height:1.5;font-family:var(--body)}
+.c-gap{display:block;font-size:13px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .plan{display:grid;gap:10px;margin:8px 0 4px}
 .plan-row{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap}
 .plan-row .mini{overflow:visible;flex-wrap:nowrap;gap:6px}
-.plan-row .mini .t{width:44px;height:55px;flex-basis:44px;border-radius:9px;padding:3px}
-.plan-row .plus{width:44px;height:55px;flex:0 0 44px;border:1.5px dashed color-mix(in oklch,var(--ink) 25%,transparent);border-radius:9px;display:grid;place-items:center;color:var(--muted);font-size:18px}
+.plan-row .mini .t{width:44px;height:55px;flex-basis:44px;padding:3px}
+.plan-row .plus{width:44px;height:55px;flex:0 0 44px;border:1px dashed var(--line-2);display:grid;place-items:center;color:var(--faint);font-size:17px}
 .plan-row .pnote{flex:1 1 220px}
-/* options Claude found for a gap */
-.opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px;margin:8px 0 4px}
-.opt{display:grid;grid-template-columns:84px minmax(0,1fr);gap:12px;align-items:start;padding:10px;border-radius:var(--r-sm);background:color-mix(in oklch,var(--ink) 4%,transparent)}
-.opt .ph{width:84px;height:105px;background:var(--studio);border-radius:10px;overflow:hidden;display:grid;place-items:center;box-shadow:inset 0 0 0 1px var(--tile-edge)}
-.opt .ph img{width:100%;height:100%;object-fit:contain}
+.opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:0 24px;margin:8px 0 4px}
+.opt{display:grid;grid-template-columns:84px minmax(0,1fr);gap:14px;align-items:start;padding:12px 0;border-top:1px solid var(--line)}
+.opt .ph{width:84px;height:105px;background:var(--paper-2);overflow:hidden;display:grid;place-items:center}
+.opt .ph img{width:100%;height:100%;object-fit:contain;mix-blend-mode:var(--blend)}
 .opt .body{display:grid;gap:4px;min-width:0}
-.opt .body b{font-weight:600;font-size:14px;line-height:1.3}
+.opt .body b{font:400 17px/1.3 var(--body)}
 .opt .row{gap:6px;margin-top:4px}
-.gap .wl a,.gap .wl button.lk{color:var(--ink);background:none;border:0;padding:0;font:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:color-mix(in oklch,var(--ink) 35%,transparent)}
-.links{display:flex;flex-wrap:wrap;gap:6px 12px}
-.links a{color:var(--ink);font-size:13px;text-decoration:underline;text-decoration-color:color-mix(in oklch,var(--ink) 35%,transparent)}
-.mini{display:flex;align-items:flex-start;gap:8px;overflow-x:auto;padding:2px}
-/* drag to scroll (dragScroll): no text selection or image ghost while pulling; no snapping mid-drag */
+.gap .wl a,.gap .wl button.lk{color:var(--ink);background:none;border:0;padding:0;font:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:var(--line-2);text-underline-offset:4px}
+.links{display:flex;flex-wrap:wrap;gap:6px 14px}
+.links a{color:var(--ink);font-size:15px;text-decoration:underline;text-decoration-color:var(--line-2)}
+.mini{display:flex;align-items:flex-start;gap:6px;overflow-x:auto;padding:2px}
 .mini,.oview.preview .ogrid{-webkit-user-select:none;user-select:none}
 .mini img{-webkit-user-drag:none}
 .tryon .mini img{-webkit-user-drag:auto}
 .mini.dragging,.mini.dragging *,.ogrid.dragging,.ogrid.dragging *{cursor:grabbing !important}
-.oview.preview .ogrid.dragging{scroll-snap-type:none}
-.mini .t{width:64px;height:80px;flex:0 0 64px;background:var(--studio);border-radius:12px;display:grid;place-items:center;overflow:hidden;border:0;box-shadow:inset 0 0 0 1px var(--tile-edge);cursor:pointer;padding:4px}
-.mini .t img{width:100%;height:100%;object-fit:contain}
-/* the item panel's "In N outfits": big, fixed height, each image whole at its own shape, no inset */
-.mini.uo{gap:10px}
-.mini.uo .t{width:auto;min-width:96px;height:180px;flex:0 0 auto;padding:0;position:relative}
-.mini.uo .t img{width:auto;height:180px;max-width:none;object-fit:contain}
-.mini.uo .t::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px var(--tile-edge);pointer-events:none}
+.mini .t{width:64px;height:80px;flex:0 0 64px;background:var(--paper-2);display:grid;place-items:center;overflow:hidden;border:0;cursor:pointer;padding:4px}
+.mini .t img{width:100%;height:100%;object-fit:contain;mix-blend-mode:var(--blend)}
+.mini.uo{gap:0;border-left:1px solid var(--line)}
+.mini.uo .t{width:auto;min-width:96px;height:200px;flex:0 0 auto;padding:10px 16px;position:relative;background:none;border-right:1px solid var(--line);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.mini.uo .t:hover{background:var(--paper-2)}
+.mini.uo .t img{width:auto;height:180px;max-width:none;object-fit:contain;mix-blend-mode:normal}
 .mini.uo .t:has(> .swatch){width:144px}
 .mini .t .swatch{width:50%}
 
-/* sheet: a floating glass panel (desktop) / bottom sheet (phone) */
-.scrim{position:fixed;inset:0;background:var(--scrim);z-index:20;opacity:0;pointer-events:none;transition:opacity .3s}
-.scrim.on{opacity:1;pointer-events:auto}
-.sheet{position:fixed;z-index:21;top:12px;right:12px;bottom:12px;width:min(600px,calc(100% - 24px));display:flex;flex-direction:column;overflow:hidden;border-radius:26px;
-  background:var(--sheet);-webkit-backdrop-filter:blur(30px) saturate(160%);backdrop-filter:blur(30px) saturate(160%);
-  box-shadow:inset 0 1px 0 var(--glass-hi),0 0 0 1px var(--glass-edge),0 30px 60px -24px rgba(0,0,0,.45);
-  transform:translateX(calc(100% + 24px));visibility:hidden;transition:transform .42s var(--ease-sheet),visibility 0s .42s}
-.sheet.on{transform:none;visibility:visible;transition:transform .42s var(--ease-sheet)}
-.sheet .sh{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:20px 14px 8px 22px}
-.sheet .sh h2{margin:0;font:700 24px/1.1 var(--display);letter-spacing:.04em;text-transform:uppercase}
-.sh-t{display:grid;gap:8px;min-width:0}
-/* favourite: an outline star after the id above the title, filled when on; saves at once */
-.sh-tr{display:flex;align-items:center;gap:2px;min-width:0}
+/* item and outfit pages: a full page under the top bar. Its image stays in a column on the left (desktop), the details
+   and every editing tool on the right; the title row spans both */
+.scrim{display:none}
+.sheet{position:fixed;z-index:21;top:var(--bar);left:0;right:0;bottom:0;display:flex;flex-direction:column;overflow:hidden;background:var(--bg);
+  opacity:0;visibility:hidden;transform:translateY(10px);transition:opacity .2s ease-out,transform .32s var(--ease),visibility 0s .32s}
+.sheet.on{opacity:1;visibility:visible;transform:none;transition:opacity .2s ease-out,transform .32s var(--ease)}
+.sheet .sh{width:100%;max-width:var(--maxw);margin:0 auto;display:flex;justify-content:space-between;align-items:flex-start;gap:16px;padding:16px var(--pad) 14px;border-bottom:1px solid var(--line)}
+.sheet .sh h2{margin:0;font:400 clamp(26px,2.8vw,38px)/1.08 var(--body);letter-spacing:-.01em;text-wrap:balance}
+.sh-t{display:grid;gap:6px;min-width:0}
+.sh-tr{display:flex;align-items:center;gap:8px;min-width:0;order:2}
 .sh-tr:not(:has(> :not([hidden]))){display:none}
-.sh-fav{flex:none;width:28px;height:28px;margin:-8px 0;position:relative;top:-1px;padding:0;border:0;border-radius:50%;background:none;display:grid;place-items:center;color:var(--muted);cursor:pointer;
-  transition:background-color .15s,color .15s,transform .16s var(--ease)}
-.sh-fav:hover{background:color-mix(in oklch,var(--ink) 7%,transparent);color:var(--ink)}
-.sh-fav:active{transform:scale(.86)}
-.sh-fav svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
+.sh-t > h2{order:1}
+.sh-fav{flex:none;width:28px;height:28px;margin:-6px 0;padding:0;border:0;background:none;display:grid;place-items:center;color:var(--faint);cursor:pointer;transition:color .15s}
+.sh-fav:hover{color:var(--ink)}
+.sh-fav svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linejoin:round}
 .sh-fav[aria-pressed="true"],.sh-fav[aria-pressed="true"]:hover{color:var(--warn)}
 .sh-fav[aria-pressed="true"] svg{fill:currentColor}
-/* back to the outfit an item was opened from */
-.sh-back{justify-self:start;display:inline-flex;align-items:center;gap:4px;white-space:nowrap;margin:-4px 0 6px -8px;padding:5px 12px 5px 6px;border:0;border-radius:10px;cursor:pointer;
-  background:color-mix(in oklch,var(--ink) 6%,transparent);color:var(--muted);font:600 13px/1 var(--display);letter-spacing:.05em;transition:background-color .15s,color .15s}
-.sh-back:hover{background:color-mix(in oklch,var(--ink) 11%,transparent);color:var(--ink)}
+.sh-back{order:0;justify-self:start;display:inline-flex;align-items:center;gap:8px;white-space:nowrap;margin:0 0 2px;padding:2px 0;border:0;background:none;cursor:pointer;color:var(--muted);
+  font:500 11px/1 var(--display);letter-spacing:.16em;text-transform:uppercase;transition:color .15s}
+.sh-back:hover{color:var(--ink)}
 .sh-back svg{width:15px;height:15px;flex:none}
-/* prev / next through the list the sheet was opened from */
 .sh-act{display:flex;align-items:center;gap:6px;flex:none}
 .sh-nav{display:flex;align-items:center;gap:2px;margin-right:6px}
-.sh-nav .ib:disabled{opacity:.35;cursor:default;background:color-mix(in oklch,var(--ink) 6%,transparent)}
-.nav-pos{min-width:52px;text-align:center;font:600 13px/1 var(--display);letter-spacing:.07em;color:var(--muted);font-variant-numeric:tabular-nums}
+.sh-nav .ib:disabled{opacity:.3;cursor:default}
+.nav-pos{min-width:52px;text-align:center;font:400 11px/1 var(--display);letter-spacing:.12em;color:var(--faint);font-variant-numeric:lining-nums tabular-nums}
 .sheet .hero,.sheet .board,.sheet .ohero{touch-action:pan-y}
-.sheet-id{font:600 13px/1 var(--display);letter-spacing:.07em;color:var(--muted);font-variant-numeric:tabular-nums}
-/* minmax(0,…) here, in .form and in .imgs: a long thumbnail strip scrolls by itself instead of widening the whole panel */
-.sheet .sb{overflow:auto;padding:10px 24px 28px;display:grid;grid-template-columns:minmax(0,1fr);grid-auto-rows:max-content;gap:20px;align-content:start;overscroll-behavior:contain}
+.sheet-id{font:400 11px/1 var(--display);letter-spacing:.16em;color:var(--faint);font-variant-numeric:lining-nums tabular-nums;text-transform:uppercase}
+.sheet .sb{flex:1;overflow:auto;padding:24px max(var(--pad),calc((100% - var(--maxw))/2 + var(--pad))) 56px;display:grid;grid-template-columns:minmax(0,1fr);grid-auto-rows:max-content;gap:22px;align-content:start;overscroll-behavior:contain}
+.sheet .sb.pg{grid-template-columns:minmax(0,1.15fr) minmax(340px,1fr);column-gap:clamp(28px,4.5vw,80px);row-gap:0}
+.pg-l{position:sticky;top:0;align-self:start;min-width:0}
+.pg-r{display:grid;grid-template-columns:minmax(0,1fr);gap:22px;align-content:start;min-width:0}
 .form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 16px}
 .form .full{grid-column:1/-1}
-.form label.f,.form div.f{display:grid;gap:8px;font-size:13px;color:var(--muted);align-content:start}
-/* item sheet: hairlines split the form into groups (basics, colour, feel, when, ownership, details) */
+.form label.f,.form div.f{display:grid;gap:8px;color:var(--muted);align-content:start}
+.form label.f > span{font:500 11px/1.2 var(--display);letter-spacing:.16em;text-transform:uppercase;color:var(--faint)}
 .fsep{border:0;height:1px;background:var(--line);margin:6px 0}
 .csug{gap:10px;margin-top:4px}
 .chint{display:block;margin-top:2px}
 .wore{gap:12px}
 /* Save · Claude · retire/delete: one row each, a small gap between */
-.factions{display:grid;gap:10px}
+.factions{display:grid;gap:10px;margin-top:8px}
 .fa-g{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
-/* item and outfit panels: the actions under the image (log a wear · Approve on a draft) split by a hairline.
-   Every group carries its hairline and gap on the left; the row starts 13px early and .pacts clips its left edge,
-   so a group that wraps to the start of a line shows no hairline (focus rings still show on the other sides). */
-.pacts{display:grid;gap:8px;clip-path:inset(-8px -8px -8px 0)}
-/* no review yet: the empty box would add a second gap above the form */
+.fa-g.end .btn{border-color:transparent;padding:0 6px;color:var(--muted)}
+.fa-g.end .btn:hover{color:var(--ink)}
+.fa-g.end .btn.danger{color:var(--bad)}
+/* under the image: log a wear (and Approve on a draft) */
+.pacts{display:grid;gap:10px}
 #o-review:empty{display:none}
-.pa-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 0;margin-left:-13px}
-.pa-g{display:flex;flex-wrap:wrap;gap:6px;padding:0 12px;border-left:1px solid var(--line)}
-.form label.f > span{font:600 13px/1 var(--display);letter-spacing:.06em;text-transform:uppercase}
-.hero{background:var(--studio);box-shadow:inset 0 0 0 1px var(--tile-edge);border-radius:18px;display:grid;place-items:center;height:min(80vw,420px);overflow:hidden;padding:6%}
+.pa-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.pa-g{display:flex;flex-wrap:wrap;gap:8px}
+.pa-g .btn#i-wore,.pa-g .btn#o-wore{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.hero{display:grid;place-items:center;height:min(74vh,800px);overflow:hidden;padding:0}
 .hero .swatch{width:auto;height:40%;aspect-ratio:1}
-.hero img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 10px 16px rgba(0,0,0,.16))}
-/* a real photo (outfit images, an item's own uncropped photo): no studio frame, the whole picture edge to edge */
-.hero.photo{padding:0;background:none;height:auto;display:flex;justify-content:center;border-radius:0}
-.hero.photo:not(.pick){box-shadow:none}
-.hero.photo img{width:auto;height:auto;max-width:100%;max-height:min(80vw,420px);border-radius:18px;filter:none}
+.hero img{width:100%;height:100%;object-fit:contain;mix-blend-mode:var(--blend)}
+.hero.photo{height:auto;display:flex;justify-content:center}
+.hero.photo img{width:auto;height:auto;max-width:100%;max-height:min(74vh,800px);mix-blend-mode:normal}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-/* outfit panel: the pieces, behind Edit pieces */
 .op-head{justify-content:space-between}
 .op-box{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
 .op-box[hidden]{display:none}
 .picker{display:grid;gap:18px}
 .picker .grp{display:grid;gap:10px}
-/* image cards only: the name is the tooltip. Not .opts/.opt: those are the Shopping option cards. The ring sits on an overlay so the image can't cover it. */
-.picker .pks{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
-@media (max-width:720px){.picker .pks{grid-template-columns:repeat(auto-fill,minmax(72px,1fr))}}
-.picker .pk{position:relative;aspect-ratio:4/5;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);place-items:center;overflow:hidden;border:0;border-radius:14px;background:var(--studio);padding:6px;color:var(--ink);cursor:pointer}
-.picker .pk img{width:100%;height:100%;object-fit:contain}
+.picker .pks{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px}
+.picker .pk{position:relative;aspect-ratio:4/5;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);place-items:center;overflow:hidden;border:0;background:var(--paper-2);padding:6px;color:var(--ink);cursor:pointer}
+.picker .pk img{width:100%;height:100%;object-fit:contain;mix-blend-mode:var(--blend)}
 .picker .pk .swatch{width:50%}
-.picker .pk::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px var(--tile-edge);pointer-events:none}
-.picker .pk[aria-pressed="true"]::after{box-shadow:inset 0 0 0 2px var(--accent)}
-.sugg{background:color-mix(in oklch,var(--ink) 4%,transparent);border-radius:var(--r-sm);padding:12px 14px;display:grid;gap:8px}
-/* outfit review (Ask review): score + verdict, then one short paragraph per lens */
-.review{background:color-mix(in oklch,var(--ink) 4%,transparent);border-radius:var(--r-sm);padding:14px 16px;display:grid;gap:12px}
-.rv-head{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
-.rv-score{font:700 30px/1 var(--display);font-variant-numeric:tabular-nums;letter-spacing:.02em}
-.rv-score small{font-size:14px;color:var(--muted);font-weight:600}
-.rv-verdict{font:600 12px/1 var(--display);letter-spacing:.06em;text-transform:uppercase;padding:6px 10px;border-radius:999px}
-.rv-verdict.wear{color:var(--good);background:color-mix(in oklch,var(--good) 14%,transparent)}
-.rv-verdict.tweak{color:var(--warn);background:color-mix(in oklch,var(--warn) 14%,transparent)}
-.rv-verdict.rethink{color:var(--bad);background:color-mix(in oklch,var(--bad) 14%,transparent)}
+.picker .pk::after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 0 1px var(--line);pointer-events:none}
+.picker .pk[aria-pressed="true"]::after{box-shadow:inset 0 0 0 1.5px var(--accent)}
+.sugg{border:1px solid var(--line);padding:14px 16px;display:grid;gap:8px}
+.sugg b{font-weight:500}
+/* outfit review: score + verdict, then one short paragraph per lens */
+.review{border-top:1px solid var(--line);padding:16px 0 4px;display:grid;gap:12px}
+.rv-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:12px}
+.rv-score{font:400 40px/1 var(--body);font-variant-numeric:lining-nums}
+.rv-score small{font:500 11px/1 var(--display);letter-spacing:.14em;color:var(--faint)}
+.rv-verdict{font:500 11px/1 var(--display);letter-spacing:.16em;text-transform:uppercase}
+.rv-verdict.wear{color:var(--good)}
+.rv-verdict.tweak{color:var(--warn)}
+.rv-verdict.rethink{color:var(--bad)}
 .rv-when{margin-left:auto}
-.rv-sum{margin:0;font-size:15px;line-height:1.45;text-wrap:pretty}
+.rv-sum{margin:0;font-size:17px;line-height:1.45;text-wrap:pretty;max-width:62ch}
 .rv-lens{display:grid;gap:3px}
 .rv-lens .tagline{display:flex;gap:8px;align-items:baseline}
-.rv-lens .tagline span{font-variant-numeric:tabular-nums;color:var(--ink)}
-.rv-lens p{margin:0;font-size:13.5px;line-height:1.5;text-wrap:pretty}
-.review ul{margin:0;padding-left:18px;font-size:13.5px;line-height:1.5;display:grid;gap:3px}
-.rv-stale{margin:0;font-size:13px;color:var(--warn);font-weight:600}
+.rv-lens .tagline span{color:var(--ink)}
+.rv-lens p{margin:0;font-size:16px;line-height:1.5;text-wrap:pretty;max-width:62ch}
+.review ul{margin:0;padding-left:18px;font-size:16px;line-height:1.5;display:grid;gap:4px;max-width:62ch}
+.rv-stale{margin:0;font-size:15px;color:var(--warn);font-style:italic}
 .review.stale .rv-score,.review.stale .rv-verdict{opacity:.55}
-/* guru: the three sections side by side across the full panel (one column on narrow screens) */
-#guru{max-width:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:0 32px;align-items:start}
+#guru{max-width:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:0 40px;align-items:start}
 .guru p{margin:0 0 10px;max-width:none;text-wrap:pretty}
 .guru .g-sec h3{margin-top:8px}
-.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:14px;z-index:30;display:none;max-width:90vw;box-shadow:var(--shadow)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:11px 18px;font:400 15.5px/1.35 var(--body);z-index:30;display:none;max-width:90vw;box-shadow:var(--shadow)}
 .toast.on{display:block}
-/* tooltips: every title="" in the app shows as this instead of the slow native one (tips() in the script) */
-.tip{position:fixed;left:0;top:0;z-index:40;max-width:min(280px,calc(100vw - 24px));padding:7px 11px;border-radius:10px;background:var(--ink);color:var(--bg);
-  font:500 12.5px/1.45 var(--body);text-wrap:pretty;box-shadow:var(--shadow);pointer-events:none;opacity:0;transform:translateY(var(--ty,3px)) scale(.97);
-  transition:opacity .12s ease-out,transform .16s var(--ease)}
+.tip{position:fixed;left:0;top:0;z-index:40;max-width:min(280px,calc(100vw - 24px));padding:7px 11px;background:var(--ink);color:var(--bg);
+  font:400 15.5px/1.4 var(--body);text-wrap:pretty;box-shadow:var(--shadow);pointer-events:none;opacity:0;transform:translateY(var(--ty,3px));transition:opacity .12s ease-out,transform .16s var(--ease)}
 .tip.on{opacity:1;transform:none}
-.toast .toast-act{margin-left:14px;padding:0;background:none;border:0;color:inherit;font:inherit;font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.toast .toast-act{margin-left:14px;padding:0;background:none;border:0;color:inherit;font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .muted{color:var(--muted)}
-.small{font-size:13px}
+.small{font-size:15px}
 .hidden{display:none!important}
 
-/* stacked filter row: search + actions on their own line first (search left, actions right), filters under them.
-   fitHeadRow() sets .stack the moment filters and tools stop fitting on one line (no in-between wrap); phones always stack. */
+/* stacked filter row: fitHeadRow() sets .stack the moment filters and tools stop fitting on one line; phones always stack */
 .head-row.stack .head-tools{order:-1;flex:1 1 100%;justify-content:flex-start}
 .head-row.stack .head-actions{margin-left:auto}
 .head-row.stack .filters{flex:1 1 100%}
+@media (max-width:1000px){
+  .oview.book .ogrid .card{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}
+}
+/* phone: sections in a bar along the bottom; Today's second look peeks in from the right edge */
 @media (max-width:720px){
+  :root{--bar:52px}
+  body{font-size:16.5px;padding-bottom:calc(64px + env(safe-area-inset-bottom))}
+  .top{grid-template-columns:1fr auto}
+  nav.tabs{position:fixed;z-index:12;left:0;right:0;bottom:0;margin:0;display:grid;grid-template-columns:repeat(5,1fr);gap:0;padding:0 6px env(safe-area-inset-bottom);
+    background:color-mix(in srgb,var(--bg) 92%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top:1px solid var(--line)}
+  nav.tabs a{padding:16px 0 15px;text-align:center;font-size:11px;letter-spacing:.06em;color:var(--faint)}
+  nav.tabs a[aria-current="page"]::after{display:none}
   .head-tools{order:-1;flex:1 1 100%;justify-content:flex-start}
   .head-actions{margin-left:auto}
   .head .filters{flex:1 1 100%}
-}
-/* tablet: icons-free tabs get tighter */
-@media (max-width:900px){
-  nav.tabs a{padding:8px 10px}
-}
-/* phone: tabs move to a floating glass bar at the bottom */
-@media (max-width:720px){
-  body{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
-  .top{top:0;width:100%;margin:0;padding:10px 10px 10px 18px;display:flex}
-  .top::before{border-radius:0;box-shadow:0 1px 0 var(--glass-edge)}
-  .top .ib{margin-left:auto}
-  .top:has(.wx:not([hidden])){padding-left:10px}
-  .wx-p{padding:3px 7px}
-  nav.tabs{position:fixed;z-index:12;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);margin:0;padding:6px;gap:2px;border-radius:999px;
-    background:var(--glass);-webkit-backdrop-filter:blur(var(--blur)) saturate(170%);backdrop-filter:blur(var(--blur)) saturate(170%);
-    box-shadow:inset 0 1px 0 var(--glass-hi),0 0 0 1px var(--glass-edge),var(--shadow)}
-  nav.tabs a{flex-direction:column;gap:2px;padding:7px 15px;border-radius:999px;font-size:11px}
-  nav.tabs a svg{display:block}
-  .wrap{padding:0 16px}
-  .head{padding-top:22px}
-  .head h1{font-size:38px}
-  .summary{font-size:13px}
-  main{padding-top:18px}
-  .bar{gap:10px}
-  .head{row-gap:12px}
-  .head-row{gap:12px 8px}
-  /* summary under the title, left-aligned; Outfits' search takes the full line above its buttons,
-     Closet's search shares its line with Add item */
-  .summary{margin-left:0;justify-content:flex-start}
+  .head{padding-top:18px}
+  .head-top{padding-bottom:12px}
+  .summary{margin-left:0;justify-content:flex-start;font-size:15px}
   .head-tools .search{flex:1 1 100%;width:auto;min-width:0;max-width:none}
   .head-row[data-v="closet"] .search{flex:1 1 0}
   .head-row[data-v="outfits"] .head-actions{margin-left:0}
-  .filters{gap:8px;margin-bottom:18px}
-  .filters > .chips{flex:1 1 100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:2px 16px}
+  .head-actions{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  .head-actions .btn{min-height:34px;padding:0 12px;font-size:11px;letter-spacing:.12em;flex:0 0 auto}
+  .head-actions .btn.primary{order:-1}
+  main{padding-top:18px}
+  .filters{gap:10px 18px;margin-bottom:14px}
+  .filters > .chips{flex:1 1 100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 calc(-1*var(--pad));padding:2px var(--pad)}
   .filters > .chips::-webkit-scrollbar{display:none}
+  .filters > .chips .chip{flex:0 0 auto}
   .filters .sep{display:none}
-  .dd-panel{position:fixed;left:12px;right:12px;top:auto;bottom:calc(96px + env(safe-area-inset-bottom));max-width:none;width:auto;max-height:55vh;overflow:auto}
-  .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-  .grid.shop{gap:22px 12px}
-  .shop .card .name{font-size:13px}
-  /* Outfits: one big card per row; Preview stacks the stage over a sideways strip of the outfits */
-  .grid.ogrid{grid-template-columns:minmax(0,1fr);gap:16px}
   .filters .vtog{margin-left:auto}
-  .oview.preview{display:flex;flex-direction:column;align-items:stretch;gap:14px}
-  .ostage{position:static;height:auto;min-height:0;max-height:none;grid-template-rows:auto auto;gap:12px}
-  .os-img{height:min(45vh,420px)}
-  .os-name{font-size:25px}
-  .os-nav,.os-sum,.os-pieces{display:none}
-  .oview.preview .ogrid{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding:0 16px;gap:10px;margin:0 -16px;padding:2px 16px 8px;scrollbar-width:none}
-  .oview.preview .ogrid::-webkit-scrollbar{display:none}
-  .oview.preview .ogrid .card{flex:0 0 106px;scroll-snap-align:start}
-  .oview.preview .ogrid .card .meta{padding:7px 10px 9px}
-  .oview.preview .ogrid .card .name{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .oview.preview .ogrid .card .count{display:none}
-  .oview.preview .ogrid .idtag{top:6px;right:6px;font-size:11px;padding:4px 6px}
-  .oview.preview .ogrid .corner{top:6px;left:6px;gap:3px}
-  .oview.preview .ogrid .corner .badge{font-size:11px;padding:4px 6px}
-  .oview.preview .ogrid .corner .badge.fav{padding:3px 4px}
+  .dd-panel{position:fixed;left:12px;right:12px;top:auto;bottom:calc(72px + env(safe-area-inset-bottom));max-width:none;width:auto;max-height:55vh;overflow:auto}
+  .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .card{padding:26px 10px 10px}
+  .idtag{top:10px;left:10px}
+  .corner{top:8px;right:10px}
+  .grid.ogrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .oview.book .ogrid{grid-template-columns:minmax(0,1fr)}
+  .oview.book .ogrid .card{grid-template-columns:44% minmax(0,1fr);gap:0 16px;padding:22px 0}
+  .oview.book .ogrid .card .board{height:44vh;max-height:340px}
+  .oview.book .ogrid .card .meta{display:block;padding-top:6px}
+  .oview.book .ogrid .card .meta > span{display:block}
+  .oview.book .ogrid .card .meta .tagline{margin-top:4px}
+  .oview.book .o-no{display:block;padding:0 0 6px}
+  .oview.book .ogrid .card .name{font-size:22px}
+  .o-pieces > span{font-size:15.5px;padding:2px 0}
+  .oview.book .corner{top:22px}
+  /* Today */
+  #v-today{margin-top:-18px}
+  .day{padding:14px 0 12px;gap:4px 12px}
+  .day .date{font-size:22px}
+  .day .city{font-size:15px}
+  .day .wxl{margin-left:0;width:100%;justify-content:space-between;margin-top:6px}
+  .day .wxl b{font-size:17px}
+  .spread{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:86%;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 calc(-1*var(--pad));scrollbar-width:none}
+  .spread::-webkit-scrollbar{display:none}
+  .spread > .look{scroll-snap-align:start;padding:16px 14px 22px var(--pad)}
+  .spread > .look + .look{padding-right:var(--pad);scroll-snap-align:end}
+  .spread > .look.one{grid-column:auto}
+  .spread:has(> .look.one){grid-auto-columns:100%}
+  .look .plate .board{height:36vh}
+  .look .idots{display:none}
+  .swipe{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:16px;font:500 11px/1.2 var(--display);letter-spacing:.16em;text-transform:uppercase}
+  .swipe .mute{display:inline-flex;align-items:center;gap:8px;color:var(--faint)}
+  .cap{margin-top:12px;grid-template-columns:minmax(0,1fr);gap:4px}
+  .cap > *{grid-column:1!important}
+  .cap .no{display:none}
+  .cap .num-inline{display:inline;font-style:normal}
+  .cap h2{font-size:22px}
+  .cap .row{flex-wrap:nowrap}
+  .pieces{columns:1}
+  .pieces li{padding:2px 0}
   .form,.colpick{grid-template-columns:1fr}
-  .panel{padding:16px}
-  .toast{bottom:calc(92px + env(safe-area-inset-bottom))}
-  .sheet{top:auto;left:0;right:0;bottom:0;width:100%;height:92dvh;border-radius:26px 26px 0 0;transform:translateY(100%)}
-  .sheet::before{content:"";flex:0 0 5px;width:40px;border-radius:3px;background:color-mix(in oklch,var(--ink) 25%,transparent);margin:8px auto 0}
+  .toast{bottom:calc(76px + env(safe-area-inset-bottom))}
+  /* item and outfit pages: one column, the image first */
+  .sheet .sh{padding:12px var(--pad) 10px}
+  .sheet .sb{padding:16px var(--pad) 40px}
+  .sheet .sb.pg{grid-template-columns:minmax(0,1fr);row-gap:22px}
+  .pg-l{position:static}
+  .hero{height:50vh}
+  .hero.photo img{max-height:50vh}
+  .ohero .oh-img,.ohero .oh-img.cut{height:min(50vh,520px);max-height:min(50vh,520px)}
+  .ohero.tall .board.big{flex-basis:calc(min(50vh,520px) * var(--ar,1))}
+  .ohero.tall .oh-items{grid-template-columns:repeat(var(--ic,1),56px)}
+  .ohero.tall .oh-items .t{width:56px;height:70px}
+  .oview.preview{display:flex;flex-direction:column;align-items:stretch;gap:14px}
+  .ostage{position:static;height:auto;min-height:0;max-height:none}
+  .os-img{height:min(45vh,420px)}
 }
-/* very narrow phones: one-letter weather labels */
-@media (max-width:340px){
-  .wx-p .l{display:none}
-  .wx-p .s{display:inline}
+/* ---------- the page header: title, its own sentence, its actions on one line ---------- */
+.head-top{align-items:center}
+.head-top > .summary{margin:0 auto 0 28px;justify-content:flex-start}
+.head-top > .head-actions{margin-left:auto}
+.more,.more-menu{display:contents}
+.more-btn{display:none}
+/* ---------- closet: sections, and number + colours under the picture ---------- */
+#closet-grid > .grid + .ghead{padding-top:36px}
+.ghead{display:flex;align-items:baseline;gap:12px;padding:0 0 12px}
+.card .meta > .t{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.num{font:400 11px/1 var(--display);letter-spacing:.12em;color:var(--faint);font-variant-numeric:lining-nums tabular-nums}
+.shop .card{padding-top:14px}
+#f-cat .chip .n{margin-left:6px;color:var(--faint);font-variant-numeric:lining-nums tabular-nums}
+/* ---------- Today: the strip in one row of seven; a single pick sits like a Lookbook row ---------- */
+.grid.ogrid.rest{grid-template-columns:repeat(7,minmax(0,1fr))}
+.grid.ogrid.rest .card{padding-top:14px}
+.grid.ogrid.rest .name{font-size:15px;line-height:1.25}
+.grid.ogrid.rest .meta > .t{align-items:baseline}
+@media (max-width:1200px){.grid.ogrid.rest{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}}
+.spread > .look.one{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:0 clamp(24px,4vw,64px);align-items:start}
+.spread > .look.one .cap{margin-top:28px}
+.spread > .look.one .pieces{columns:1}
+/* ---------- the item and outfit page ---------- */
+.sh-home{display:inline-flex;align-items:center;gap:8px;padding:2px 0;border:0;background:none;cursor:pointer;color:var(--muted);font:500 11px/1 var(--display);letter-spacing:.16em;text-transform:uppercase;justify-self:start}
+.sh-home:hover{color:var(--ink)}
+.sheet:not(.paged) .sh-home{display:none}
+.sheet.paged .sh{border-bottom:0;padding-bottom:0;align-items:center}
+.sheet.paged .sh-t{display:flex;flex-wrap:wrap;align-items:center;gap:8px 22px}
+.sheet.paged .sh-t > h2,.sheet.paged #sheet-close{display:none}
+.sheet.paged .sh-tr{order:3}
+.pg-meta{margin:2px 0 0;font:500 11px/1.4 var(--display);letter-spacing:.16em;text-transform:uppercase;color:var(--faint)}
+.pg-meta .state{color:var(--accent)}.pg-meta .state.draft,.pg-meta .state.potential{color:var(--warn)}.pg-meta .state.retired{color:var(--faint)}
+/* the colour slots: plain sub-rows, the one being filled underlined, no boxes */
+.pg-r .colpick{gap:0 22px}
+.pg-r .colpick .slot{border:0;border-bottom:1px solid transparent;padding:4px 0 8px}
+.pg-r .colpick .slot.act{border-bottom-color:var(--ink)}
+/* Outfits: status words on the left of the filter row */
+.head-row > .seg{margin-right:auto}
+.pg-head h1{margin:0 0 6px;font:400 clamp(30px,3vw,42px)/1.06 var(--body);letter-spacing:-.01em;text-wrap:balance}
+.pg-l{display:grid;gap:22px;align-content:start}
+.pg-l .ohero .oh-items{display:none!important}
+.pg-l .ohero.tall{justify-content:center;width:100%}
+.pg-l .ohero{align-items:center}
+.pg-l .imgs > .tagline{display:none}
+/* THE PIECES: a numbered caption, each piece a picture, its name and brand, its number */
+.pcap{display:grid;gap:10px}
+.plist{list-style:none;margin:0;padding:0;border-top:1px solid var(--line);counter-reset:p}
+.plist li{counter-increment:p;display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.plist li::before{content:counter(p);font:400 11px/1 var(--display);color:var(--faint);font-variant-numeric:lining-nums}
+.plist li.coat::before{content:"+"}
+.plist button{all:unset;display:grid;grid-template-columns:56px minmax(0,1fr);gap:14px;align-items:center;cursor:pointer}
+.plist button:focus-visible{outline:1.5px solid var(--accent);outline-offset:2px}
+.plist button img,.plist button .swatch{width:56px;height:64px;object-fit:contain;mix-blend-mode:var(--blend)}
+.plist .pt{display:grid;gap:3px;min-width:0}
+.plist .pn{font:400 17px/1.2 var(--body)}
+.plist button:hover .pn{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}
+/* the fields as a spec sheet: hairline rows, the label left, the value right, no boxes */
+.pg-r .form{grid-template-columns:minmax(0,1fr);gap:0;border-top:1px solid var(--line)}
+.pg-r .form .fsep{display:none}
+.pg-r .form label.f,.pg-r .form div.f{grid-template-columns:118px minmax(0,1fr);gap:4px 14px;align-items:baseline;padding:10px 0;border-bottom:1px solid var(--line)}
+.pg-r .form label.f > span:first-child,.pg-r .form div.f > .tagline:first-child,.pg-r .form div.f > span:first-child{grid-column:1;align-self:start;padding-top:9px}
+.pg-r .form label.f > :not(span:first-child),.pg-r .form div.f > :not(:first-child){grid-column:2}
+.pg-r .form div.f > .row:first-child,.pg-r .form div.f > .colpick:first-child{grid-column:1/-1}
+.pg-r .form input[type=text],.pg-r .form input[type=url],.pg-r .form input[type=number],.pg-r .form input[type=month],.pg-r .form select,.pg-r .form textarea{border:0;border-bottom:1px solid transparent;padding:7px 0;background:none}
+.pg-r .form input:hover,.pg-r .form select:hover,.pg-r .form textarea:hover{border-bottom-color:var(--line-2)}
+.pg-r .form input:focus,.pg-r .form select:focus,.pg-r .form textarea:focus{border-bottom-color:var(--ink)}
+.pg-r .form textarea{font-style:italic;min-height:64px;resize:vertical}
+.pg-r .form .factions{grid-column:1/-1;margin-top:22px}
+.pg-r .form .opieces,.pg-r .form .oout{grid-template-columns:minmax(0,1fr)!important}
+.pg-r .form .opieces > *,.pg-r .form .oout > *{grid-column:1!important}
+input[type=range]{-webkit-appearance:none;appearance:none;height:20px;background:none;padding:0;border:0}
+input[type=range]::-webkit-slider-runnable-track{height:1px;background:var(--line-2)}
+input[type=range]::-moz-range-track{height:1px;background:var(--line-2)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;margin-top:-6px;background:var(--ink);border:0;border-radius:0}
+input[type=range]::-moz-range-thumb{width:12px;height:12px;background:var(--ink);border:0;border-radius:0}
+.mini .t .x{border-radius:0;background:var(--ink);color:var(--bg)}
+.gal .t .qb svg{width:13px;height:13px}
+@media (max-width:720px){
+  .head-top{flex-wrap:nowrap;gap:12px}
+  .head-top > .summary{display:none}
+  .more{display:block;position:relative}
+  .more-btn{display:inline-flex}
+  .more-menu{display:none;position:absolute;right:0;top:calc(100% + 6px);z-index:25;flex-direction:column;gap:6px;padding:10px;min-width:210px;background:var(--bg);box-shadow:0 0 0 1px var(--line-2),var(--shadow)}
+  .more.open .more-menu{display:flex}
+  .more-menu .btn{width:100%;justify-content:flex-start}
+  .head-row .head-actions{display:none}
+  .grid.ogrid.rest{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .look .plate .board{width:48%}
+  .spread > .look + .look{padding-left:10px}
+  .spread > .look.one{display:flex}
+  .pg-head h1{font-size:28px}
+  /* phone: the picture, then the title and its actions, the gallery after the details */
+  .sheet .sb.pg{display:flex;flex-direction:column}
+  .sheet .sb.pg > *,.pg-l > *{flex-shrink:0}
+  .pg-l{display:contents}
+  .pg-l > .imgs{order:3}
+  .pg-r{order:2}
+  .pg-r .form label.f,.pg-r .form div.f{grid-template-columns:96px minmax(0,1fr)}
 }
 </style>
 </head>
 <body>
-<!-- Direction contract (impeccable). THESIS: the clothes float over a soft colour field made from the wardrobe's own colours;
-     glass is reserved for the controls layer. Refuses the boxed dashboard: stat cards, framed filter grids, panels inside panels.
-     OWN-WORLD: blurred field from the top four garment colours; frosted translucent tiles (fills, not live blur); glass top bar,
-     phone tab bar, sheet, menus and toast; Barlow Condensed caps name things, Geist reads; deep navy ink (light) / pale steel (dark).
-     STORY: open, see garments in the first screen, narrow by type in one tap, open a piece in a glass sheet, edit or style it.
-     FIRST VIEWPORT: glass top bar (brand, sections, theme), condensed view title with a one-line summary, status tabs and search,
-     type chips with Occasion/Season menus, then the grid. Phone: sections move to a floating glass bar at the bottom.
-     FORM: direction C "Frosted studio", picked by the owner from three previews. No seed key: impeccable's scripts need Node. -->
 <div class="field" aria-hidden="true"></div>
 <header class="top">
-  <a class="brand" id="brand" href="#outfits">Wardrobe</a>
+  <a class="brand" id="brand" href="#today">Wardrobe</a>
   <div class="wx" id="wx" role="group" aria-label="Weather" hidden></div>
   <nav class="tabs" id="tabs" aria-label="Sections">
+    <a href="#today" data-v="today">Today</a>
     <a href="#outfits" data-v="outfits"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg>Outfits</a>
     <a href="#closet" data-v="closet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6a2 2 0 1 1 2-2"/><path d="M12 6v2L3 15a1.5 1.5 0 0 0 1 2.6h16a1.5 1.5 0 0 0 1-2.6L12 8"/></svg>Closet</a>
     <a href="#gaps" data-v="gaps"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 7h12l-1 13H7z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg>Shopping</a>
@@ -722,7 +789,19 @@ table.kv td:first-child{color:var(--muted);width:45%}
   <div class="head">
     <div class="head-top">
       <h1 id="view-title">Outfits</h1>
-      <p class="summary" id="stats"><span id="sub"></span><span><b id="st-items">–</b> items</span><span><b id="st-outfits">–</b> outfits</span><span id="st-worn-w" hidden><b id="st-worn">–</b> need review</span><span><b id="st-gaps">–</b> open gaps</span></p>
+      <p class="summary" id="headline"></p>
+      <div class="head-actions" data-v="closet">
+        <button type="button" class="w btn primary" id="add-btn" title="Upload photos of a garment; Claude describes it and you check the details">Add item</button>
+        <input type="file" id="file-items" accept="image/*" multiple class="hidden">
+      </div>
+      <div class="head-actions" data-v="outfits">
+        <div class="more"><button type="button" class="btn more-btn" aria-expanded="false" aria-haspopup="true" title="More ways to make an outfit">More</button><div class="more-menu">
+          <button class="w btn" id="ask-stylist" type="button" title="Pick an occasion and the temperature; Claude suggests 3 outfits from your closet that you can save">Ask the stylist</button>
+          <label class="w btn" for="new-from-photo" title="Upload a photo of you wearing a look. Claude finds the pieces in your closet and you save it as an outfit.">From my photo</label><input type="file" id="new-from-photo" accept="image/*" class="hidden">
+        </div></div>
+        <button class="w btn primary" id="new-outfit" type="button" title="Build an outfit by picking pieces from your closet">New outfit</button>
+      </div>
+      <p class="summary" id="stats" hidden><span id="sub"></span><span><b id="st-items">–</b> items</span><span><b id="st-outfits">–</b> outfits</span><span id="st-worn-w" hidden><b id="st-worn">–</b> need review</span><span><b id="st-gaps">–</b> open gaps</span></p>
     </div>
     <div class="head-tabs" data-v="closet" hidden>
       <div class="seg" id="f-status" role="tablist" aria-label="Status"></div>
@@ -735,50 +814,41 @@ table.kv td:first-child{color:var(--muted);width:45%}
         <details class="dd" id="dd-occ"><summary class="chip">Occasion</summary><div class="dd-panel glass"><div class="menu" id="f-occ" role="group" aria-label="Occasion"></div></div></details>
       </div>
       <div class="head-tools">
-        <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" id="q" placeholder="Search name, brand or #id" aria-label="Search closet by name, brand, material or id number"></label>
-        <div class="head-actions">
-          <button type="button" class="w btn primary" id="add-btn" title="Upload photos of a garment; Claude describes it and you check the details">+ Add item</button>
-          <input type="file" id="file-items" accept="image/*" multiple class="hidden">
-        </div>
+        <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" id="q" placeholder="Search name, brand or number" aria-label="Search closet by name, brand, material or id number"></label>
       </div>
     </div>
-    <div class="head-tabs" data-v="outfits">
-      <div class="seg" id="o-tabs" role="tablist" aria-label="Outfit status"></div>
-    </div>
     <div class="head-row" data-v="outfits">
+      <div class="seg" id="o-tabs" role="tablist" aria-label="Outfit status"></div>
       <div class="filters">
         <details class="dd" id="dd-oseason"><summary class="chip">Season</summary><div class="dd-panel glass"><div class="menu" id="o-season" role="group" aria-label="Season"></div></div></details>
         <details class="dd" id="dd-oocc"><summary class="chip">Occasion</summary><div class="dd-panel glass"><div class="menu" id="o-occ" role="group" aria-label="Occasion"></div></div></details>
         <span class="sep" aria-hidden="true"></span>
         <details class="dd" id="dd-osort"><summary class="chip">Best rated</summary><div class="dd-panel glass"><div class="menu" id="o-sort" role="group" aria-label="Sort"></div></div></details>
         <div class="vtog" id="o-view" role="group" aria-label="Layout">
-          <button type="button" data-ov="grid" aria-pressed="true" aria-label="Grid" title="Grid: all outfits as cards"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/></svg></button>
-          <button type="button" data-ov="preview" aria-pressed="false" aria-label="Preview" title="Preview: one outfit large beside the list. Tap a card to show it, tap it again to open it."><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4" width="10.5" height="16" rx="2"/><rect x="16.5" y="4" width="4" height="4.5" rx="1.2"/><rect x="16.5" y="10.75" width="4" height="4.5" rx="1.2"/><rect x="16.5" y="17.5" width="4" height="2.5" rx="1.1"/></svg></button>
+          <button type="button" data-ov="book" aria-pressed="true" title="Lookbook: one outfit per row, large, with its pieces beside it">Lookbook</button>
+          <button type="button" data-ov="grid" aria-pressed="false" title="Grid: many outfits at once, for long lists">Grid</button>
         </div>
       </div>
       <div class="head-tools">
-        <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" id="oq" placeholder="Search outfits or #id" aria-label="Search outfits by name, piece or id number"></label>
-        <div class="head-actions">
-          <button class="w btn" id="ask-stylist" type="button" title="Pick an occasion and the temperature; Claude suggests 3 outfits from your closet that you can save">Ask the stylist</button>
-          <label class="w btn" for="new-from-photo" title="Upload a photo of you wearing a look. Claude finds the pieces in your closet and you save it as an outfit.">+ From my photo</label><input type="file" id="new-from-photo" accept="image/*" class="hidden">
-          <button class="w btn primary" id="new-outfit" type="button" title="Build an outfit by picking pieces from your closet">+ New outfit</button>
-        </div>
+        <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" id="oq" placeholder="Search outfits or a number" aria-label="Search outfits by name, piece or id number"></label>
       </div>
     </div>
   </div>
   <div class="note" id="note" role="status">Loading your wardrobe…</div>
 
   <main>
+    <section class="view" id="v-today"></section>
+
     <section class="view" id="v-closet">
       <p class="small muted" id="closet-out" hidden style="margin:0 0 12px"></p>
-      <div id="closet-grid" class="grid shop"></div>
+      <div id="closet-grid"></div>
       <div class="list-foot"><button type="button" class="btn w hidden" id="approve-all" title="Review the items Claude logged as drafts and move them all into your closet">Approve all</button></div>
       <div id="closet-empty" class="empty hidden">
-        <h3>Start the catalogue</h3>
+        <h2>Start the catalogue</h2>
         <ol>
           <li>Shoot the garment flat on a plain bed sheet or on a hanger against a plain wall. Daylight, no flash, phone straight above.</li>
           <li>One item, several photos: the whole front, plus the care label (brand, size, material) and any detail worth keeping.</li>
-          <li>Tap <b>+ Add item</b> and pick that garment's photos. Claude reads them all, fills in the details, picks the main photo and crops it. You check it and approve.</li>
+          <li>Tap <b>Add item</b> and pick that garment's photos. Claude reads them all, fills in the details, picks the main photo and crops it. You check it and approve.</li>
           <li>Many items at once: drop all the photos in the Drive folder <b id="drive-inbox">wardrobe manager/inbox</b> (phone: Drive app, Upload) and tell Claude "process the inbox". Claude sorts them into items and shows you the grouping before logging them.</li>
         </ol>
         <p class="small hidden" data-restore-ui style="margin:10px 0 0">Moving from an older copy of the app? <button type="button" class="btn small" data-restore title="Refill this empty app from your offline copy: data.js (or a JSON backup) and the photos next to it">Restore from offline copy</button></p>
@@ -793,8 +863,8 @@ table.kv td:first-child{color:var(--muted);width:45%}
       <div class="list-foot"><button type="button" class="btn w hidden" id="o-approve-all" title="Look over the outfits Claude suggested and move them all into rotation">Approve all</button></div>
       <p class="small muted hidden" id="outfit-none" style="margin:8px 0 0"></p>
       <div id="outfit-empty" class="empty hidden">
-        <h3>No outfits yet</h3>
-        <p class="muted" style="margin:0">Build one from your closet with <b>+ New outfit</b>, or ask the stylist for three ideas for an occasion and the weather. Saved outfits show as flat-lay boards; on-body renders are added for your favourites.</p>
+        <h2>No outfits yet</h2>
+        <p class="muted" style="margin:0">Build one from your closet with <b>New outfit</b>, or ask the stylist for three ideas for an occasion and the weather. Saved outfits show as flat-lay boards; on-body renders are added for your favourites.</p>
       </div>
     </section>
 
@@ -893,10 +963,11 @@ table.kv td:first-child{color:var(--muted);width:45%}
 
 <div class="scrim" id="scrim"></div>
 <aside class="sheet" id="sheet" aria-hidden="true">
-  <div class="sh"><div class="sh-t"><button class="sh-back" id="sheet-back" type="button" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg><span id="sheet-back-t"></span></button><div class="sh-tr"><span class="sheet-id" id="sheet-id" hidden></span><button class="sh-fav w" id="sheet-fav" type="button" hidden aria-pressed="false" aria-label="Favourite" title="Favourite: a star shows on its card. Saves at once."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2l2.7 5.5 6 .9-4.35 4.25 1.03 6L12 17l-5.38 2.85 1.03-6L3.3 9.6l6-.9z"/></svg></button></div><h2 id="sheet-title"></h2></div><div class="sh-act"><div class="sh-nav" id="sheet-nav" hidden><button class="ib" id="nav-prev" type="button" aria-label="Previous" title="Previous (←)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button><span class="nav-pos" id="nav-pos" aria-live="polite"></span><button class="ib" id="nav-next" type="button" aria-label="Next" title="Next (→)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></div><button class="ib" id="sheet-close" type="button" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div></div>
+  <div class="sh"><div class="sh-t"><button class="sh-home" id="sheet-home" type="button" title="Close this page"><svg class="arr" viewBox="0 0 16 10" aria-hidden="true"><path d="M15 5H1.5M5.5 1l-4 4 4 4"/></svg><span id="sheet-home-t">Back</span></button><button class="sh-back" id="sheet-back" type="button" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg><span id="sheet-back-t"></span></button><div class="sh-tr"><span class="sheet-id" id="sheet-id" hidden></span><button class="sh-fav w" id="sheet-fav" type="button" hidden aria-pressed="false" aria-label="Favourite" title="Favourite: a star shows on its card. Saves at once."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2l2.7 5.5 6 .9-4.35 4.25 1.03 6L12 17l-5.38 2.85 1.03-6L3.3 9.6l6-.9z"/></svg></button></div><h2 id="sheet-title"></h2></div><div class="sh-act"><div class="sh-nav" id="sheet-nav" hidden><button class="ib" id="nav-prev" type="button" aria-label="Previous" title="Previous (←)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button><span class="nav-pos" id="nav-pos" aria-live="polite"></span><button class="ib" id="nav-next" type="button" aria-label="Next" title="Next (→)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></div><button class="ib" id="sheet-close" type="button" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div></div>
   <div class="sb" id="sheet-body"></div>
 </aside>
 <div class="toast" id="toast" role="status"></div>
+<div class="lift" id="lift" aria-hidden="true"></div>
 
 <!-- Both files are optional and never committed. config.js: your personal details (copy config.example.js).
      data.js: the offline catalogue the app's "Sync offline copy" button writes. Without data.js the page runs live on claude.ai.
@@ -1240,11 +1311,11 @@ const TIP={retire:"Move to Retired: out of rotation and outfit ideas, still list
 function active(){return S.items.filter(i=>(i.status||"active")==="active");}
 /* ids people use: items and outfits carry `num` (matches the items/NNN-slug folders); older outfits only have it in their id (o017) */
 function numOf(x){const n=Number(x&&x.num);if(n>0)return n;const m=/^[io](\d+)$/.exec(String((x&&x.id)||""));return m?Number(m[1]):0;}
-function idLabel(x){const n=numOf(x);return n?"#"+String(n).padStart(3,"0"):"";}
+function idLabel(x){const n=numOf(x);return n?(Array.isArray(x&&x.itemIds)?"Look ":"")+String(n).padStart(3,"0"):"";}
 function nextNum(list){return list.reduce((m,x)=>Math.max(m,numOf(x)),0)+1;}
 /* a search of just a number ("12", "012", "#12") means that id */
 function numQuery(q){const m=/^#?0*(\d+)$/.exec(String(q||"").trim());return m?Number(m[1]):null;}
-const idTag=x=>{const l=idLabel(x);return l?'<span class="idtag">'+l+'</span>':"";};
+const idTag=x=>{const n=numOf(x);if(!n)return "";const l=Array.isArray(x&&x.itemIds)?"Look "+String(n).padStart(3,"0"):String(n).padStart(3,"0");return '<span class="idtag">'+l+'</span>';};
 
 /* ---------- header ---------- */
 function renderStats(){
@@ -1253,7 +1324,20 @@ function renderStats(){
   const drafts=S.items.filter(i=>i.status==="draft").length;
   $("st-worn").textContent=S.ready.items?drafts:"–";$("st-worn-w").hidden=!(S.ready.items&&drafts);
   $("st-gaps").textContent=S.ready.gaps?S.gaps.filter(g=>(g.status||"open")==="open").length:"–";
+  headline();
 }
+/* the line beside each page's title: one sentence about that page */
+function headline(){const el=$("headline"),v=document.querySelector(".head").dataset.v;if(!el)return;
+  const n=(k,w)=>k+" "+w+(k===1?"":"s");let s="";
+  if(v==="outfits"&&S.ready.outfits){const a=S.outfits.filter(o=>otabOf(o)==="active").length,d=S.outfits.filter(o=>otabOf(o)==="draft").length;s=n(a,"look")+" in rotation"+(d?", "+d+" waiting for your review":"")+".";}
+  if(v==="closet"&&S.ready.items){const d=S.items.filter(i=>i.status==="draft").length;s=n(active().length,"piece")+" in rotation"+(d?", "+d+" to review":"")+".";}
+  if(v==="gaps"&&S.ready.gaps){const g=S.gaps.filter(x=>(x.status||"open")==="open").length,w=S.items.filter(i=>i.status==="wishlist").length;s=n(g,"open gap")+(w?", "+n(w,"piece")+" on the wishlist":"")+".";}
+  if(v==="profile")s="Sizes, style brief and the guru your outfit reviews are judged against.";
+  el.textContent=s;}
+/* More (phone): the secondary page actions in a small menu; on a wide screen they show inline */
+document.addEventListener("click",e=>{const b=e.target.closest(".more-btn"),open=document.querySelector(".more.open");
+  if(b){const m=b.parentElement,on=!m.classList.contains("open");m.classList.toggle("open",on);b.setAttribute("aria-expanded",String(on));return;}
+  if(open&&!e.target.closest(".more-menu")||open&&e.target.closest(".more-menu .btn")){open.classList.remove("open");open.querySelector(".more-btn").setAttribute("aria-expanded","false");}});
 
 /* ---------- theme: System → Light → Dark, remembered on this device ---------- */
 const THEME_KEY="wardrobe-theme",THEMES=["system","light","dark"];
@@ -1371,12 +1455,20 @@ function renderCloset(){
   const list=filteredItems();
   const drafts=S.items.filter(i=>i.status==="draft").length;
   const ab=$("approve-all");ab.classList.toggle("hidden",!drafts||S.filters.status!=="draft");ab.textContent="Approve all ("+drafts+")";
-  $("closet-grid").innerHTML=list.map(i=>{
+  const cell=i=>{
     const st=i.status||"active";
     const badge=st==="draft"?'<span class="badge draft">Review</span>':st==="wishlist"?'<span class="badge wish">Wishlist</span>':st==="retired"?'<span class="badge retired">Retired</span>':(i.suggest&&i.suggest.type==="retire")?'<span class="badge draft">Retire?</span>':"";
     const sub=i.subcategory||i.category||"";
-    return '<button type="button" class="card" data-item="'+esc(i.id)+'"><div class="ph">'+corner(i,badge)+idTag(i)+pic(i)+'</div><div class="meta"><span class="name">'+esc(i.name||"Untitled")+'</span><span class="sub">'+cdots(i)+'<span>'+esc(sub)+'</span></span></div></button>';
-  }).join("");
+    return '<button type="button" class="card" data-item="'+esc(i.id)+'" title="'+esc(sub)+'"><div class="ph">'+corner(i,badge)+pic(i)+'</div><div class="meta"><span class="t"><span class="num">'+String(numOf(i)||"").padStart(3,"0")+'</span>'+cdots(i)+'</span><span class="name">'+esc(i.name||"Untitled")+'</span></div></button>';};
+  const CATW={outerwear:"Outdoor",layer:"Layers",top:"Tops",bottom:"Bottoms",shoes:"Shoes",accessory:"Accessories",sport:"Sport"};
+  const groups=[];list.forEach(i=>{const k=i.category||"other",g=groups[groups.length-1];if(g&&g.k===k)g.l.push(i);else groups.push({k,l:[i]});});
+  $("closet-grid").innerHTML=S.filters.cat==="all"&&numQuery(S.filters.q)==null&&groups.length>1?
+    groups.map(g=>'<div class="ghead"><span class="caps">'+esc(CATW[g.k]||cap(g.k))+'</span><span class="count">'+g.l.length+'</span></div><div class="grid shop">'+g.l.map(cell).join("")+'</div>').join(""):
+    '<div class="grid shop">'+list.map(cell).join("")+'</div>';
+  /* counts on the type words, for the status and filters in force */
+  /* after the chip row redraws itself (it does so right after a tap) */
+  queueMicrotask(()=>{const f=S.filters,keep=f.cat;f.cat="all";const all=filteredItems();f.cat=keep;
+    $("f-cat").querySelectorAll("[data-v]").forEach(b=>{const k=b.dataset.v,c=!k?all.length:all.filter(i=>i.category===k).length;let s=b.querySelector(".n");if(!s){s=document.createElement("span");s.className="n";b.appendChild(s);}s.textContent=c;});});
   const co=$("closet-out"),outV=S.filters.cat==="outerwear"&&numQuery(S.filters.q)==null;co.hidden=!outV;
   if(outV){const pool=coatPool();co.textContent="Coats and jackets you put on to go outside. They aren't part of outfits: each outfit's Outdoor row suggests the ones that suit it, and you can pin one. In rotation by season: "+
     SEASONS.map(s=>cap(s)+" "+pool.filter(c=>arr(c.seasons).includes(s)).length).join(" · ")+".";}
@@ -1563,11 +1655,27 @@ async function fetchBlob(id){const r=await fetch(blob(id));if(!r.ok)throw new Er
 /* ---------- sheet ---------- */
 function openSheet(title,html,mount,tag){
   $("sheet-title").textContent=title;$("sheet-body").innerHTML=html;
-  const sid=$("sheet-id");sid.textContent=tag||"";sid.hidden=!tag;
+  const sid=$("sheet-id"),bare=String(tag||"").replace(/^#/,"");sid.textContent=bare&&S.sheetFor&&S.sheetFor.type==="outfit"&&/^\d+$/.test(bare)?"Look "+bare:bare;sid.hidden=!tag;
   $("scrim").classList.add("on");$("sheet").classList.add("on");$("sheet").setAttribute("aria-hidden","false");
   $("sheet-nav").hidden=true;$("sheet-back").hidden=true;$("sheet-fav").hidden=true;S.sheetDirty=null;S.favFn=null;
-  $("sheet-body").scrollTop=0;if(mount)mount($("sheet-body"));
+  $("sheet-body").scrollTop=0;pageSplit($("sheet-body"),title);if(mount)mount($("sheet-body"));
 }
+/* a page whose first block is its main image (.hero, #o-hero) gets two columns: that image on the left, the rest on the right.
+   Ids stay as they are, so the page code finds everything where it was */
+function pageSplit(b,title){const f=b.firstElementChild,sh=$("sheet");b.classList.remove("pg");sh.classList.remove("paged");
+  const v=document.querySelector(".head").dataset.v;$("sheet-home-t").textContent=v==="gaps"?"Shopping":cap(v||"back");
+  if(!f||!(f.classList.contains("hero")||f.id==="o-hero"))return;
+  const L=document.createElement("div"),R=document.createElement("div");L.className="pg-l";R.className="pg-r";
+  L.appendChild(f);const g=b.querySelector("#i-imgs,#o-imgs");if(g)L.appendChild(g);
+  const hd=document.createElement("div");hd.className="pg-head";hd.innerHTML='<h1>'+esc(title||"")+'</h1>'+pageMeta();R.appendChild(hd);
+  while(b.firstChild)R.appendChild(b.firstChild);b.append(L,R);b.classList.add("pg");sh.classList.add("paged");}
+$("sheet-home").addEventListener("click",()=>closeSheet());
+/* under the page title: number · status · (piece) brand, size / (outfit) occasions, seasons */
+function pageMeta(){const f=S.sheetFor;if(!f)return "";const ST={active:"In rotation",draft:"Needs review",retired:"Retired",wishlist:"Wishlist",potential:"Potential"};
+  const p=[],num=x=>String(numOf(x)||"").padStart(3,"0");let st="";
+  if(f.type==="item"){const i=itemById(f.id);if(!i)return "";st=i.status||"active";p.push(num(i),'<span class="state '+st+'">'+(ST[st]||cap(st))+'</span>',esc(i.brand||""),i.size?"Size "+esc(i.size):"");}
+  else if(f.type==="outfit"){const o=S.outfits.find(x=>x.id===f.id);if(!o)return "";st=otabOf(o);p.push(look3(o),'<span class="state '+st+'">'+(ST[st]||cap(st))+'</span>',esc(arr(o.occasions).concat(arr(o.seasons)).join(" · ")));}
+  const s=p.filter(Boolean);return s.length?'<p class="pg-meta">'+s.join('<span class="dot"> · </span>')+'</p>':"";}
 /* the star beside the title: fn(on) saves the favourite and returns true when it worked */
 function sheetFav(on,fn){const b=$("sheet-fav");b.hidden=false;b.setAttribute("aria-pressed",String(!!on));S.favFn=fn;}
 $("sheet-fav").addEventListener("click",async()=>{const b=$("sheet-fav"),fn=S.favFn;if(OFF||!fn||b.dataset.busy)return;
@@ -1626,7 +1734,7 @@ function galHtml(label){return '<div class="pv" hidden><div class="pv-img"></div
 /* background removal: the app can't run the cut-out tool, so "Remove background" puts the image id in the doc's cutReq
    and Claude makes the cut-outs (tools/cutout.py) when the user says "process cut-outs" in Claude Code */
 const CUT_TIP='Waiting for Claude. In Claude Code, open the wardrobe manager project and say "process cut-outs". Claude takes the background off with the cut-out tool and adds the result right after this image, marked Cut-out. It does not become the main image by itself: press Make main on it if you want it.';
-const cutNote=n=>n?"✂ "+n+(n>1?" images are":" image is")+' waiting for a background removal. Say "process cut-outs" to Claude in Claude Code.':"";
+const cutNote=n=>n?""+n+(n>1?" images are":" image is")+' waiting for a background removal. Say "process cut-outs" to Claude in Claude Code.':"";
 function cutActs(e,req,hasCut){
   if(req)return [{act:"uncut",label:"Cancel background removal",title:CUT_TIP}];
   if(hasCut)return [];
@@ -1640,7 +1748,7 @@ function mountGallery(box,cfg){
   const draw=()=>{
     const L=cfg.list(),m=cfg.main();if(sel&&!L.some(e=>e.id===sel))sel=null;
     strip.innerHTML=L.map((e,k)=>'<button type="button" role="listitem" class="t'+(e.id===m?" on":"")+(e.id===sel?" sel":"")+'" data-g="'+esc(e.id)+'" aria-pressed="'+(e.id===sel)+'" title="'+esc([e.kind||"Photo",e.id===m?"main image":"",e.coat?"with coat":"",e.old?"older version":"",e.req?"waiting for a background removal":""].filter(Boolean).join(" · ")+". Tap to see it bigger")+'">'+vis(e)+
-      (e.req?'<span class="qb" role="img" aria-label="Waiting for a background removal" title="'+esc(CUT_TIP)+'">✂</span>':"")+'</button>').join("")||'<span class="small muted">No images yet.</span>';
+      (e.req?'<span class="qb" role="img" aria-label="Waiting for a background removal" title="'+esc(CUT_TIP)+'"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true"><circle cx="4" cy="4.5" r="2"/><circle cx="4" cy="11.5" r="2"/><path d="M5.6 5.6 14 12M5.6 10.4 14 4"/></svg></span>':"")+'</button>').join("")||'<span class="small muted">No images yet.</span>';
     const nq=L.filter(x=>x.req).length;gn.hidden=!nq;gn.textContent=cutNote(nq);gn.title=nq?CUT_TIP:"";
     const e=sel&&L.find(x=>x.id===sel);pv.hidden=!e;
     if(!e){shown=null;return;}
@@ -1979,7 +2087,7 @@ document.addEventListener("load",e=>{const t=e.target;if(t.tagName!=="IMG")retur
 {let tm;addEventListener("resize",()=>{clearTimeout(tm);tm=setTimeout(()=>document.querySelectorAll(FL_HOST).forEach(placeFloor),100);});}
 function imgSet(o){const c=showImg(o);if(!c)return [];const cut=isCut(c);
   return [c].concat(outfitImages(o).filter(x=>x.id!==c.id&&(cut?isCut(x):x.kind==="photo"||x.kind==="render")&&(!OFF||blob(x.id)))).slice(0,4);}
-const KIND={photo:"📷 Photo",render:"✨ Render",cutout:"✂ Cut-out",crop:"Crop"};
+const KIND={photo:"Photo",render:"Render",cutout:"Cut-out",crop:"Crop"};
 function boardHtml(o,big){
   const ci=showImg(o),r=ci&&ci.id;
   if(r&&!big){const set=imgSet(o),n=set.length,many=n>1?' data-n="'+n+'"':"",
@@ -1995,7 +2103,7 @@ function boardHtml(o,big){
 /* width / height of a flat-lay with n pieces: two 4:5 cells per row */
 function boardAr(n){n=Math.max(1,Math.min(8,n));const c=n>1?2:1,r=Math.ceil(n/c);return (c*4)/(r*5);}
 function boardThumb(o){const c=showImg(o);if(c)return '<img src="'+blob(c.id)+'" alt="">';const i=arr(o.itemIds).map(itemById).filter(Boolean).sort((a,b)=>(SLOT[a.category]??9)-(SLOT[b.category]??9))[0];return i?pic(i):"";}
-function stars(n){n=Number(n)||0;return n?"★".repeat(n)+"☆".repeat(5-n):"unrated";}
+function stars(n){n=Number(n)||0;return n?"Rated "+n+" of 5":"unrated";}
 const OBADGE={draft:'<span class="badge draft">Review</span>',potential:'<span class="badge wish" title="Uses a wishlist piece you don&#39;t own yet">Wishlist</span>',retired:'<span class="badge retired">Retired</span>'};
 const STAR_SVG='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2l2.7 5.5 6 .9-4.35 4.25 1.03 6L12 17l-5.38 2.85 1.03-6L3.3 9.6l6-.9z"/></svg>';
 /* top-left of a card or the stage: favourite star, then the status pill */
@@ -2015,10 +2123,9 @@ function renderOutfits(){
   S.olist=list.map(o=>o.id);
   const pv=S.opv&&list.length>0;
   if(pv&&!S.olist.includes(S.osel))S.osel=S.olist[0];
-  $("oview").classList.toggle("preview",pv);
-  $("o-view").querySelectorAll("[data-ov]").forEach(b=>b.setAttribute("aria-pressed",String((b.dataset.ov==="preview")===!!S.opv)));
-  $("outfit-grid").innerHTML=list.map(o=>{const st=otabOf(o);
-    return '<button type="button" class="card" data-outfit="'+esc(o.id)+'"'+(pv&&o.id===S.osel?' aria-current="true"':"")+'>'+corner(o,OBADGE[st])+idTag(o)+boardHtml(o)+'<div class="meta"><span class="name">'+esc(o.name||"Outfit")+'</span><span class="tagline">'+esc(arr(o.occasions).join(" · ")||"no occasion")+'</span>'+(Number(o.rating)>0?'<span class="count">'+stars(o.rating)+'</span>':"")+'</div></button>';}).join("");
+  $("oview").classList.toggle("preview",pv);$("oview").classList.toggle("book",!!S.obook&&!pv);
+  $("o-view").querySelectorAll("[data-ov]").forEach(b=>b.setAttribute("aria-pressed",String((b.dataset.ov==="book")===!!S.obook)));
+  $("outfit-grid").innerHTML=list.map(o=>outfitCard(o,pv&&o.id===S.osel)).join("");
   ddLabel("dd-oocc",occ,"Occasion");ddLabel("dd-oseason",sea,"Season");
   ddLabel("dd-osort",sort,(SORTS.find(s=>s[0]===sort)||SORTS[0])[1],true);
   const none=S.ready.outfits&&S.outfits.length>0&&list.length===0;
@@ -2029,12 +2136,20 @@ function renderOutfits(){
     (inTab?"No outfits match these filters"+(ost==="all"?"":" under "+O_TABS.find(t=>t[0]===ost)[1])+".":
     ost==="active"?(drafts?"Nothing in rotation yet. Approve outfits under Needs review to move them here.":"Nothing in rotation yet."):
     ost==="draft"?"Nothing waiting for review.":ost==="potential"?"No potential outfits yet. Open a wishlist item on the Shopping page and press Style it: Claude builds outfits with it from your closet.":ost==="retired"?"No retired outfits.":"No outfits.");
-  renderStage();
+  renderStage();renderToday();
 }
+/* an outfit in a list: its plate, then the caption. The look number and the pieces only show in the Lookbook */
+const look3=o=>"Look "+String(numOf(o)).padStart(3,"0");
+function outfitCard(o,cur,compact){
+  if(compact)return '<button type="button" class="card" data-outfit="'+esc(o.id)+'">'+boardHtml(o)+'<div class="meta"><span class="t"><span class="name">'+esc(o.name||"Outfit")+'</span><span class="num">'+String(numOf(o)).padStart(3,"0")+'</span></span></div></button>';const st=otabOf(o),its=arr(o.itemIds).map(itemById).filter(Boolean).sort((a,b)=>(SLOT[a.category]??9)-(SLOT[b.category]??9)),c=pinnedCoat(o);
+  return '<button type="button" class="card" data-outfit="'+esc(o.id)+'"'+(cur?' aria-current="true"':"")+'>'+corner(o,OBADGE[st])+idTag(o)+boardHtml(o)+
+    '<div class="meta"><span class="o-no">'+look3(o)+'</span><span class="name">'+esc(o.name||"Outfit")+'</span><span class="tagline">'+esc(arr(o.occasions).join(" · ")||"no occasion")+'</span>'+
+    (Number(o.rating)>0?'<span class="count">'+stars(o.rating)+'</span>':"")+
+    '<span class="o-pieces">'+its.map(i=>'<span data-lift="'+esc(i.id)+'">'+esc(i.name||"")+'</span>').join("")+(c?'<span class="coat" data-lift="'+esc(c.id)+'">'+esc(c.name||"")+'</span>':"")+'</span></div></button>';}
 /* ---------- Outfits Preview: the picked outfit large on a stage beside the list (phone: above a sideways strip).
    A card tap picks the outfit; a second tap, a double click on the stage image or Details opens its panel. Grid / Preview is kept per device. ---------- */
 const OV_KEY="wardrobe-outfit-view";
-S.opv=(()=>{try{return localStorage.getItem(OV_KEY)==="preview";}catch(e){return false;}})();
+S.opv=false;S.obook=(()=>{try{return localStorage.getItem(OV_KEY)!=="grid";}catch(e){return true;}})();
 S.olist=[];S.osel=null;S.ostageId=null;
 const CHEV=d=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+(d<0?"M15 6l-6 6 6 6":"M9 6l6 6-6 6")+'"/></svg>';
 function renderStage(){
@@ -2091,7 +2206,7 @@ function stepOutfit(d){const k=S.olist.indexOf(S.osel);if(k>=0)pickOutfit(S.olis
   g.addEventListener("contextmenu",e=>{if(e.target.closest(".board[data-n]"))e.preventDefault();});
 })();
 $("o-view").addEventListener("click",e=>{const b=e.target.closest("[data-ov]");if(!b)return;
-  S.opv=b.dataset.ov==="preview";try{localStorage.setItem(OV_KEY,S.opv?"preview":"grid");}catch(x){}renderOutfits();});
+  S.obook=b.dataset.ov==="book";try{localStorage.setItem(OV_KEY,S.obook?"book":"grid");}catch(x){}renderOutfits();});
 $("outfit-stage").addEventListener("click",e=>{
   if(S.oswiped){S.oswiped=false;return;}
   const s=e.target.closest("[data-step]");if(s){stepOutfit(Number(s.dataset.step));return;}
@@ -2145,13 +2260,13 @@ function newOutfit(preset){
   let coatId=base.coatId||arr(base.itemIds).find(k=>isOut(itemById(k)))||null;
   const coatNote=()=>{const c=itemById(coatId);return c?"Usual coat: "+idLabel(c)+" "+(c.name||"")+". Change it later in the outfit's Outdoor row.":"";};
   const pimgs=outfitImages(base),firstPhoto=(pimgs.find(x=>x.kind==="photo")||pimgs[0]||{}).id;
-  const html=(firstPhoto?'<div class="row" style="gap:12px;align-items:flex-start"><img src="'+blob(firstPhoto)+'" alt="" style="width:110px;height:140px;object-fit:cover;border-radius:8px;border:1px solid var(--line)">'+
+  const html=(firstPhoto?'<div class="row" style="gap:12px;align-items:flex-start"><img src="'+blob(firstPhoto)+'" alt="" style="width:110px;height:140px;object-fit:cover;border-radius:0;border:1px solid var(--line)">'+
       '<div style="display:grid;gap:6px;flex:1">'+((S.sample&&S.canImg)?'<button class="btn w" type="button" id="o-match">Find the pieces with Claude</button>':'')+'<span class="small muted" id="o-match-note">'+(S.sample&&S.canImg?"Claude matches what you're wearing in the photo to your closet; check the picks below.":"Pick the pieces you're wearing below.")+'</span></div></div>':"")+
     '<form class="form" id="o-form">'+
     '<label class="f full"><span>Name</span><input type="text" id="o-name" value="'+esc(base.name||"")+'" placeholder="e.g. Grey flannel office"></label>'+
     '<div class="f full"><span class="tagline">Occasions</span>'+checkChips("o-occ",OCC,base.occasions)+'</div>'+
     '<div class="f full"><span class="tagline">Seasons</span>'+checkChips("o-sea",SEASONS,base.seasons)+'</div>'+
-    '<label class="f"><span>Rating</span><select id="o-rate">'+optList(["0","1","2","3","4","5"],String(base.rating||0),["Unrated","★","★★","★★★","★★★★","★★★★★"])+'</select></label>'+
+    '<label class="f"><span>Rating</span><select id="o-rate">'+optList(["0","1","2","3","4","5"],String(base.rating||0),["Unrated","1 of 5","2 of 5","3 of 5","4 of 5","5 of 5"])+'</select></label>'+
     '<label class="f full"><span>Notes</span><textarea id="o-notes" placeholder="Tuck, roll sleeves, which belt…">'+esc(base.notes||base.why||"")+'</textarea></label>'+
     '<div class="full"><span class="tagline">Pieces (<span id="o-n">'+sel.size+'</span> picked)</span></div>'+
     '<div class="full" id="o-pick">'+pickerHtml(sel)+'</div>'+
@@ -2290,6 +2405,9 @@ function openOutfit(id,navIds,selId,back){
   const fitHero=()=>{const h=$("sheet-body").querySelector("#o-hero .ohero"),im=h&&h.querySelector(".oh-img");if(!im)return;
     const set=()=>{if(!im.naturalWidth)return;const wide=im.naturalWidth>=im.naturalHeight;h.classList.toggle("wide",wide);h.classList.toggle("tall",!wide);};
     if(im.complete)set();else im.addEventListener("load",set,{once:true});};
+  /* the pieces as a lookbook caption: number, picture, name, brand, catalogue number; the pinned coat last, marked + */
+  const pcapHtml=()=>{const c=pinnedCoat(cur()),row=(i,cls)=>'<li'+(cls?' class="'+cls+'"':"")+'><button type="button" data-item="'+esc(i.id)+'" data-lift="'+esc(i.id)+'">'+pic(i)+'<span class="pt"><span class="pn">'+esc(i.name||"")+'</span><span class="tagline">'+esc(i.brand||(cls?"Outdoor":""))+'</span></span></button><span class="num">'+String(numOf(i)||"").padStart(3,"0")+'</span></li>';
+    return '<span class="tagline">The pieces</span><ol class="plist">'+pieces().map(i=>row(i)).join("")+(c?row(c,"coat"):"")+'</ol>';};
   const stats=()=>["Worn "+arr(o.wears).length+"×","last "+(lastWorn(o)||"never"),FORM[st.formality]||""].filter(Boolean).join(" · ");
   const sel=new Set(st.itemIds),hasPhoto=()=>st.images.some(x=>x.kind==="photo"),canMatch=!OFF&&S.sample&&S.canImg;
   const pHint=()=>sel.size<2?"An outfit needs at least two pieces.":"Tap a piece to add or remove it. Each tap saves.";
@@ -2301,8 +2419,10 @@ function openOutfit(id,navIds,selId,back){
   const html='<div id="o-hero">'+heroHtml()+'</div>'+
     '<div class="pacts"><div class="pa-row w">'+
       '<div class="pa-g"><button class="btn" id="o-wore" type="button" title="Log a wear for today on the outfit, on each of its pieces and on its pinned coat">Wore it today</button></div>'+
+      '<div class="pa-g"><button type="button" class="btn" id="o-tryon" title="Get everything Gemini needs to render you in this outfit: a ready-made prompt, your reference photos and the pieces. Then upload the result with Add Gemini render.">Try on in Gemini</button></div>'+
       (odr?'<div class="pa-g"><button class="btn primary" type="button" id="o-approve" title="Save your edits and move it into rotation">Approve</button></div>':"")+
     '</div><span class="small muted" id="o-stats">'+esc(stats())+'</span></div>'+
+    '<div class="sect pcap" id="o-pcap">'+pcapHtml()+'</div>'+
     (pot?'<div class="sugg"><b>Potential outfit</b><span class="small">It uses '+(wl.length>1?"wishlist pieces":"a wishlist piece")+' you don&#39;t own yet: '+esc(wl.map(i=>idLabel(i)+" "+(i.name||"")).join(", "))+'. It stays under Potential and moves to Needs review once you press Bought it on '+(wl.length>1?"them":"it")+'.</span></div>':"")+
     (ost==="draft"&&!pot?'<div class="sugg"><b>Needs review</b><span class="small">'+(o.source==="fix"?"Claude rethought this outfit after a fix to one of its pieces.":"Claude suggested this outfit.")+' Check it, then press Approve to move it into rotation.</span></div>':"")+
     (ost==="retired"?'<div class="sugg"><b>Retired</b><span class="small">'+(by?"Retired with "+esc(idLabel(by)+" "+(by.name||"a piece"))+". It comes back when you restore that piece, or when you replace it with another one.":"Still logged with its review and wears; restore it any time.")+'</span>'+
@@ -2313,7 +2433,7 @@ function openOutfit(id,navIds,selId,back){
     '<div id="o-review">'+reviewHtml(o)+'</div>'+
     '<form class="form" id="o-form">'+
       '<label class="f full"><span>Name</span><input type="text" id="o-name" value="'+esc(o.name||"")+'" placeholder="e.g. Grey flannel office"></label>'+
-      '<label class="f"><span>Rating</span><select id="o-rate">'+optList(["0","1","2","3","4","5"],String(o.rating||0),["Unrated","★","★★","★★★","★★★★","★★★★★"])+'</select></label>'+
+      '<label class="f"><span>Rating</span><select id="o-rate">'+optList(["0","1","2","3","4","5"],String(o.rating||0),["Unrated","1 of 5","2 of 5","3 of 5","4 of 5","5 of 5"])+'</select></label>'+
       '<hr class="fsep full">'+'<div class="f full"><span class="tagline">Seasons</span>'+checkChips("o-sea",SEASONS,o.seasons)+'</div>'+
       '<div class="f full"><span class="tagline">Occasions</span>'+checkChips("o-occ",OCC,o.occasions)+'</div>'+
       '<label class="f full"><span>Notes</span><textarea id="o-notes" placeholder="Tuck, roll sleeves, which belt…">'+esc(o.notes||"")+'</textarea></label>'+
@@ -2327,7 +2447,7 @@ function openOutfit(id,navIds,selId,back){
       '<div class="f full imgs" id="o-imgs"><span class="tagline">Images</span>'+galHtml("Outfit images")+
         ('<div class="row w"><label class="btn small" for="o-photo" title="Upload a photo of you wearing this outfit. Shows both the look and the fit.">Add my photo</label><input type="file" id="o-photo" accept="image/*" multiple class="hidden">'+
         '<label class="btn small" for="o-render" title="Upload an on-body image of you in this outfit that you generated in Gemini. It is labelled as a render: good for judging the look, not the fit. Press Remove background on it to have Claude take away the backdrop.">Add Gemini render</label><input type="file" id="o-render" accept="image/*" multiple class="hidden"></div>')+
-        '<div class="row"><button type="button" class="btn small" id="o-tryon" title="Get everything Gemini needs to render you in this outfit: a ready-made prompt, your reference photos and the pieces. Then upload the result with Add Gemini render.">Try on in Gemini</button></div>'+
+        ''+
         '<span class="small muted">Tap an image to see it full size, crop it, remove its background, take it off or make it the main one. The main image is the one shown on the outfit card.</span></div>'+
       faHtml(odr?'<button class="btn" type="submit" title="Save your edits but leave it in Needs review. Approve (under the image) moves it into rotation.">Save, keep in review</button>':
           '<button class="btn primary" type="submit" title="Save your edits">Save</button>',
@@ -2339,10 +2459,10 @@ function openOutfit(id,navIds,selId,back){
   openSheet(o.name||"Outfit",html,root=>{
     if(OFF)root.querySelectorAll("#o-form input,#o-form select,#o-form textarea").forEach(e=>e.disabled=true);
     /* delegated: the hero is redrawn when the main image or the pieces change */
-    root.querySelector("#o-hero").addEventListener("click",e=>{const b=e.target.closest("[data-item]");
-      if(b)openItem(b.dataset.item,navFrom(b,"item"),null,{type:"outfit",id,ids:st.itemIds.slice(),nav:S.nav&&S.nav.type==="outfit"?S.nav.ids:null,prev:S.back&&S.back.type==="item"?S.back:null});});
+    ["#o-hero","#o-pcap"].forEach(s=>root.querySelector(s).addEventListener("click",e=>{const b=e.target.closest("[data-item]");
+      if(b)openItem(b.dataset.item,navFrom(b,"item"),null,{type:"outfit",id,ids:st.itemIds.slice(),nav:S.nav&&S.nav.type==="outfit"?S.nav.ids:null,prev:S.back&&S.back.type==="item"?S.back:null});}));
     fitHero();
-    const redraw=()=>{root.querySelector("#o-hero").innerHTML=heroHtml();fitHero();gal.draw();
+    const redraw=()=>{root.querySelector("#o-hero").innerHTML=heroHtml();fitHero();gal.draw();root.querySelector("#o-pcap").innerHTML=pcapHtml();
       root.querySelector("#o-stats").textContent=stats();root.querySelector("#o-n").textContent=sel.size;root.querySelector("#o-pnote").textContent=pHint();
       if(!rvBusy)root.querySelector("#o-review").innerHTML=reviewHtml(cur());
       root.querySelector("#o-out").innerHTML=outHtml();
@@ -2604,10 +2724,10 @@ function wxParts(d){
   return parts;}
 function wxRender(){
   const el=$("wx"),parts=WX.data?wxParts(WX.data):null;WX.parts=parts;
-  if(!parts){el.hidden=true;$("brand").hidden=false;return;}
+  if(!parts){el.hidden=true;renderToday();return;}
   el.setAttribute("aria-label","Weather in "+WX_CITY);
   el.innerHTML=parts.map(p=>'<span class="wx-p'+(p.now?" now":"")+'" role="img" aria-label="'+esc(p.tip)+'" title="'+esc(p.tip)+'"><small><span class="l">'+esc(p.label)+'</span><span class="s">'+esc(p.short)+'</span></small><b>'+WX_ICON[p.icon]+esc(wxDeg(p.t))+'</b></span>').join("");
-  el.hidden=false;$("brand").hidden=true;}
+  el.hidden=false;renderToday();}
 /* claude.ai: the viewer's Xweather connector. Hourly from 7 h back (a part's earlier hours) to 32 h ahead (tomorrow's
    parts), in the browser's clock, which Xweather reads as the city's. The first call asks the viewer to allow it. */
 async function wxXweather(){
@@ -3451,21 +3571,85 @@ $("sync-off").addEventListener("click",async()=>{
   finally{btn.disabled=false;S.syncing=false;}
 });
 
+/* ---------- Today: the two best outfits in rotation for this season and the weather, side by side ----------
+   A simple local rule, no Claude call: favourites and good reviews first, a warmth close to what the temperature asks for,
+   nothing worn in the last week. The rest that suit the season follow. Ask the stylist (Outfits) is there for a Claude opinion. */
+const ARR_R='<svg class="arr" viewBox="0 0 16 10" aria-hidden="true"><path d="M1 5h13.5M10.5 1l4 4-4 4"/></svg>';
+const ARR_L='<svg class="arr" viewBox="0 0 16 10" aria-hidden="true"><path d="M15 5H1.5M5.5 1l-4 4 4 4"/></svg>';
+const SEASON_OF=["winter","winter","spring","spring","spring","summer","summer","summer","autumn","autumn","autumn","winter"];
+function outfitWarmth(o){const w=arr(o.itemIds).map(itemById).filter(Boolean).map(i=>Number(i.warmth)||3);return w.length?w.reduce((a,b)=>a+b,0)/w.length:3;}
+function todayPicks(){
+  const p=WX.parts,t=p?(p.find(x=>x.now)||p[0]).t:null,want=t==null?3.5:t<=0?4.6:t<=7?4:t<=13?3.3:t<=19?2.5:1.6;
+  const sea=SEASON_OF[new Date().getMonth()];
+  const pool=S.outfits.filter(o=>otabOf(o)==="active"&&(!arr(o.seasons).length||arr(o.seasons).includes(sea)));
+  const rv=o=>o.review&&Number(o.review.score)?(Number(o.review.score)-5)/4:0;
+  const score=o=>(isFav(o)?2:0)+(Number(o.rating)||0)/5+rv(o)-Math.abs(outfitWarmth(o)-want)*1.4-(arr(o.wears).some(d=>daysAgo(d)<7)?3:0);
+  return {sea,t,list:pool.map(o=>[o,score(o)]).sort((a,b)=>b[1]-a[1]).map(x=>x[0])};
+}
+function todayWhy(o,t,k){
+  const w=outfitWarmth(o),occ=arr(o.occasions)[0]||"";
+  const warm=t==null?"":w>=4?"warm enough for "+wxDeg(t):w>=3.2?"right for "+wxDeg(t)+" with a coat":"light: a good coat matters at "+wxDeg(t);
+  return [k?"Or":"The best fit for today",warm,occ].filter(Boolean).join(" · ");
+}
+function renderToday(){
+  const el=$("v-today");if(!el||!S.ready||!S.ready.outfits)return;
+  const {sea,t,list}=todayPicks(),two=list.slice(0,2),rest=list.slice(2),parts=WX.parts;
+  const date=new Date().toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long"});
+  const look=(o,k)=>{const its=arr(o.itemIds).map(itemById).filter(Boolean).sort((a,b)=>(SLOT[a.category]??9)-(SLOT[b.category]??9)),c=pinnedCoat(o);
+    const li=(i,cls)=>'<li'+(cls?' class="'+cls+'"':"")+'><button type="button" data-item="'+esc(i.id)+'" data-lift="'+esc(i.id)+'">'+esc(i.name||"")+'</button></li>';
+    return '<article class="look'+(two.length===1?" one":"")+'">'+
+      '<button type="button" class="plate" data-outfit="'+esc(o.id)+'" aria-label="Open '+esc(o.name||"the outfit")+'">'+boardHtml(o)+'</button>'+
+      (two.length>1?'<div class="swipe"><span>'+(k+1)+' / 2</span><span class="mute">'+(k?ARR_L+" Back to "+look3(two[0]).toLowerCase():"Swipe for "+look3(two[1]).toLowerCase()+" "+ARR_R)+'</span></div>':"")+
+      '<div class="cap"><span class="no caps s">'+look3(o)+'</span>'+
+        '<div><h2><button type="button" data-outfit="'+esc(o.id)+'">'+esc(o.name||"Outfit")+'</button></h2><div class="why"><span class="num-inline caps s">'+look3(o)+' · </span>'+esc(todayWhy(o,t,k))+'</div></div>'+
+        '<div class="row"><button type="button" class="btn primary w" data-wear="'+esc(o.id)+'" title="Log a wear for today on the outfit, each of its pieces and its pinned coat">Wore it today</button>'+
+          '<button type="button" class="btn" data-outfit="'+esc(o.id)+'" title="Open the outfit: images, review, coat, edit">Open look</button></div>'+
+        '<ol class="pieces">'+its.map(i=>li(i)).join("")+(c?li(c,"coat"):"")+'</ol></div></article>';};
+  el.innerHTML='<section class="day"><span class="date">'+esc(date)+'</span>'+
+      (WX_CITY?'<span class="city">'+esc(WX_CITY.split(",")[0])+(t!=null?" · "+esc(wxDeg(t))+" now":"")+'</span>':"")+
+      (parts?'<span class="wxl" role="group" aria-label="Weather in '+esc(WX_CITY)+'">'+parts.map(p=>'<span class="'+(p.now?"now":"")+'" title="'+esc(p.tip)+'"><span class="caps s">'+esc(p.label)+'</span><b>'+esc(wxDeg(p.t))+'</b></span>').join("")+'</span>':"")+
+    '</section>'+
+    (two.length?'<section class="spread" aria-label="The best outfits for today">'+two.map(look).join("")+'</section>':
+      '<p class="today-empty">'+(S.outfits.length?"Nothing in rotation suits "+sea+" yet. Approve outfits under Needs review, or ask the stylist on the Outfits page.":"No outfits yet. Build one on the Outfits page, or ask the stylist for ideas.")+'</p>')+
+    (rest.length?'<div class="rest-h"><span class="caps">Also right for '+sea+'</span><a class="caps s" href="#outfits">All outfits '+ARR_R+'</a></div><div class="grid ogrid rest">'+rest.map(o=>outfitCard(o,false,true)).join("")+'</div>':"");
+}
+/* Wore it today from a list (Today): the same writes as the outfit page's button */
+async function wearOutfit(id){
+  const o=S.outfits.find(x=>x.id===id);if(!o||OFF)return;const d=today();
+  if(arr(o.wears).includes(d)){toast("Already logged for today.");return;}
+  try{
+    await S.db.collection("outfits").doc(id).update({wears:arr(o.wears).concat(d),updatedAt:Date.now()});
+    const c=pinnedCoat(o);
+    for(const i of arr(o.itemIds).map(itemById).filter(Boolean).concat(c||[])){if(!arr(i.wears).includes(d))await S.db.collection("items").doc(i.id).update({wears:arr(i.wears).concat(d),wornVia:arr(i.wornVia).concat(d),updatedAt:Date.now()});}
+    toast(c?"Logged for the outfit, its pieces and its coat.":"Logged for the outfit and its pieces.");
+  }catch(err){toast(errMsg(err));}
+}
+/* pointing at a piece named in a caption (Today, the Lookbook) lifts its picture beside the name */
+document.addEventListener("pointerover",e=>{
+  const a=e.target.closest&&e.target.closest("[data-lift]");if(!a||matchMedia("(hover:none)").matches)return;
+  const i=itemById(a.dataset.lift),id=i&&picId(i),lf=$("lift");if(!id||!lf)return;
+  (lf.firstElementChild||lf.appendChild(Object.assign(document.createElement("img"),{alt:""}))).src=blob(id);
+  const r=a.getBoundingClientRect();lf.style.left=Math.min(r.right+16,innerWidth-136)+"px";lf.style.top=Math.max(8,Math.min(r.top-60,innerHeight-160))+"px";lf.classList.add("on");
+  a.addEventListener("pointerleave",()=>lf.classList.remove("on"),{once:true});
+});
+addEventListener("hashchange",()=>{const lf=$("lift");if(lf)lf.classList.remove("on");});
+
 /* ---------- routing ---------- */
-const VIEWS=["outfits","closet","gaps","profile"];/* tab order; the app opens on the first one */
+const VIEWS=["today","outfits","closet","gaps","profile"];/* tab order; the app opens on the first one */
 function route(){
   const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):VIEWS[0];
   VIEWS.forEach(k=>$("v-"+k).classList.toggle("on",k===v));
   $("view-title").textContent=v==="gaps"?"Shopping":cap(v);
   document.querySelector(".head").dataset.v=v;
   /* only the head's own slots: chips and menu options inside them also use data-v */
-  document.querySelectorAll(".head > [data-v]").forEach(el=>{el.hidden=el.dataset.v!==v;});
+  document.querySelectorAll(".head > [data-v], .head-top > [data-v]").forEach(el=>{el.hidden=el.dataset.v!==v;});headline();
   document.querySelectorAll("#tabs a").forEach(a=>{if(a.dataset.v===v)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current");});
 }
-window.addEventListener("hashchange",route);
+window.addEventListener("hashchange",()=>{if($("sheet").classList.contains("on"))closeSheet();route();});
 document.addEventListener("click",e=>{
-  const it=e.target.closest(".grid [data-item], #orphans [data-item], #unworn [data-item], #gap-list [data-item], #gap-closed-list [data-item]");if(it){openItem(it.dataset.item,navFrom(it,"item"));return;}
-  const ou=e.target.closest(".grid [data-outfit]");if(!ou)return;
+  const it=e.target.closest(".grid [data-item], #v-today [data-item], #orphans [data-item], #unworn [data-item], #gap-list [data-item], #gap-closed-list [data-item]");if(it){openItem(it.dataset.item,navFrom(it,"item"));return;}
+  const wr=e.target.closest("[data-wear]");if(wr){wearOutfit(wr.dataset.wear);return;}
+  const ou=e.target.closest(".grid [data-outfit], #v-today [data-outfit]");if(!ou)return;
   /* Outfits in Preview: the first tap shows the outfit on the stage, a tap on the one shown opens it */
   if(ou.closest("#outfit-grid")&&S.opv&&!$("outfit-stage").hidden&&ou.dataset.outfit!==S.osel){pickOutfit(ou.dataset.outfit);return;}
   openOutfit(ou.dataset.outfit,navFrom(ou,"outfit"));
@@ -3501,7 +3685,7 @@ async function maybeSeedNums(){
     for(const x of miss)await S.db.collection(col).doc(x.id).update({num:numOf(x)||next++});
   }}catch(e){/* view-only access: ids still show where the doc id has one */}
 }
-function renderAll(){paintField();renderStats();renderCloset();renderOutfits();renderGaps();renderProfile();renderRestore();maybeSeedDetails();maybeSeedNums();upkeepOutfits();}
+function renderAll(){paintField();renderStats();renderCloset();renderOutfits();renderToday();renderGaps();renderProfile();renderRestore();maybeSeedDetails();maybeSeedNums();upkeepOutfits();}
 
 /* ---------- data ---------- */
 function applyConfig(){
