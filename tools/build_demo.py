@@ -296,6 +296,7 @@ def build():
         "fitNotes": ["Shirts: regular fit, sleeves often a little long.", "Trousers: tapered, no break."],
         "styleBrief": "Relaxed smart casual for a city office with no dress code. Navy, grey, olive and earth tones; "
                       "plain fabrics with texture rather than prints. Fewer, better pieces that all work together.",
+        "belts": "Plain slim leather, one black and one brown, simple silver-tone buckle.",
         "palette": [{"name": "navy", "hex": "#1f2a44"}, {"name": "mid grey", "hex": "#8a8d91"}, {"name": "olive", "hex": "#5d6339"},
                     {"name": "camel", "hex": "#b08a5a"}, {"name": "stone", "hex": "#c5beb1"}, {"name": "white", "hex": "#f4f4f0"}],
         "guru": {"updatedAt": "2026-11-01", "sources": ["demo"],

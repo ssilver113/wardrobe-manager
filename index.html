@@ -975,6 +975,8 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;background:var(--ink)
           <div id="brief" class="small"></div>
           <h3>Colours that work</h3>
           <div id="palette" class="chips"></div>
+          <h3>Belts</h3>
+          <div id="belts" class="small"></div>
         </div>
       </div>
       <div class="panel guru">
@@ -1050,7 +1052,7 @@ const SEASONS=["spring","summer","autumn","winter"];
 function occFix(l){const out=[];for(const x of arr(l)){const v=OCC.includes(x)||!(x in OCC_OLD)?x:OCC_OLD[x];if(v&&!out.includes(v))out.push(v);}return out;}
 /* meteorological season for today (northern hemisphere: Dec-Feb winter, Mar-May spring...): the Season filters' default */
 const NOW_SEASON=["winter","spring","summer","autumn"][Math.floor((new Date().getMonth()+1)%12/3)];
-const CATS=[["top","Tops"],["layer","Layers"],["outerwear","Outerwear"],["bottom","Bottoms"],["shoes","Shoes"]];
+const CATS=[["top","Tops"],["layer","Layers"],["outerwear","Outerwear"],["bottom","Bottoms"],["shoes","Shoes"],["accessory","Accessories"]];
 const CATSET=new Set(CATS.map(c=>c[0]));
 const FORM=["","Lounge","Casual","Smart casual","Business","Formal"];
 /* warmth = how warm the piece keeps you (fabric, weight, lining), never warm or cool colours */
@@ -1476,8 +1478,8 @@ function renderStatusTabs(){
   $("f-status").innerHTML=tabsHtml(STATUS_TABS,S.filters.status,k=>k==="all"?S.items.length:S.items.filter(i=>(i.status||"active")===k).length,S.ready.items);
 }
 function buildFilters(){
-  /* coats and jackets: last chip, Outdoor (All shows everything) */
-  chipRow($("f-cat"),CATS.filter(c=>c[0]!=="outerwear").concat([["outerwear","Outdoor"]]),"All",()=>S.filters.cat==="all"?"":S.filters.cat,v=>{S.filters.cat=v||"all";renderCloset();});
+  /* coats and jackets: last chip, Outdoor (All shows everything); accessories (a special belt...) show under All only */
+  chipRow($("f-cat"),CATS.filter(c=>c[0]!=="outerwear"&&c[0]!=="accessory").concat([["outerwear","Outdoor"]]),"All",()=>S.filters.cat==="all"?"":S.filters.cat,v=>{S.filters.cat=v||"all";renderCloset();});
   menuRow($("f-occ"),OCC.map(v=>[v,cap(v)]),"Any occasion",()=>S.filters.occ,v=>{S.filters.occ=v;renderCloset();});
   menuRow($("f-season"),SEASONS.map(v=>[v,cap(v)]),"Any season",()=>S.filters.season,v=>{S.filters.season=v;renderCloset();});
   S.ofilters={occ:"",season:NOW_SEASON,sort:"rating",q:"",status:"active"};
@@ -1612,7 +1614,7 @@ const CROP_KEYS=` "main": 0-based index of the photo that best shows the WHOLE g
 const tagPrompt=(n,withCrop)=>`You are cataloguing ${STYLE==="menswear"?"a man's":STYLE==="womenswear"?"a woman's":"a"} wardrobe. ${n>1?"The "+n+" photos (numbered 0 to "+(n-1)+" in the order given) all show the SAME single garment, pair of shoes or accessory: e.g. front, back, a care label, a close-up. Combine them: read brand, size and material from any label.":"The photo shows ONE garment, pair of shoes or accessory (maybe on a hanger, bed or floor, or a care label)."} Ignore the background.
 Return JSON only, no prose, with exactly these keys:
 {"name": short shop-style name, e.g. "Navy merino crew-neck sweater",
- "category": one of ["top","layer","outerwear","bottom","shoes"] (layer = overshirt, cardigan, blazer, zip knit worn over a top),
+ "category": one of ["top","layer","outerwear","bottom","shoes","accessory"] (layer = overshirt, cardigan, blazer, zip knit worn over a top; accessory = belt, tie, scarf, bag, hat),
  "subcategory": e.g. "t-shirt","oxford shirt","chinos","jeans","chelsea boots",
  "colors": [{"name": plain colour name, "hex": "#rrggbb"}] 1 to 3, dominant first,
  "pattern": one of ["solid","stripe","check","print","texture","other"],
@@ -2448,6 +2450,7 @@ ${coat?`Usual coat, worn over it outside (not part of the outfit; renders may sh
 `:""}${imgs.length?"Images, in order: "+labels.map((l,k)=>k+": "+l).join("; "):"No images."}
 Closet for fixes (refer to pieces as #num): ${JSON.stringify(closet)}
 Shoes and accessories are often not catalogued yet: do not mark the outfit down for missing shoes; say which shoes would suit if it matters.
+Belts: ${who} wears a plain belt${beltsOf()?" ("+beltsOf()+")":""} with trousers that have belt loops, and renders add one wherever the waist shows. Never mark the outfit down for a missing belt or suggest adding a plain one; a special belt is fine to suggest.
 
 Judge through four separate lenses:
 - brief: does it serve the brief, palette, proportions, climate and the occasion?
@@ -3419,6 +3422,15 @@ function openBought(id){
 }
 
 /* ---------- Try on in Gemini: the app can't make images, so it hands Gemini the prompt, the photos of you and the pieces ---------- */
+/* belts: a plain one goes in wherever the waist shows (profile.belts says which); a catalogued belt in the outfit wins */
+const isBelt=i=>!!i&&i.category==="accessory"&&/belt/i.test((i.subcategory||"")+" "+(i.name||""));
+const beltsOf=()=>String((S.profile&&S.profile.belts)||"").trim();
+function beltRule(its){
+  if(its.some(isBelt))return "The belt is one of the pieces: wear it in the trousers' belt loops.\n";
+  const b=beltsOf();
+  return "\nBelt: if the trousers have belt loops and the waist shows (the top tucked in, or ending at the waist), add "+(b?"one of my belts ("+b.replace(/[.\s]+$/,"")+")":"a plain, slim leather belt")+
+    " in the colour that goes with the shoes: brown with brown shoes, black with black; with trainers, whichever suits the trousers. No belt with a drawstring or elasticated waist, or when the top covers the waist.\n";
+}
 function tryOnPrompt(o,refs,its,coat){
   const p=S.profile||{},np=its.filter(i=>picId(i)).length;
   const desc=i=>[i.name,arr(i.colors).map(c=>c&&c.name).filter(Boolean).join(" and "),i.material,i.fit&&"fit: "+i.fit,arr(i.details).slice(0,3).join(", ")].filter(Boolean).join("; ");
@@ -3427,7 +3439,8 @@ function tryOnPrompt(o,refs,its,coat){
     ". Keep my face, hair, skin tone, build and proportions exactly as they are; don't slim, age or restyle me.\n"+
     "The pieces:\n"+its.map(i=>"- "+desc(i)+(picId(i)?"":" (no photo: go by the description)")).join("\n")+"\n"+
     (coat?"The last piece is the coat: wear it on top, open, so the outfit underneath shows.\n":"")+
-    "Dress me in exactly these pieces, with their real colours, fabrics and details. Nothing else: no added accessories, logos or text."+
+    "Dress me in exactly these pieces, with their real colours, fabrics and details. "+beltRule(its)+
+    (its.some(isBelt)?"Nothing else: no other accessories, logos or text.":"Apart from that belt, nothing else: no watch, bag, jewellery, logos or text.")+
     (o.notes?"\nStyling: "+o.notes:"")+(arr(p.fitNotes).length?"\nHow clothes fit me: "+arr(p.fitNotes).join(" "):"")+
     "\nSetting: plain light-grey studio backdrop, soft even daylight, standing relaxed and turned slightly towards the camera, the whole body from head to shoes in frame, vertical 4:5.";
 }
@@ -3466,6 +3479,7 @@ function renderProfile(){
   $("fitnotes").innerHTML=arr(p.fitNotes).map(n=>"<li>"+esc(n)+"</li>").join("")||'<li class="muted">None yet.</li>';
   $("brief").innerHTML=p.styleBrief?esc(p.styleBrief).replace(/\n/g,"<br>"):'<span class="muted">Claude writes this after a short style interview and your first photos: proportions, colouring, the look you want, dress codes.</span>';
   $("palette").innerHTML=arr(p.palette).map(c=>'<span class="chip" style="cursor:default"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:middle;background:'+(hexOk(c&&c.hex)?c.hex:"transparent")+'"></span>'+esc(c&&c.name)+'</span>').join("")||'<span class="small muted">Not set yet.</span>';
+  $("belts").innerHTML=p.belts?esc(p.belts):'<span class="muted">Not set. Renders add a plain leather belt wherever the waist shows, in the colour that goes with the shoes.</span>';
   const g=p.guru||{},para=t=>esc(t).split(/\n+/).filter(Boolean).map(x=>"<p>"+x+"</p>").join("");
   $("guru-date").textContent=g.updatedAt?"("+String(g.updatedAt).slice(0,10)+")":"";
   $("guru").innerHTML=[["taste","Your taste"],["outside","Outside eye"],["drift","Where your taste may be slipping"]].filter(([k])=>g[k]).map(([k,l])=>'<div class="g-sec"><h3>'+l+'</h3>'+para(g[k])+'</div>').join("")||'<span class="muted">Not written yet.</span>';

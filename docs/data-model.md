@@ -18,7 +18,7 @@ Images are stored by asset id; the page shows one at `/_blob/<id>` (offline: the
 | Field | Meaning |
 | --- | --- |
 | `num` | The number you see and search (`#012`). Never reused, even after a delete. |
-| `name`, `category`, `subcategory` | `category` is one of `top`, `layer`, `outerwear`, `bottom`, `shoes`. `outerwear` = coats and jackets you put on to go outside: the closet lists them under All and under their own **Outdoor** chip, and they are never an outfit's pieces (see `coatId`). |
+| `name`, `category`, `subcategory` | `category` is one of `top`, `layer`, `outerwear`, `bottom`, `shoes`, `accessory`. `accessory` = a belt, tie, scarf or bag worth cataloguing (everyday plain belts aren't: see the profile's `belts`); it shows under All and can be one of an outfit's pieces. `outerwear` = coats and jackets you put on to go outside: the closet lists them under All and under their own **Outdoor** chip, and they are never an outfit's pieces (see `coatId`). |
 | `brand`, `size`, `material`, `fit`, `pattern` | `pattern`: `solid`, `stripe`, `check`, `print`, `texture`, `other`. |
 | `colors` | `[{name, hex}]`, primary first, at most two. |
 | `formality`, `warmth` | 1-5. Formality: Lounge, Casual, Smart casual, Business, Formal. Warmth = how warm the piece keeps you (fabric, weight, lining), never its colour: Summer-light, Light, Medium, Warm, Winter-heavy. |
@@ -98,5 +98,7 @@ with something already in the closet and closes the gap.
 ## Profile (`meta/profile`)
 
 `sizes` and `measurements` are `[[label, value]]`; `measuredYear`; `fitNotes` (list); `styleBrief` (text);
-`palette` (`[{name, hex}]`); `guru` (`{updatedAt, sources, taste, outside, drift}`); `refPhotoIds` (reference
+`palette` (`[{name, hex}]`); `belts` (text: your everyday belts, e.g. "plain slim leather, black or brown". Renders
+add a plain belt like these wherever the waist shows, coloured to the shoes, and reviews never ask for one; a special
+belt is catalogued as an `accessory` item and added to the outfits it belongs in); `guru` (`{updatedAt, sources, taste, outside, drift}`); `refPhotoIds` (reference
 photos of you, for renders); `lastReanalysis`; `migrations`.
