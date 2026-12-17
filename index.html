@@ -2124,7 +2124,9 @@ function olderImg(o,x,n){const s=arr(o&&o.swaps),at=s.length?Number(s[s.length-1
 /* the floor shadow under a cut-out stands where its feet do. tools/cutout.py measures each one (images[].floor
    {x, y, w, h}: the shadow's centre and size as fractions of the cut-out's width and height: feet apart, one in front
    of the other); FLOOR_DEF without it. placeFloor draws it on the host's background in px, from where the image
-   actually sits in its box (object-fit contain, bottom centre): on load, on resize and when a card shows another image. */
+   actually sits in its box (object-fit contain, bottom centre): on load, whenever the host's box changes size (a page
+   or view that was hidden while its images loaded measures 0 then: flRO places them once it shows; also window resizes
+   and layout switches) and when a card shows another image. */
 const FLOOR_DEF={x:.5,y:.97,w:.86,h:.045};
 const flAttr=x=>{const f=x&&x.floor,v=f&&[f.x,f.y,f.w,f.h].map(Number);return v&&v.every(n=>Number.isFinite(n)&&n>0&&n<=1.2)?' data-fl="'+v.join(" ")+'"':"";};
 const FL_HOST=".board.has-cut,.os-img.cut,img.oh-img.cut";
@@ -2138,8 +2140,9 @@ function placeFloor(host){
   const s=host.style;s.setProperty("--flx",(left+f.x*w-W/2).toFixed(1)+"px");s.setProperty("--fly",(top+f.y*h-H/2).toFixed(1)+"px");
   s.setProperty("--flw",W.toFixed(1)+"px");s.setProperty("--flh",H.toFixed(1)+"px");
 }
-document.addEventListener("load",e=>{const t=e.target;if(t.tagName!=="IMG")return;const h=t.closest(FL_HOST);if(h){placeFloor(h);requestAnimationFrame(()=>placeFloor(h));}},true);
-{let tm;addEventListener("resize",()=>{clearTimeout(tm);tm=setTimeout(()=>document.querySelectorAll(FL_HOST).forEach(placeFloor),100);});}
+const flRO=typeof ResizeObserver==="function"?new ResizeObserver(es=>es.forEach(e=>placeFloor(e.target))):null;
+document.addEventListener("load",e=>{const t=e.target;if(t.tagName!=="IMG")return;const h=t.closest(FL_HOST);if(h){placeFloor(h);requestAnimationFrame(()=>placeFloor(h));if(flRO)flRO.observe(h);}},true);
+if(!flRO){let tm;addEventListener("resize",()=>{clearTimeout(tm);tm=setTimeout(()=>document.querySelectorAll(FL_HOST).forEach(placeFloor),100);});}
 function imgSet(o){const c=showImg(o);if(!c)return [];const cut=isCut(c);
   return [c].concat(outfitImages(o).filter(x=>x.id!==c.id&&(cut?isCut(x):x.kind==="photo"||x.kind==="render")&&(!OFF||blob(x.id)))).slice(0,4);}
 const KIND={photo:"Photo",render:"Render",cutout:"Cut-out",crop:"Crop"};
