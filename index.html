@@ -435,10 +435,6 @@ details.dd[open] > summary::after{transform:translateY(1px) rotate(-135deg)}
 .rest-h a{display:inline-flex;align-items:center;gap:8px;text-decoration:none;color:var(--faint)}
 .rest-h a:hover{color:var(--ink)}
 .today-empty{padding:48px 0;color:var(--muted);font-style:italic;font-size:22px;max-width:60ch}
-/* signature: pointing at a piece named in a caption lifts its cut-out beside it */
-.lift{position:fixed;z-index:30;width:120px;height:150px;pointer-events:none;opacity:0;transform:translateY(6px);transition:opacity .18s ease-out,transform .25s var(--ease)}
-.lift.on{opacity:1;transform:none}
-.lift img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 8px 12px rgba(0,0,0,.25))}
 
 /* Shopping and Profile: sections divided by hairlines, no boxes */
 .empty{border-top:1px solid var(--line);padding:26px 0;display:grid;gap:10px;max-width:72ch}
@@ -1012,7 +1008,6 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;background:var(--ink)
   <div class="sb" id="sheet-body"></div>
 </aside>
 <div class="toast" id="toast" role="status"></div>
-<div class="lift" id="lift" aria-hidden="true"></div>
 
 <!-- Both files are optional and never committed. config.js: your personal details (copy config.example.js).
      data.js: the offline catalogue the app's "Sync offline copy" button writes. Without data.js the page runs live on claude.ai.
@@ -2478,7 +2473,7 @@ function openOutfit(id,navIds,selId,back){
     const set=()=>{if(!im.naturalWidth)return;const wide=im.naturalWidth>=im.naturalHeight;h.classList.toggle("wide",wide);h.classList.toggle("tall",!wide);};
     if(im.complete)set();else im.addEventListener("load",set,{once:true});};
   /* the pieces as a lookbook caption: number, picture, name, brand, catalogue number; the pinned coat last, marked + */
-  const pcapHtml=()=>{const c=pinnedCoat(cur()),row=(i,cls)=>'<li'+(cls?' class="'+cls+'"':"")+'><button type="button" data-item="'+esc(i.id)+'" data-lift="'+esc(i.id)+'">'+pic(i)+'<span class="pt"><span class="pn">'+esc(i.name||"")+'</span><span class="tagline">'+esc(i.brand||(cls?"Outdoor":""))+'</span></span></button><span class="num">'+String(numOf(i)||"").padStart(3,"0")+'</span></li>';
+  const pcapHtml=()=>{const c=pinnedCoat(cur()),row=(i,cls)=>'<li'+(cls?' class="'+cls+'"':"")+'><button type="button" data-item="'+esc(i.id)+'">'+pic(i)+'<span class="pt"><span class="pn">'+esc(i.name||"")+'</span><span class="tagline">'+esc(i.brand||(cls?"Outdoor":""))+'</span></span></button><span class="num">'+String(numOf(i)||"").padStart(3,"0")+'</span></li>';
     return '<span class="tagline">The pieces</span><ol class="plist">'+pieces().map(i=>row(i)).join("")+(c?row(c,"coat"):"")+'</ol>';};
   const stats=()=>["Worn "+arr(o.wears).length+"×","last "+(lastWorn(o)||"never"),FORM[st.formality]||""].filter(Boolean).join(" · ");
   const sel=new Set(st.itemIds),hasPhoto=()=>st.images.some(x=>x.kind==="photo"),canMatch=!OFF&&S.sample&&S.canImg;
@@ -3670,7 +3665,7 @@ function renderToday(){
   const {sea,t,list}=todayPicks(),two=list.slice(0,TODAY_N),rest=list.slice(TODAY_N),parts=WX.parts,nt=two.length;
   const date=new Date().toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long"});
   const look=(o,k)=>{const its=arr(o.itemIds).map(itemById).filter(Boolean).sort((a,b)=>(SLOT[a.category]??9)-(SLOT[b.category]??9)),c=pinnedCoat(o);
-    const li=(i,cls)=>'<li'+(cls?' class="'+cls+'"':"")+'><button type="button" data-item="'+esc(i.id)+'" data-lift="'+esc(i.id)+'">'+esc(i.name||"")+'</button></li>';
+    const li=(i,cls)=>'<li'+(cls?' class="'+cls+'"':"")+'><button type="button" data-item="'+esc(i.id)+'">'+esc(i.name||"")+'</button></li>';
     return '<article class="look'+(two.length===1?" one":"")+'">'+
       '<button type="button" class="plate" data-outfit="'+esc(o.id)+'" aria-label="Open '+esc(o.name||"the outfit")+'">'+boardHtml(o)+'</button>'+
       (nt>1?'<div class="swipe"><span>'+(k+1)+' / '+nt+'</span><span class="mute">'+(k<nt-1?"Swipe for "+look3(two[k+1]).toLowerCase()+" "+ARR_R:ARR_L+" Back to "+look3(two[0]).toLowerCase())+'</span></div>':"")+
@@ -3720,17 +3715,6 @@ async function wearOutfit(id){
     toast(c?"Logged for the outfit, its pieces and its coat.":"Logged for the outfit and its pieces.");
   }catch(err){toast(errMsg(err));}
 }
-/* pointing at a piece named in a caption (Today, the Lookbook) lifts its picture beside the name */
-document.addEventListener("pointerover",e=>{
-  const a=e.target.closest&&e.target.closest("[data-lift]");if(!a||matchMedia("(hover:none)").matches)return;
-  const i=itemById(a.dataset.lift),id=i&&picId(i),lf=$("lift");if(!id||!lf)return;
-  (lf.firstElementChild||lf.appendChild(Object.assign(document.createElement("img"),{alt:""}))).src=blob(id);
-  const r=a.getBoundingClientRect();lf.style.left=Math.min(r.right+16,innerWidth-136)+"px";lf.style.top=Math.max(8,Math.min(r.top-60,innerHeight-160))+"px";lf.classList.add("on");
-  a.addEventListener("pointerleave",()=>lf.classList.remove("on"),{once:true});
-});
-/* a click opens a page without a hash change (an item from the outfit page): the lifted picture must not stay behind */
-const dropLift=()=>{const lf=$("lift");if(lf)lf.classList.remove("on");};
-addEventListener("hashchange",dropLift);addEventListener("click",dropLift,true);
 
 /* ---------- routing ---------- */
 const VIEWS=["today","outfits","closet","gaps","profile"];/* tab order; the app opens on the first one */
