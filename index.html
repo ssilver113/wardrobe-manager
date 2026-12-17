@@ -392,7 +392,7 @@ details.dd[open] > summary::after{transform:translateY(1px) rotate(-135deg)}
 #v-today{margin-top:-28px}
 /* up to five picks in one sideways row: two across on a wide screen with the third peeking in; drag, swipe or the arrows.
    No snapping (the user's choice 2026-12-17) and no hairlines between the looks */
-.spread{display:grid;grid-auto-flow:column;grid-auto-columns:46%;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;border-bottom:1px solid var(--line)}
+.spread{display:grid;grid-auto-flow:column;grid-auto-columns:46%;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none}
 .spread::-webkit-scrollbar{display:none}
 .spread:not(:has(> .look:nth-child(3))){grid-auto-columns:50%}
 .spread:has(> .look.one){grid-auto-columns:100%}
@@ -411,6 +411,7 @@ details.dd[open] > summary::after{transform:translateY(1px) rotate(-135deg)}
 /* a flat-lay (no render) keeps its own shape, centred, at the same height */
 .look .plate .board:not(.has-cut):not(.has-render),.oview.book .ogrid .card .board:not(.has-cut):not(.has-render){aspect-ratio:3/4;width:auto;max-width:100%;margin:0 auto}
 .look.one{grid-column:1/-1}
+.spread > .look + .look{border-left:1px solid var(--line)}
 .cap{margin-top:16px;display:grid;grid-template-columns:minmax(0,1fr);gap:4px;align-items:start}
 .cap h2{margin:0;font:400 28px/1.12 var(--body);text-wrap:balance}
 .cap h2 button{all:unset;cursor:pointer}
@@ -652,7 +653,7 @@ table.kv td:first-child{color:var(--faint);width:45%;font:500 11px/1.6 var(--dis
   .day .wxl b{font-size:17px}
   /* each look 86vw wide with 7vw of row on either side, so at rest the look sits centred and its neighbours peek in */
   .spread,.spread:not(:has(> .look:nth-child(3))){grid-auto-columns:86vw;margin:0 calc(-1*var(--pad));padding:0 7vw}
-  .spread > .look{padding:16px 8px 22px}
+  .spread > .look{padding:16px 20px 22px}
   .spread:has(> .look.one){grid-auto-columns:100%;padding:0 var(--pad)}
   .spread:has(> .look.one) > .look{padding-inline:0}
   .tnav{display:none}
