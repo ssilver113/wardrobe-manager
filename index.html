@@ -421,9 +421,7 @@ details.dd[open] > summary::after{transform:translateY(1px) rotate(-135deg)}
 .cap h2 button{all:unset;cursor:pointer}
 .cap h2 button:hover{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px}
 .cap h2 button:focus-visible{outline:1.5px solid var(--accent);outline-offset:3px}
-.cap .why{color:var(--muted);font-style:italic;font-size:16px}
 .cap .row{grid-column:2;margin-top:14px}
-.cap .num-inline{display:none}
 .cap .o-pieces{grid-column:2;display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
 .cap .o-pieces > button{border:0;background:none;cursor:pointer;color:inherit}
 .cap .o-pieces > button:focus-visible{outline:1.5px solid var(--accent);outline-offset:2px}
@@ -669,7 +667,6 @@ table.kv td:first-child{color:var(--faint);width:45%;font:500 11px/1.6 var(--dis
   .cap{margin-top:12px;grid-template-columns:minmax(0,1fr);gap:4px}
   .cap > *{grid-column:1!important}
   .cap .no{display:none}
-  .cap .num-inline{display:inline;font-style:normal}
   .cap h2{font-size:22px}
   .cap .row{flex-wrap:nowrap}
   .form,.colpick{grid-template-columns:1fr}
@@ -3647,11 +3644,6 @@ function todayPicks(){
   const score=o=>(isFav(o)?2:0)+(Number(o.rating)||0)/5+rv(o)-Math.abs(outfitWarmth(o)-want)*1.4-(arr(o.wears).some(d=>daysAgo(d)<7)?3:0);
   return {sea,t,list:pool.map(o=>[o,score(o)]).sort((a,b)=>b[1]-a[1]).map(x=>x[0])};
 }
-function todayWhy(o,t){
-  const w=outfitWarmth(o),occ=arr(o.occasions)[0]||"";
-  const warm=t==null?"":w>=4?"warm enough for "+wxDeg(t):w>=3.2?"right for "+wxDeg(t)+" with a coat":"light: a good coat matters at "+wxDeg(t);
-  return [warm,occ].filter(Boolean).join(" · ");
-}
 function renderToday(){
   const el=$("v-today");if(!el||!S.ready||!S.ready.outfits)return;
   const {sea,t,list}=todayPicks(),two=list.slice(0,TODAY_N),rest=list.slice(TODAY_N),parts=WX.parts,nt=two.length;
@@ -3661,7 +3653,7 @@ function renderToday(){
     return '<article class="look'+(two.length===1?" one":"")+'">'+
       '<button type="button" class="plate" data-outfit="'+esc(o.id)+'" aria-label="Open '+esc(o.name||"the outfit")+'">'+boardHtml(o)+'</button>'+
       '<div class="cap"><span class="no caps s">'+look3(o)+'</span>'+
-        '<div><h2><button type="button" data-outfit="'+esc(o.id)+'">'+esc(o.name||"Outfit")+'</button></h2><div class="why"><span class="num-inline caps s">'+look3(o)+' · </span>'+esc(todayWhy(o,t))+'</div></div>'+
+        '<h2><button type="button" data-outfit="'+esc(o.id)+'">'+esc(o.name||"Outfit")+'</button></h2>'+
         '<div class="row"><button type="button" class="btn primary w" data-wear="'+esc(o.id)+'" title="Log a wear for today on the outfit, each of its pieces and its pinned coat">Wore it today</button>'+
           '<button type="button" class="btn" data-outfit="'+esc(o.id)+'" title="Open the outfit: images, review, coat, edit">Open look</button></div>'+
         '<div class="o-pieces">'+its.map(i=>box(i)).join("")+(c?box(c,true):"")+'</div></div></article>';};
