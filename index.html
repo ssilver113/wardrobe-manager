@@ -27,7 +27,7 @@ try{var t=localStorage.getItem("wardrobe-theme");if(t==="light"||t==="dark")docu
   --accent:#2e4a3b;--accent-ink:#f3efe7;--chip:transparent;--surface:transparent;--tile-edge:var(--line);--glass-hi:transparent;
   --good:#2e4a3b;--warn:#8a5e16;--bad:#8e2f25;
   --board:transparent;--studio:var(--paper-2);
-  --floor:rgba(40,30,15,.32);--lift:none;--blend:multiply;
+  --floor:rgba(40,30,15,.29);--lift:none;--blend:multiply;
   --shadow:0 14px 30px -14px rgba(40,30,15,.38);--scrim:rgba(34,32,28,.18);
   color-scheme:light;
 }
@@ -36,7 +36,7 @@ try{var t=localStorage.getItem("wardrobe-theme");if(t==="light"||t==="dark")docu
     --bg:#1c1a17;--paper-2:#24211d;--solid:#1c1a17;
     --ink:#ece6da;--muted:#b9b0a1;--faint:#958c7e;--line:rgba(236,230,218,.13);--line-2:rgba(236,230,218,.26);
     --accent:#8fb59c;--accent-ink:#14130f;--good:#8fb59c;--warn:#d6a55a;--bad:#e0897d;
-    --floor:rgba(0,0,0,.6);--blend:normal;--shadow:0 16px 34px -14px rgba(0,0,0,.75);--scrim:rgba(0,0,0,.4);
+    --floor:rgba(0,0,0,.54);--blend:normal;--shadow:0 16px 34px -14px rgba(0,0,0,.75);--scrim:rgba(0,0,0,.4);
     color-scheme:dark;
   }
 }
@@ -44,7 +44,7 @@ try{var t=localStorage.getItem("wardrobe-theme");if(t==="light"||t==="dark")docu
   --bg:#1c1a17;--paper-2:#24211d;--solid:#1c1a17;
   --ink:#ece6da;--muted:#b9b0a1;--faint:#958c7e;--line:rgba(236,230,218,.13);--line-2:rgba(236,230,218,.26);
   --accent:#8fb59c;--accent-ink:#14130f;--good:#8fb59c;--warn:#d6a55a;--bad:#e0897d;
-  --floor:rgba(0,0,0,.6);--blend:normal;--shadow:0 16px 34px -14px rgba(0,0,0,.75);--scrim:rgba(0,0,0,.4);
+  --floor:rgba(0,0,0,.54);--blend:normal;--shadow:0 16px 34px -14px rgba(0,0,0,.75);--scrim:rgba(0,0,0,.4);
   color-scheme:dark;
 }
 *{box-sizing:border-box}
@@ -2126,8 +2126,9 @@ function olderImg(o,x,n){const s=arr(o&&o.swaps),at=s.length?Number(s[s.length-1
    of the other); FLOOR_DEF without it. placeFloor draws it on the host's background in px, from where the image
    actually sits in its box (object-fit contain, bottom centre): on load, whenever the host's box changes size (a page
    or view that was hidden while its images loaded measures 0 then: flRO places them once it shows; also window resizes
-   and layout switches) and when a card shows another image. */
-const FLOOR_DEF={x:.5,y:.97,w:.86,h:.045};
+   and layout switches) and when a card shows another image. FLOOR_SIZE scales the measured shadow (the user picked
+   half as wide again and twice as deep on 2026-12-17, the shade a touch lighter: --floor). */
+const FLOOR_DEF={x:.5,y:.97,w:.86,h:.045},FLOOR_SIZE={w:1.55,h:1.9};
 const flAttr=x=>{const f=x&&x.floor,v=f&&[f.x,f.y,f.w,f.h].map(Number);return v&&v.every(n=>Number.isFinite(n)&&n>0&&n<=1.2)?' data-fl="'+v.join(" ")+'"':"";};
 const FL_HOST=".board.has-cut,.os-img.cut,img.oh-img.cut";
 function placeFloor(host){
@@ -2136,7 +2137,7 @@ function placeFloor(host){
   const hr=host.getBoundingClientRect(),r=img.getBoundingClientRect(),cs=getComputedStyle(img),px=k=>parseFloat(cs[k])||0;
   const cw=r.width-px("paddingLeft")-px("paddingRight"),ch=r.height-px("paddingTop")-px("paddingBottom");if(cw<=0||ch<=0)return;
   const ar=img.naturalWidth/img.naturalHeight,h=Math.min(ch,cw/ar),w=h*ar;
-  const left=r.left+px("paddingLeft")+(cw-w)/2-hr.left,top=r.top+px("paddingTop")+ch-h-hr.top,W=f.w*w,H=Math.max(6,f.h*h);
+  const left=r.left+px("paddingLeft")+(cw-w)/2-hr.left,top=r.top+px("paddingTop")+ch-h-hr.top,W=f.w*w*FLOOR_SIZE.w,H=Math.max(6,f.h*h)*FLOOR_SIZE.h;
   const s=host.style;s.setProperty("--flx",(left+f.x*w-W/2).toFixed(1)+"px");s.setProperty("--fly",(top+f.y*h-H/2).toFixed(1)+"px");
   s.setProperty("--flw",W.toFixed(1)+"px");s.setProperty("--flh",H.toFixed(1)+"px");
 }

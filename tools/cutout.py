@@ -36,7 +36,8 @@ def model_home() -> Path:
 def floor_of(cut):
     """Where the feet stand, as the floor shadow's centre and size in fractions of the image, or None.
 
-    The feet are the bottom 6% of the figure. The widest empty gap between them splits them into two feet; each one's
+    The feet are the bottom 6% of the figure (up to 15% when that shows one foot only: walking, the other foot raised
+    behind). The widest empty gap between them splits them into two feet; each one's
     lowest pixel is its sole. The shadow sits a little above the soles (the feet stand in it, it shows around them),
     spans the feet plus a margin, and gets taller when one foot stands in front of the other."""
     from PIL import Image
@@ -48,21 +49,25 @@ def floor_of(cut):
         return None
     x0, y0, x1, y1 = box
     fig = y1 - y0
-    band = m.crop((0, y1 - max(4, int(0.06 * fig)), w_, y1))
-    occ = list(band.resize((w_, 1), Image.BOX).tobytes())
-    cols = [i for i, v in enumerate(occ) if v > 8]
-    if not cols:
-        return None
-    fx0, fx1 = cols[0], cols[-1] + 1
-    gap, run = None, None
-    for i in range(fx0, fx1 + 1):
-        empty = i < fx1 and occ[i] <= 8
-        if empty and run is None:
-            run = i
-        elif not empty and run is not None:
-            if gap is None or i - run > gap[1] - gap[0]:
-                gap = (run, i)
-            run = None
+    # a walking pose has one foot raised behind the other: when the bottom 6% holds one foot only, look higher
+    for frac in (0.06, 0.09, 0.12, 0.15):
+        band = m.crop((0, y1 - max(4, int(frac * fig)), w_, y1))
+        occ = list(band.resize((w_, 1), Image.BOX).tobytes())
+        cols = [i for i, v in enumerate(occ) if v > 8]
+        if not cols:
+            return None
+        fx0, fx1 = cols[0], cols[-1] + 1
+        gap, run = None, None
+        for i in range(fx0, fx1 + 1):
+            empty = i < fx1 and occ[i] <= 8
+            if empty and run is None:
+                run = i
+            elif not empty and run is not None:
+                if gap is None or i - run > gap[1] - gap[0]:
+                    gap = (run, i)
+                run = None
+        if gap:
+            break
     feet = [(fx0, gap[0]), (gap[1], fx1)] if gap else [(fx0, fx1)]
     soles = []
     for a, b in feet:
@@ -72,6 +77,12 @@ def floor_of(cut):
     cy = (lo + hi) / 2 - 0.02 * fig
     sh = 0.045 * fig + 0.6 * (lo - hi)
     sw = min(w_, max(0.3 * w_, 1.45 * (fx1 - fx0)))
+    if frac > 0.06:
+        # walking: feet in line, the back one raised. Keep the shadow as wide as a standing pose's, on the floor
+        # under the front foot (the user wanted these to look like the others, 2026-12-17)
+        cy = lo - 0.02 * fig - 0.25 * (lo - hi)
+        sh = 0.045 * fig + 0.3 * (lo - hi)
+        sw = max(sw, 0.85 * w_)
     return {"x": round((fx0 + fx1) / 2 / w_, 4), "y": round(cy / h_, 4), "w": round(sw / w_, 4), "h": round(sh / h_, 4)}
 
 
