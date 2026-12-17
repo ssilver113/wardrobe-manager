@@ -340,11 +340,11 @@ details.dd[open] > summary::after{transform:translateY(1px) rotate(-135deg)}
 .oview.book .ogrid .card .name{font:400 32px/1.1 var(--body);text-wrap:balance}
 /* the pieces as small boxes, pictures only (the name on hover); a tap opens the piece. The pinned coat last, marked + (decided 2026-12-17) */
 .oview.book .o-pieces{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
-.o-pieces > span{position:relative;display:block;flex:0 0 auto;width:70px;height:86px;padding:6px;overflow:hidden;box-shadow:inset 0 0 0 1px var(--line);transition:box-shadow .2s}
-.o-pieces > span:hover{box-shadow:inset 0 0 0 1px var(--ink)}
-.o-pieces > span img{display:block;width:100%;height:100%;max-width:none;object-fit:contain;mix-blend-mode:var(--blend)}
-.o-pieces > span .swatch{display:block;width:60%;height:auto;margin:16px auto 0}
-.o-pieces > span.coat::after{content:"+";position:absolute;top:4px;right:6px;font:400 12px/1 var(--display);color:var(--faint)}
+.o-pieces > *{position:relative;display:block;flex:0 0 auto;width:70px;height:86px;padding:6px;overflow:hidden;box-shadow:inset 0 0 0 1px var(--line);transition:box-shadow .2s}
+.o-pieces > *:hover{box-shadow:inset 0 0 0 1px var(--ink)}
+.o-pieces > * img{display:block;width:100%;height:100%;max-width:none;object-fit:contain;mix-blend-mode:var(--blend)}
+.o-pieces > * .swatch{display:block;width:60%;height:auto;margin:16px auto 0}
+.o-pieces > .coat::after{content:"+";position:absolute;top:4px;right:6px;font:400 12px/1 var(--display);color:var(--faint)}
 .oview.book .idtag{display:none}
 .oview.book .corner{top:40px;right:auto;left:0}
 .oview.book .badge.fav svg{width:21px;height:21px}
@@ -387,9 +387,11 @@ details.dd[open] > summary::after{transform:translateY(1px) rotate(-135deg)}
 .day .date{font:400 22px/1.1 var(--body)}
 .day .city{color:var(--muted)}
 .day .wxl{display:flex;gap:24px;margin-left:auto}
-.day .wxl span{display:flex;align-items:baseline;gap:7px;cursor:default}
+.day .wxl > span{display:flex;align-items:baseline;gap:7px;cursor:default;padding-bottom:5px;border-bottom:1px solid transparent}
 .day .wxl b{font:400 17px/1 var(--display);letter-spacing:.02em;font-variant-numeric:lining-nums tabular-nums}
-.day .wxl .now b,.day .wxl .now .caps{font-weight:500;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px}
+/* the current part of the day: one ink hairline under the label and the temperature together */
+.day .wxl > .now{border-bottom-color:var(--ink)}
+.day .wxl .now b{font-weight:500}
 .day .wxl .now .caps{color:var(--ink)}
 #v-today{margin-top:-28px}
 /* up to five picks in one sideways row: two across on a wide screen with the third peeking in; drag, swipe or the arrows.
@@ -422,15 +424,10 @@ details.dd[open] > summary::after{transform:translateY(1px) rotate(-135deg)}
 .cap .why{color:var(--muted);font-style:italic;font-size:16px}
 .cap .row{grid-column:2;margin-top:14px}
 .cap .num-inline{display:none}
-.pieces{grid-column:2;list-style:none;margin:14px 0 0;padding:0;counter-reset:p;columns:2;column-gap:28px}
-.pieces li{counter-increment:p;break-inside:avoid;display:flex;align-items:baseline;gap:10px;padding:3px 0;font-size:16px}
-.pieces li::before{content:counter(p);font:400 11px/1 var(--display);color:var(--faint);min-width:10px;font-variant-numeric:lining-nums}
-.pieces li.coat::before{content:"+"}
-.pieces button{all:unset;cursor:pointer;border-bottom:1px solid transparent;transition:border-color .2s}
-.pieces button:hover{border-bottom-color:var(--muted)}
-.pieces button:focus-visible{outline:1.5px solid var(--accent);outline-offset:2px}
+.cap .o-pieces{grid-column:2;display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.cap .o-pieces > button{border:0;background:none;cursor:pointer;color:inherit}
+.cap .o-pieces > button:focus-visible{outline:1.5px solid var(--accent);outline-offset:2px}
 .cap .no,.day .wxl .caps{color:var(--faint)}
-.swipe{display:none}
 .rest-h{display:flex;align-items:baseline;justify-content:space-between;gap:16px;padding:40px 0 14px}
 .rest-h a{display:inline-flex;align-items:center;gap:8px;text-decoration:none;color:var(--faint)}
 .rest-h a:hover{color:var(--ink)}
@@ -630,7 +627,7 @@ table.kv td:first-child{color:var(--faint);width:45%;font:500 11px/1.6 var(--dis
   .head-actions{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
   .head-actions .btn{min-height:34px;padding:0 12px;font-size:11px;letter-spacing:.12em;flex:0 0 auto}
   .head-actions .btn.primary{order:-1}
-  main{padding-top:18px}
+  main{padding:18px 0 28px}
   .filters{gap:10px 18px;margin-bottom:14px}
   .filters > .chips{flex:1 1 100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 calc(-1*var(--pad));padding:2px var(--pad)}
   .filters > .chips::-webkit-scrollbar{display:none}
@@ -652,7 +649,7 @@ table.kv td:first-child{color:var(--faint);width:45%;font:500 11px/1.6 var(--dis
   .oview.book .o-no{display:block;padding:0 0 6px}
   .oview.book .ogrid .card .name{font-size:22px}
   .oview.book .ogrid .card .meta > .o-pieces{display:flex;gap:6px;margin-top:10px}
-  .o-pieces > span{width:52px;height:64px;padding:4px}
+  .o-pieces > *{width:52px;height:64px;padding:4px}
   .oview.book .badge.fav svg{width:18px;height:18px}
   .oview.book .corner{top:22px}
   /* Today */
@@ -669,16 +666,12 @@ table.kv td:first-child{color:var(--faint);width:45%;font:500 11px/1.6 var(--dis
   .tnav{display:none}
   .look .plate .board{height:36vh}
   .look .idots{display:none}
-  .swipe{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:16px;font:500 11px/1.2 var(--display);letter-spacing:.16em;text-transform:uppercase}
-  .swipe .mute{display:inline-flex;align-items:center;gap:8px;color:var(--faint)}
   .cap{margin-top:12px;grid-template-columns:minmax(0,1fr);gap:4px}
   .cap > *{grid-column:1!important}
   .cap .no{display:none}
   .cap .num-inline{display:inline;font-style:normal}
   .cap h2{font-size:22px}
   .cap .row{flex-wrap:nowrap}
-  .pieces{columns:1}
-  .pieces li{padding:2px 0}
   .form,.colpick{grid-template-columns:1fr}
   .toast{bottom:calc(76px + env(safe-area-inset-bottom))}
   /* item and outfit pages: one column, the image first */
@@ -716,7 +709,6 @@ table.kv td:first-child{color:var(--faint);width:45%;font:500 11px/1.6 var(--dis
 @media (max-width:1200px){.grid.ogrid.rest{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}}
 .spread > .look.one{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:0 clamp(24px,4vw,64px);align-items:start}
 .spread > .look.one .cap{margin-top:28px}
-.spread > .look.one .pieces{columns:1}
 /* ---------- the item and outfit page ---------- */
 .sh-home{display:inline-flex;align-items:center;gap:8px;padding:2px 0;border:0;background:none;cursor:pointer;color:var(--muted);font:500 11px/1 var(--display);letter-spacing:.16em;text-transform:uppercase;justify-self:start}
 .sh-home:hover{color:var(--ink)}
@@ -795,7 +787,7 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;background:var(--ink)
   .more-menu .btn{width:100%;justify-content:flex-start}
   .head-row .head-actions{display:none}
   .grid.ogrid.rest{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .look .plate .board{width:48%}
+  .look .plate .board{width:48%;margin:0 auto}
   .spread > .look + .look{padding-left:10px}
   .spread > .look.one{display:flex}
   .pg-head h1{font-size:28px}
@@ -3655,25 +3647,24 @@ function todayPicks(){
   const score=o=>(isFav(o)?2:0)+(Number(o.rating)||0)/5+rv(o)-Math.abs(outfitWarmth(o)-want)*1.4-(arr(o.wears).some(d=>daysAgo(d)<7)?3:0);
   return {sea,t,list:pool.map(o=>[o,score(o)]).sort((a,b)=>b[1]-a[1]).map(x=>x[0])};
 }
-function todayWhy(o,t,k){
+function todayWhy(o,t){
   const w=outfitWarmth(o),occ=arr(o.occasions)[0]||"";
   const warm=t==null?"":w>=4?"warm enough for "+wxDeg(t):w>=3.2?"right for "+wxDeg(t)+" with a coat":"light: a good coat matters at "+wxDeg(t);
-  return [k?"Or":"The best fit for today",warm,occ].filter(Boolean).join(" · ");
+  return [warm,occ].filter(Boolean).join(" · ");
 }
 function renderToday(){
   const el=$("v-today");if(!el||!S.ready||!S.ready.outfits)return;
   const {sea,t,list}=todayPicks(),two=list.slice(0,TODAY_N),rest=list.slice(TODAY_N),parts=WX.parts,nt=two.length;
   const date=new Date().toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long"});
   const look=(o,k)=>{const its=arr(o.itemIds).map(itemById).filter(Boolean).sort((a,b)=>(SLOT[a.category]??9)-(SLOT[b.category]??9)),c=pinnedCoat(o);
-    const li=(i,cls)=>'<li'+(cls?' class="'+cls+'"':"")+'><button type="button" data-item="'+esc(i.id)+'">'+esc(i.name||"")+'</button></li>';
+    const box=(i,coat)=>'<button type="button"'+(coat?' class="coat"':"")+' data-item="'+esc(i.id)+'" title="'+esc((coat?"Outdoor: ":"")+(i.name||""))+'" aria-label="'+esc((coat?"Outdoor: ":"")+(i.name||"Piece"))+'">'+pic(i)+'</button>';
     return '<article class="look'+(two.length===1?" one":"")+'">'+
       '<button type="button" class="plate" data-outfit="'+esc(o.id)+'" aria-label="Open '+esc(o.name||"the outfit")+'">'+boardHtml(o)+'</button>'+
-      (nt>1?'<div class="swipe"><span>'+(k+1)+' / '+nt+'</span><span class="mute">'+(k<nt-1?"Swipe for "+look3(two[k+1]).toLowerCase()+" "+ARR_R:ARR_L+" Back to "+look3(two[0]).toLowerCase())+'</span></div>':"")+
       '<div class="cap"><span class="no caps s">'+look3(o)+'</span>'+
-        '<div><h2><button type="button" data-outfit="'+esc(o.id)+'">'+esc(o.name||"Outfit")+'</button></h2><div class="why"><span class="num-inline caps s">'+look3(o)+' · </span>'+esc(todayWhy(o,t,k))+'</div></div>'+
+        '<div><h2><button type="button" data-outfit="'+esc(o.id)+'">'+esc(o.name||"Outfit")+'</button></h2><div class="why"><span class="num-inline caps s">'+look3(o)+' · </span>'+esc(todayWhy(o,t))+'</div></div>'+
         '<div class="row"><button type="button" class="btn primary w" data-wear="'+esc(o.id)+'" title="Log a wear for today on the outfit, each of its pieces and its pinned coat">Wore it today</button>'+
           '<button type="button" class="btn" data-outfit="'+esc(o.id)+'" title="Open the outfit: images, review, coat, edit">Open look</button></div>'+
-        '<ol class="pieces">'+its.map(i=>li(i)).join("")+(c?li(c,"coat"):"")+'</ol></div></article>';};
+        '<div class="o-pieces">'+its.map(i=>box(i)).join("")+(c?box(c,true):"")+'</div></div></article>';};
   el.innerHTML='<section class="day"><span class="date">'+esc(date)+'</span>'+
       (WX_CITY?'<span class="city">'+esc(WX_CITY.split(",")[0])+(t!=null?" · "+esc(wxDeg(t))+" now":"")+'</span>':"")+
       (parts?'<span class="wxl" role="group" aria-label="Weather in '+esc(WX_CITY)+'">'+parts.map(p=>'<span class="'+(p.now?"now":"")+'" title="'+esc(p.tip)+'"><span class="caps s">'+esc(p.label)+'</span><b>'+esc(wxDeg(p.t))+'</b></span>').join("")+'</span>':"")+
@@ -3704,6 +3695,19 @@ document.addEventListener("scroll",e=>{if(e.target&&e.target.id==="t-spread")tod
     const eat=c=>{c.preventDefault();c.stopImmediatePropagation();};addEventListener("click",eat,{capture:true,once:true});setTimeout(()=>removeEventListener("click",eat,true),0);};
   document.addEventListener("pointerup",end);document.addEventListener("pointercancel",end);
   document.addEventListener("dragstart",e=>{if(e.target.closest&&e.target.closest("#t-spread"))e.preventDefault();});}
+/* a mouse wheel over the picks scrolls them sideways (eased); at either end the page scrolls on as usual.
+   Sideways trackpad swipes keep their native scroll. */
+{let sp=null,goal=0,raf=0;
+  /* at least a pixel a frame: smaller steps round away on high-density screens and the loop would never end */
+  const tick=()=>{const d=goal-sp.scrollLeft;if(Math.abs(d)<=2){sp.scrollLeft=goal;raf=0;return;}sp.scrollLeft+=Math.sign(d)*Math.max(1.5,Math.abs(d)*.22);raf=requestAnimationFrame(tick);};
+  document.addEventListener("wheel",e=>{const el=e.target.closest&&e.target.closest("#t-spread");if(!el||e.ctrlKey||Math.abs(e.deltaX)>=Math.abs(e.deltaY))return;
+    const max=el.scrollWidth-el.clientWidth;if(max<=4)return;
+    if(sp!==el||!raf){sp=el;goal=el.scrollLeft;}
+    const dy=e.deltaY*(e.deltaMode===1?40:e.deltaMode===2?el.clientWidth:1);
+    if((dy<0&&goal<=0)||(dy>0&&goal>=max-1))return;/* at the end: let the page scroll */
+    e.preventDefault();goal=Math.max(0,Math.min(max,goal+dy));
+    if(matchMedia("(prefers-reduced-motion: reduce)").matches){el.scrollLeft=goal;return;}
+    if(!raf)raf=requestAnimationFrame(tick);},{passive:false});}
 /* Wore it today from a list (Today): the same writes as the outfit page's button */
 async function wearOutfit(id){
   const o=S.outfits.find(x=>x.id===id);if(!o||OFF)return;const d=today();
