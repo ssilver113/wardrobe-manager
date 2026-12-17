@@ -278,10 +278,18 @@ details.dd[open] > summary::after{transform:translateY(1px) rotate(-135deg)}
 .board.has-cut img{position:absolute;left:0;top:6%;width:100%;height:88%;object-fit:contain;object-position:50% 100%;filter:var(--lift)}
 .board[data-n] img{transition:opacity .22s var(--ease)}
 .board[data-n] img:not(.on){opacity:0}
-.ogrid .card img{-webkit-touch-callout:none}
-.idots{position:absolute;left:50%;bottom:4px;transform:translateX(-50%);display:flex;gap:5px;pointer-events:none}
-.idots i{width:5px;height:5px;border-radius:50%;background:var(--line-2);transition:background-color .22s}
-.idots i.on{background:var(--ink)}
+.ogrid .card img,.board[data-n] img{-webkit-touch-callout:none}
+.board[data-n]{-webkit-user-select:none;user-select:none}
+/* a held finger sliding across the picture (phone) swaps the images at once, no fade, so they keep up with the finger */
+.board[data-n].scrub img{transition:none}
+/* the image dots (filled discs, picked 2026-12-17): a full-width row centred without transform, so every dot lands on
+   whole pixels; each dot is a wider box (the hover target on a desktop) with the disc drawn in its middle */
+.idots{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:center;pointer-events:none}
+.idots i{display:grid;place-items:center;width:18px;height:20px}
+.idots i::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--line-2);transition:background-color .22s}
+.idots i.on::before{background:var(--ink)}
+.scrub .idots i::before{transition:none}
+@media (hover:hover) and (pointer:fine){.idots{pointer-events:auto}.idots i{cursor:pointer}}
 
 /* image gallery in item and outfit pages */
 .imgs{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
@@ -669,7 +677,8 @@ table.kv td:first-child{color:var(--faint);width:45%;font:500 11px/1.6 var(--dis
   .spread:has(> .look.one) > .look{padding-inline:0}
   .tnav{display:none}
   .look .plate .board{height:46vh}
-  .look .idots{display:none}
+  .idots i{width:15px;height:18px}
+  .idots i::before{width:7px;height:7px}
   .cap{margin-top:12px;grid-template-columns:minmax(0,1fr);gap:4px}
   .cap h2{font-size:22px}
   .cap .row{flex-wrap:nowrap}
@@ -2131,9 +2140,10 @@ document.addEventListener("load",e=>{const t=e.target;if(t.tagName!=="IMG")retur
 function imgSet(o){const c=showImg(o);if(!c)return [];const cut=isCut(c);
   return [c].concat(outfitImages(o).filter(x=>x.id!==c.id&&(cut?isCut(x):x.kind==="photo"||x.kind==="render")&&(!OFF||blob(x.id)))).slice(0,4);}
 const KIND={photo:"Photo",render:"Render",cutout:"Cut-out",crop:"Crop"};
-function boardHtml(o,big){
+/* one: the cover image only, no dots (Today's "Also right for" pictures, the user's choice 2026-12-17) */
+function boardHtml(o,big,one){
   const ci=showImg(o),r=ci&&ci.id;
-  if(r&&!big){const set=imgSet(o),n=set.length,many=n>1?' data-n="'+n+'"':"",
+  if(r&&!big){const set=one?[ci]:imgSet(o),n=set.length,many=n>1?' data-n="'+n+'"':"",
       imgs=set.map((x,k)=>'<img'+(n>1?' class="'+(k?"":"on")+'"':"")+flAttr(x)+' src="'+blob(x.id)+'" alt="'+(k?"":esc(o.name||"Outfit")+" on you")+'" loading="lazy">').join(""),
       dots=n>1?'<span class="idots" aria-hidden="true">'+set.map((x,k)=>'<i'+(k?"":' class="on"')+'></i>').join("")+'</span>':"";
     return isCut(ci)?'<div class="board has-cut"'+many+'>'+imgs+dots+'</div>':'<div class="board has-render"'+many+'><div class="cell">'+imgs+'</div>'+dots+'</div>';}
@@ -2199,7 +2209,7 @@ function renderOutfits(){
 /* an outfit in a list: its plate, then the caption. The pieces only show in the Lookbook; the look number only on the outfit's own page */
 const look3=o=>"Look "+String(numOf(o)).padStart(3,"0");
 function outfitCard(o,cur,compact){
-  if(compact)return '<button type="button" class="card" data-outfit="'+esc(o.id)+'" title="'+esc(o.name||"Outfit")+'" aria-label="'+esc(o.name||"Outfit")+'">'+boardHtml(o)+'</button>';const st=otabOf(o),its=arr(o.itemIds).map(itemById).filter(Boolean).sort((a,b)=>(SLOT[a.category]??9)-(SLOT[b.category]??9)),c=pinnedCoat(o);
+  if(compact)return '<button type="button" class="card" data-outfit="'+esc(o.id)+'" title="'+esc(o.name||"Outfit")+'" aria-label="'+esc(o.name||"Outfit")+'">'+boardHtml(o,false,true)+'</button>';const st=otabOf(o),its=arr(o.itemIds).map(itemById).filter(Boolean).sort((a,b)=>(SLOT[a.category]??9)-(SLOT[b.category]??9)),c=pinnedCoat(o);
   return '<button type="button" class="card" data-outfit="'+esc(o.id)+'"'+(cur?' aria-current="true"':"")+'>'+corner(o,OBADGE[st])+boardHtml(o)+
     '<div class="meta"><span class="name">'+esc(o.name||"Outfit")+'</span><span class="tagline">'+(arr(o.occasions).map(x=>'<span class="tg">'+ic(x)+esc(x)+'</span>').join(" · ")||"no occasion")+'</span>'+
     (Number(o.rating)>0?'<span class="count">'+stars(o.rating)+'</span>':"")+
@@ -2247,21 +2257,41 @@ function pickOutfit(id){
   else card.scrollIntoView({block:"nearest",behavior:"smooth"});
 }
 function stepOutfit(d){const k=S.olist.indexOf(S.osel);if(k>=0)pickOutfit(S.olist[k+d]);}
-/* cards with more than one image: hover (mouse) shows the next one, then steps every 1.2 s; on a touch screen, press and
-   hold shows the next one until you let go (that tap doesn't open the outfit) */
-(()=>{const g=$("outfit-grid");let tm=null,cur=null,held=false,hold=null;
+/* outfit pictures with more than one image (the Outfits page and Today's top looks; decided 2026-12-17).
+   Mouse: hovering the picture shows the next image, then steps every 1.2 s; hovering a dot shows that image and stays.
+   Touch: a tap opens the outfit. Press and hold shows the next image, then the held finger is a hidden slider: every
+   SCRUB px right goes one image on, left one back (down to the first), the images swapping at once. The page doesn't
+   scroll meanwhile (a quick swipe still scrolls, Today's row included); letting go shows the cover and opens nothing. */
+(()=>{const SCRUB=32,HOLD=300,SLOP=8;let tm=null,cur=null,t=null,eat=0;
   const show=(b,k)=>{const im=[...b.querySelectorAll("img")],d=[...b.querySelectorAll(".idots i")];if(!im.length)return;k=k%im.length;
     im.forEach((x,j)=>x.classList.toggle("on",j===k));d.forEach((x,j)=>x.classList.toggle("on",j===k));b.dataset.k=k;if(b.classList.contains("has-cut"))placeFloor(b);};
+  const run=b=>{clearInterval(tm);tm=setInterval(()=>show(b,(Number(b.dataset.k)||0)+1),1200);};
   const stop=()=>{clearInterval(tm);tm=null;if(cur)show(cur,0);cur=null;};
-  g.addEventListener("pointerover",e=>{if(e.pointerType!=="mouse")return;const b=e.target.closest(".board[data-n]");if(!b||b===cur)return;stop();cur=b;
-    show(b,1);tm=setInterval(()=>show(b,(Number(b.dataset.k)||0)+1),1200);});
-  g.addEventListener("pointerout",e=>{if(!cur||e.pointerType!=="mouse")return;if(e.relatedTarget&&cur.contains(e.relatedTarget))return;stop();});
-  g.addEventListener("touchstart",e=>{const b=e.target.closest(".board[data-n]");held=false;clearTimeout(hold);if(!b)return;
-    hold=setTimeout(()=>{held=true;cur=b;show(b,1);},320);},{passive:true});
-  const up=()=>{clearTimeout(hold);if(held&&cur){show(cur,0);cur=null;}};
-  g.addEventListener("touchend",up);g.addEventListener("touchcancel",up);g.addEventListener("touchmove",()=>clearTimeout(hold),{passive:true});
-  g.addEventListener("click",e=>{if(held){held=false;e.preventDefault();e.stopImmediatePropagation();}},true);
-  g.addEventListener("contextmenu",e=>{if(e.target.closest(".board[data-n]"))e.preventDefault();});
+  const boardOf=e=>e.target.closest&&e.target.closest(".board[data-n]");
+  const end=()=>{if(!t)return;clearTimeout(t.hold);if(t.on){t.b.classList.remove("scrub");show(t.b,0);eat=Date.now()+700;}t=null;};
+  [$("outfit-grid"),$("v-today")].forEach(g=>{if(!g)return;
+    g.addEventListener("pointerover",e=>{if(e.pointerType!=="mouse")return;const b=boardOf(e);if(!b)return;
+      const dot=e.target.closest(".idots i");
+      if(b!==cur){stop();cur=b;show(b,1);run(b);}
+      if(dot){clearInterval(tm);tm=null;show(b,[...dot.parentNode.children].indexOf(dot));}
+      else if(!tm)run(b);});
+    g.addEventListener("pointerout",e=>{if(!cur||e.pointerType!=="mouse")return;if(e.relatedTarget&&cur.contains(e.relatedTarget))return;stop();});
+    g.addEventListener("touchstart",e=>{if(t&&e.touches.length>1)return;end();eat=0;const b=boardOf(e);if(!b||e.touches.length>1)return;const p=e.touches[0],s={b,id:p.identifier,x:p.clientX,y:p.clientY,lx:p.clientX,on:false,k:1};
+      s.hold=setTimeout(()=>{s.on=true;s.x0=s.lx;b.classList.add("scrub");show(b,1);},HOLD);t=s;},{passive:true});
+    /* only the finger that started it counts: a second finger mid-slide changes nothing */
+    const mine=l=>t&&[...l].find(x=>x.identifier===t.id);
+    g.addEventListener("touchmove",e=>{const p=mine(e.touches);if(!p)return;t.lx=p.clientX;
+      if(!t.on){if(Math.hypot(p.clientX-t.x,p.clientY-t.y)>SLOP){clearTimeout(t.hold);t=null;}return;}
+      if(e.cancelable)e.preventDefault();
+      /* one SCRUB-wide band per image, the held one centred on where the hold began. Past either end the anchor moves
+         with the finger (to the band's outer edge), so turning back steps back after one SCRUB, never two */
+      const n=t.b.querySelectorAll("img").length,d=p.clientX-t.x0;let k=1+Math.floor((d+SCRUB/2)/SCRUB);
+      if(k>n-1){k=n-1;t.x0=p.clientX-((n-1)*SCRUB-SCRUB/2-1);}else if(k<0){k=0;t.x0=p.clientX+1.5*SCRUB;}
+      if(k!==t.k){t.k=k;show(t.b,k);}},{passive:false});
+    const lift=e=>{if(mine(e.changedTouches))end();};
+    g.addEventListener("touchend",lift);g.addEventListener("touchcancel",lift);
+    g.addEventListener("click",e=>{if(Date.now()<eat){eat=0;e.preventDefault();e.stopImmediatePropagation();}},true);
+    g.addEventListener("contextmenu",e=>{if(boardOf(e))e.preventDefault();});});
 })();
 /* the Lookbook / Grid switch: in the filter row after Sort, on a phone at the end of the search line (see .vtog CSS) */
 const OV_PHONE=matchMedia("(max-width:720px)");
