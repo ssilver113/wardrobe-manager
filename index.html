@@ -214,8 +214,7 @@ details.dd[open] > summary::after{transform:translateY(1px) rotate(-135deg)}
 .cdots{display:inline-flex;gap:3px;align-items:center;flex:0 0 auto}
 .cdots:empty{display:none}
 .cdots i{width:8px;height:8px;border-radius:50%;box-shadow:inset 0 0 0 1px var(--line-2)}
-/* the catalogue number, top-left of the cell; status and favourite top-right, as words */
-.idtag{position:absolute;top:12px;left:14px;z-index:1;font:400 11px/1 var(--display);letter-spacing:.12em;font-variant-numeric:lining-nums tabular-nums;color:var(--faint);pointer-events:none}
+/* status and favourite top-right of the cell, as words. Ids (#012, Look 012) show only on an item's or outfit's own page */
 .tagline{font:500 11px/1.25 var(--display);letter-spacing:.16em;text-transform:uppercase;color:var(--faint)}
 .badge{position:absolute;top:12px;right:14px;z-index:1;font:500 11px/1 var(--display);letter-spacing:.16em;text-transform:uppercase;pointer-events:none;color:var(--accent)}
 .badge.draft,.badge.wait{color:var(--warn)}
@@ -325,18 +324,16 @@ details.dd[open] > summary::after{transform:translateY(1px) rotate(-135deg)}
 .pv-bar{justify-content:space-between;gap:8px}
 
 /* Outfits, Grid: the catalogue page with plates. Lookbook (.oview.book): one look per row, the plate large on the left,
-   its pieces captioned beside it with the look number in its own margin column */
+   its name and pieces beside it */
 .grid.ogrid{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
 .ogrid .card .board{aspect-ratio:3/4}
 .ogrid .card .meta{padding:12px 0 0}
-.o-no,.o-pieces{display:none}
+.o-pieces{display:none}
 .oview.book .ogrid{grid-template-columns:minmax(0,1fr);border:0}
 .oview.book .ogrid .card{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:0 clamp(24px,4vw,64px);border:0;border-bottom:1px solid var(--line);padding:36px 0;overflow:visible}
 .oview.book .ogrid .card:hover{background:none}
 .oview.book .ogrid .card .board{aspect-ratio:auto;height:min(70vh,760px)}
-.oview.book .ogrid .card .meta{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 24px;align-content:start;padding:28px 0 0}
-.oview.book .ogrid .card .meta > *{grid-column:2}
-.oview.book .o-no{display:block;grid-column:1!important;grid-row:1/4;padding-top:10px;font:400 11px/1 var(--display);letter-spacing:.16em;text-transform:uppercase;color:var(--faint);font-variant-numeric:lining-nums}
+.oview.book .ogrid .card .meta{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;align-content:start;padding:28px 0 0}
 .oview.book .ogrid .card .name{font:400 32px/1.1 var(--body);text-wrap:balance}
 /* the pieces as small boxes, pictures only (the name on hover); a tap opens the piece. The pinned coat last, marked + (decided 2026-12-17) */
 .oview.book .o-pieces{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
@@ -345,7 +342,6 @@ details.dd[open] > summary::after{transform:translateY(1px) rotate(-135deg)}
 .o-pieces > * img{display:block;width:100%;height:100%;max-width:none;object-fit:contain;mix-blend-mode:var(--blend)}
 .o-pieces > * .swatch{display:block;width:60%;height:auto;margin:16px auto 0}
 .o-pieces > .coat::after{content:"+";position:absolute;top:4px;right:6px;font:400 12px/1 var(--display);color:var(--faint)}
-.oview.book .idtag{display:none}
 .oview.book .corner{top:40px;right:auto;left:0}
 .oview.book .badge.fav svg{width:21px;height:21px}
 .vtog{display:inline-flex;gap:18px}
@@ -415,17 +411,16 @@ details.dd[open] > summary::after{transform:translateY(1px) rotate(-135deg)}
 /* a flat-lay (no render) keeps its own shape, centred, at the same height */
 .look .plate .board:not(.has-cut):not(.has-render),.oview.book .ogrid .card .board:not(.has-cut):not(.has-render){aspect-ratio:3/4;width:auto;max-width:100%;margin:0 auto}
 .look.one{grid-column:1/-1}
-.cap{margin-top:16px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 22px;align-items:start}
-.cap .no{grid-row:1/3;padding-top:9px}
+.cap{margin-top:16px;display:grid;grid-template-columns:minmax(0,1fr);gap:4px;align-items:start}
 .cap h2{margin:0;font:400 28px/1.12 var(--body);text-wrap:balance}
 .cap h2 button{all:unset;cursor:pointer}
 .cap h2 button:hover{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px}
 .cap h2 button:focus-visible{outline:1.5px solid var(--accent);outline-offset:3px}
-.cap .row{grid-column:2;margin-top:14px}
-.cap .o-pieces{grid-column:2;display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.cap .row{margin-top:14px}
+.cap .o-pieces{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
 .cap .o-pieces > button{border:0;background:none;cursor:pointer;color:inherit}
 .cap .o-pieces > button:focus-visible{outline:1.5px solid var(--accent);outline-offset:2px}
-.cap .no,.day .wxl .caps{color:var(--faint)}
+.day .wxl .caps{color:var(--faint)}
 .rest-h{display:flex;align-items:baseline;justify-content:space-between;gap:16px;padding:40px 0 14px}
 .rest-h a{display:inline-flex;align-items:center;gap:8px;text-decoration:none;color:var(--faint)}
 .rest-h a:hover{color:var(--ink)}
@@ -635,7 +630,6 @@ table.kv td:first-child{color:var(--faint);width:45%;font:500 11px/1.6 var(--dis
   .dd-panel{position:fixed;left:12px;right:12px;top:auto;bottom:calc(72px + env(safe-area-inset-bottom));max-width:none;width:auto;max-height:55vh;overflow:auto}
   .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .card{padding:26px 10px 10px}
-  .idtag{top:10px;left:10px}
   .corner{top:8px;right:10px}
   .grid.ogrid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .oview.book .ogrid{grid-template-columns:minmax(0,1fr)}
@@ -644,7 +638,6 @@ table.kv td:first-child{color:var(--faint);width:45%;font:500 11px/1.6 var(--dis
   .oview.book .ogrid .card .meta{display:block;padding-top:6px}
   .oview.book .ogrid .card .meta > span{display:block}
   .oview.book .ogrid .card .meta .tagline{margin-top:4px}
-  .oview.book .o-no{display:block;padding:0 0 6px}
   .oview.book .ogrid .card .name{font-size:22px}
   .oview.book .ogrid .card .meta > .o-pieces{display:flex;gap:6px;margin-top:10px}
   .o-pieces > *{width:52px;height:64px;padding:4px}
@@ -657,16 +650,15 @@ table.kv td:first-child{color:var(--faint);width:45%;font:500 11px/1.6 var(--dis
   .day .city{font-size:15px}
   .day .wxl{margin-left:0;width:100%;justify-content:space-between;margin-top:6px}
   .day .wxl b{font-size:17px}
-  .spread,.spread:not(:has(> .look:nth-child(3))){grid-auto-columns:86%;margin:0 calc(-1*var(--pad))}
-  .spread > .look{padding:16px 14px 22px var(--pad)}
-  .spread > .look:last-child:not(:first-child){padding-right:var(--pad)}
-  .spread:has(> .look.one){grid-auto-columns:100%}
+  /* each look 86vw wide with 7vw of row on either side, so at rest the look sits centred and its neighbours peek in */
+  .spread,.spread:not(:has(> .look:nth-child(3))){grid-auto-columns:86vw;margin:0 calc(-1*var(--pad));padding:0 7vw}
+  .spread > .look{padding:16px 8px 22px}
+  .spread:has(> .look.one){grid-auto-columns:100%;padding:0 var(--pad)}
+  .spread:has(> .look.one) > .look{padding-inline:0}
   .tnav{display:none}
-  .look .plate .board{height:36vh}
+  .look .plate .board{height:46vh}
   .look .idots{display:none}
   .cap{margin-top:12px;grid-template-columns:minmax(0,1fr);gap:4px}
-  .cap > *{grid-column:1!important}
-  .cap .no{display:none}
   .cap h2{font-size:22px}
   .cap .row{flex-wrap:nowrap}
   .form,.colpick{grid-template-columns:1fr}
@@ -695,7 +687,7 @@ table.kv td:first-child{color:var(--faint);width:45%;font:500 11px/1.6 var(--dis
 /* ---------- closet: sections, and number + colours under the picture ---------- */
 #closet-grid > .grid + .ghead{padding-top:36px}
 .ghead{display:flex;align-items:baseline;gap:12px;padding:0 0 12px}
-.card .meta > .t{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.card .meta > .t{display:flex;justify-content:flex-end;align-items:center;gap:8px}
 .num{font:400 11px/1 var(--display);letter-spacing:.12em;color:var(--faint);font-variant-numeric:lining-nums tabular-nums}
 .shop .card{padding-top:14px}
 #f-cat .chip .n{margin-left:6px;color:var(--faint);font-variant-numeric:lining-nums tabular-nums}
@@ -777,6 +769,7 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;background:var(--ink)
 @media (max-width:720px){
   .head-top{flex-wrap:nowrap;gap:12px}
   .head-top > .summary{display:none}
+  .head-top > .head-actions{overflow:visible}
   .more{display:block;position:relative}
   .more-btn{display:inline-flex}
   .more-menu{display:none;position:absolute;right:0;top:calc(100% + 6px);z-index:25;flex-direction:column;gap:6px;padding:10px;min-width:210px;background:var(--bg);box-shadow:0 0 0 1px var(--line-2),var(--shadow)}
@@ -784,8 +777,7 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;background:var(--ink)
   .more-menu .btn{width:100%;justify-content:flex-start}
   .head-row .head-actions{display:none}
   .grid.ogrid.rest{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .look .plate .board{width:48%;margin:0 auto}
-  .spread > .look + .look{padding-left:10px}
+  .look .plate .board{width:64%;margin:0 auto}
   .spread > .look.one{display:flex}
   .pg-head h1{font-size:28px}
   /* phone: the picture, then the title and its actions, the gallery after the details */
@@ -1239,7 +1231,7 @@ const money=n=>{n=Number(n);return n>0?(Math.round(n*100)/100)+" "+CUR:"";};
 function worthHtml(w){const s=Math.round(Number(w&&w.score));if(!(s>=1&&s<=10))return "";return '<span class="worth '+(s>=7?"hi":s>=5?"mid":"lo")+'" title="Worth buying? '+esc(w.text||"")+'">'+s+'/10</span>';}
 function wishCard(i){
   const n=potOf(i).length,shop=shopOf(i),meta=[money(i.listPrice),n?n+" outfit"+(n>1?"s":""):""].filter(Boolean),g=gapById(i.gapId);
-  return '<button type="button" class="card" data-item="'+esc(i.id)+'"><div class="ph">'+(i.wishReq?'<span class="badge wait" title="'+esc(WREQ[i.wishReq]||"")+'">Waiting</span>':"")+idTag(i)+pic(i)+'</div>'+
+  return '<button type="button" class="card" data-item="'+esc(i.id)+'"><div class="ph">'+(i.wishReq?'<span class="badge wait" title="'+esc(WREQ[i.wishReq]||"")+'">Waiting</span>':"")+pic(i)+'</div>'+
     '<div class="meta"><span class="name">'+esc(i.name||"Untitled")+'</span><span class="sub">'+cdots(i)+'<span>'+esc(shop?(shop.store||storeOf(shop.url)):i.subcategory||i.category||"")+'</span></span>'+
     (gapLive(g)?'<span class="c-gap" title="The gap it would fix: '+esc(g.name)+'">For: '+esc(g.name)+'</span>':"")+
     ((meta.length||i.worth)?'<span class="c-meta">'+esc(meta.join(" · "))+(meta.length&&worthHtml(i.worth)?" · ":"")+worthHtml(i.worth)+'</span>':"")+'</div></button>';}
@@ -1344,7 +1336,6 @@ function idLabel(x){const n=numOf(x);return n?(Array.isArray(x&&x.itemIds)?"Look
 function nextNum(list){return list.reduce((m,x)=>Math.max(m,numOf(x)),0)+1;}
 /* a search of just a number ("12", "012", "#12") means that id */
 function numQuery(q){const m=/^#?0*(\d+)$/.exec(String(q||"").trim());return m?Number(m[1]):null;}
-const idTag=x=>{const n=numOf(x);if(!n)return "";const l=Array.isArray(x&&x.itemIds)?"Look "+String(n).padStart(3,"0"):String(n).padStart(3,"0");return '<span class="idtag">'+l+'</span>';};
 
 /* ---------- header ---------- */
 function renderStats(){
@@ -1500,7 +1491,7 @@ function renderCloset(){
     const st=i.status||"active";
     const badge=st==="draft"?'<span class="badge draft">Review</span>':st==="wishlist"?'<span class="badge wish">Wishlist</span>':st==="retired"?'<span class="badge retired">Retired</span>':(i.suggest&&i.suggest.type==="retire")?'<span class="badge draft">Retire?</span>':"";
     const sub=i.subcategory||i.category||"";
-    return '<button type="button" class="card" data-item="'+esc(i.id)+'" title="'+esc(sub)+'"><div class="ph">'+corner(i,badge)+pic(i)+'</div><div class="meta"><span class="t"><span class="num">'+String(numOf(i)||"").padStart(3,"0")+'</span>'+cdots(i)+'</span><span class="name">'+esc(i.name||"Untitled")+'</span></div></button>';};
+    return '<button type="button" class="card" data-item="'+esc(i.id)+'" title="'+esc(sub)+'"><div class="ph">'+corner(i,badge)+pic(i)+'</div><div class="meta"><span class="t">'+cdots(i)+'</span><span class="name">'+esc(i.name||"Untitled")+'</span></div></button>';};
   const CATW={outerwear:"Outdoor",layer:"Layers",top:"Tops",bottom:"Bottoms",shoes:"Shoes",accessory:"Accessories",sport:"Sport"};
   const groups=[];list.forEach(i=>{const k=i.category||"other",g=groups[groups.length-1];if(g&&g.k===k)g.l.push(i);else groups.push({k,l:[i]});});
   $("closet-grid").innerHTML=S.filters.cat==="all"&&numQuery(S.filters.q)==null&&groups.length>1?
@@ -2194,12 +2185,12 @@ function renderOutfits(){
     ost==="draft"?"Nothing waiting for review.":ost==="potential"?"No potential outfits yet. Open a wishlist item on the Shopping page and press Style it: Claude builds outfits with it from your closet.":ost==="retired"?"No retired outfits.":"No outfits.");
   renderStage();renderToday();
 }
-/* an outfit in a list: its plate, then the caption. The look number and the pieces only show in the Lookbook */
+/* an outfit in a list: its plate, then the caption. The pieces only show in the Lookbook; the look number only on the outfit's own page */
 const look3=o=>"Look "+String(numOf(o)).padStart(3,"0");
 function outfitCard(o,cur,compact){
-  if(compact)return '<button type="button" class="card" data-outfit="'+esc(o.id)+'" title="'+esc(look3(o)+" · "+(o.name||"Outfit"))+'" aria-label="'+esc(o.name||"Outfit")+'">'+boardHtml(o)+'</button>';const st=otabOf(o),its=arr(o.itemIds).map(itemById).filter(Boolean).sort((a,b)=>(SLOT[a.category]??9)-(SLOT[b.category]??9)),c=pinnedCoat(o);
-  return '<button type="button" class="card" data-outfit="'+esc(o.id)+'"'+(cur?' aria-current="true"':"")+'>'+corner(o,OBADGE[st])+idTag(o)+boardHtml(o)+
-    '<div class="meta"><span class="o-no">'+look3(o)+'</span><span class="name">'+esc(o.name||"Outfit")+'</span><span class="tagline">'+(arr(o.occasions).map(x=>'<span class="tg">'+ic(x)+esc(x)+'</span>').join(" · ")||"no occasion")+'</span>'+
+  if(compact)return '<button type="button" class="card" data-outfit="'+esc(o.id)+'" title="'+esc(o.name||"Outfit")+'" aria-label="'+esc(o.name||"Outfit")+'">'+boardHtml(o)+'</button>';const st=otabOf(o),its=arr(o.itemIds).map(itemById).filter(Boolean).sort((a,b)=>(SLOT[a.category]??9)-(SLOT[b.category]??9)),c=pinnedCoat(o);
+  return '<button type="button" class="card" data-outfit="'+esc(o.id)+'"'+(cur?' aria-current="true"':"")+'>'+corner(o,OBADGE[st])+boardHtml(o)+
+    '<div class="meta"><span class="name">'+esc(o.name||"Outfit")+'</span><span class="tagline">'+(arr(o.occasions).map(x=>'<span class="tg">'+ic(x)+esc(x)+'</span>').join(" · ")||"no occasion")+'</span>'+
     (Number(o.rating)>0?'<span class="count">'+stars(o.rating)+'</span>':"")+
     '<span class="o-pieces">'+its.map(i=>'<span data-item="'+esc(i.id)+'" title="'+esc(i.name||"")+'">'+pic(i)+'</span>').join("")+(c?'<span class="coat" data-item="'+esc(c.id)+'" title="Outdoor: '+esc(c.name||"")+'">'+pic(c)+'</span>':"")+'</span></div></button>';}
 /* ---------- Outfits Preview: the picked outfit large on a stage beside the list (phone: above a sideways strip).
@@ -3076,12 +3067,12 @@ function outdoorCover(){
    The coats themselves are in the Closet under the Outdoor filter. */
 function renderCover(){
   const rows=outdoorCover().filter(r=>r.season!=="summer"&&(!(r.casual.length+r.smart.length)||r.bare.length)),
-    th=c=>'<button type="button" class="t" data-item="'+esc(c.id)+'" title="'+esc(idLabel(c)+" "+(c.name||""))+'">'+pic(c)+'</button>';
+    th=c=>'<button type="button" class="t" data-item="'+esc(c.id)+'" title="'+esc(c.name||"")+'">'+pic(c)+'</button>';
   $("cover-panel").hidden=!rows.length;
   $("outdoor-cover").innerHTML=rows.map(r=>{const cs=r.casual.concat(r.smart),n=r.bare.length;
     return '<div class="gap cover"><div class="h"><b>'+esc(cap(r.season))+'</b><span class="small muted">'+(cs.length?r.smart.length+" smart · "+r.casual.length+" casual":"no coats")+'</span></div>'+
       '<span class="small">'+(!cs.length?"No coat or jacket in rotation for "+r.season+".":n+" "+r.season+" outfit"+(n>1?"s":"")+" with no coat that suits "+(n>1?"them":"it")+":")+'</span>'+
-      (n?'<div class="mini">'+r.bare.map(o=>'<button type="button" class="t" data-outfit="'+esc(o.id)+'" title="'+esc(idLabel(o)+" "+(o.name||"Outfit")+" · "+(FORM[o.formality]||""))+'">'+boardThumb(o)+'</button>').join("")+'</div>':"")+
+      (n?'<div class="mini">'+r.bare.map(o=>'<button type="button" class="t" data-outfit="'+esc(o.id)+'" title="'+esc((o.name||"Outfit")+" · "+(FORM[o.formality]||""))+'">'+boardThumb(o)+'</button>').join("")+'</div>':"")+
       (n&&cs.length?'<span class="small muted">Your '+r.season+' coats:</span><div class="mini">'+cs.map(th).join("")+'</div>':"")+'</div>';}).join("");
 }
 $("outdoor-cover").addEventListener("click",e=>{const it=e.target.closest("[data-item]");if(it){openItem(it.dataset.item,navFrom(it,"item"));return;}
@@ -3101,11 +3092,11 @@ function renderGaps(){
     const links=arr(g.links).filter(l=>l&&urlOk(l.url)).map(l=>'<a href="'+esc(l.url)+'" target="_blank" rel="noopener noreferrer">'+esc(l.label||"Link")+(l.price?" · "+esc(l.price):"")+'</a>').join("");
     return '<div class="gap p'+pri(g)+'"'+(live?"":' style="opacity:.6"')+'><div class="h"><b>'+esc(g.name)+'</b><span class="small muted">'+(n?n+" new outfit"+(n>1?"s":"")+" · ":"")+(g.budget?"≤ "+esc(g.budget)+" "+esc(CUR)+" · ":"")+esc(GST[st]||st)+'</span></div>'+
       (g.why?'<span class="small">'+esc(g.why)+'</span>':"")+
-      (rpl&&live?'<span class="small muted">Replaces '+esc((idLabel(rpl)+" "+(rpl.name||"")).trim())+(rplN?": Bought it on a wishlist item for this gap swaps it into the "+rplN+" outfit"+(rplN>1?"s":"")+" it left.":".")+'</span>':"")+(links?'<div class="links">'+links+'</div>':"")+
-      (cs.length?'<span class="small wl">On the wishlist: '+cs.map(i=>'<button type="button" class="lk" data-item="'+esc(i.id)+'" title="Open it">'+esc((idLabel(i)+" "+(i.name||"Untitled")).trim())+'</button>').join(", ")+'</span>':"")+
-      (bought?'<div class="row" style="gap:10px"><div class="mini"><button type="button" class="t" data-item="'+esc(bought.id)+'" title="'+esc(bought.name)+'">'+pic(bought)+'</button></div><span class="small muted">Bought: '+esc(idLabel(bought)+" "+(bought.name||""))+'</span></div>':"")+
+      (rpl&&live?'<span class="small muted">Replaces '+esc(rpl.name||"a retired piece")+(rplN?": Bought it on a wishlist item for this gap swaps it into the "+rplN+" outfit"+(rplN>1?"s":"")+" it left.":".")+'</span>':"")+(links?'<div class="links">'+links+'</div>':"")+
+      (cs.length?'<span class="small wl">On the wishlist: '+cs.map(i=>'<button type="button" class="lk" data-item="'+esc(i.id)+'" title="Open it">'+esc(i.name||"Untitled")+'</button>').join(", ")+'</span>':"")+
+      (bought?'<div class="row" style="gap:10px"><div class="mini"><button type="button" class="t" data-item="'+esc(bought.id)+'" title="'+esc(bought.name)+'">'+pic(bought)+'</button></div><span class="small muted">Bought: '+esc(bought.name||"")+'</span></div>':"")+
       (pl.length?'<details><summary class="small">The plan: '+pl.length+' outfit'+(pl.length>1?"s":"")+' it completes</summary><div class="plan">'+
-        pl.map(p=>'<div class="plan-row"><div class="mini">'+p.itemIds.map(itemById).sort(bySlot).map(i=>'<button type="button" class="t" data-item="'+esc(i.id)+'" title="'+esc(idLabel(i)+" "+i.name)+'">'+pic(i)+'</button>').join("")+
+        pl.map(p=>'<div class="plan-row"><div class="mini">'+p.itemIds.map(itemById).sort(bySlot).map(i=>'<button type="button" class="t" data-item="'+esc(i.id)+'" title="'+esc(i.name||"")+'">'+pic(i)+'</button>').join("")+
           '<span class="plus" title="Plus the missing piece: '+esc(g.name)+'" aria-label="plus the missing piece">+</span></div>'+(p.note?'<span class="small pnote">'+esc(p.note)+'</span>':"")+'</div>').join("")+
         (g.plan&&g.plan.at?'<span class="small muted">Worked out '+esc(localIso(new Date(g.plan.at)).slice(0,10))+'.</span>':"")+'</div></details>':"")+
       (live&&g.findReq?'<div class="sugg"><span class="small">⏳ '+esc(FREQ)+(g.findReq.note?' Your note: “'+esc(g.findReq.note)+'”':"")+'</span><div class="row w"><button class="btn small" type="button" data-gfindx="'+gid+'" title="Claude won&#39;t look for options for this gap">Cancel the request</button></div></div>':"")+
@@ -3113,7 +3104,7 @@ function renderGaps(){
       (g.suggestCover&&st==="open"?'<div class="sugg"><span class="small"><b>You may already have this:</b> '+esc(g.suggestCover.why||"")+'</span><div class="mini">'+arr(g.suggestCover.itemIds).map(itemById).filter(Boolean).map(i=>'<span class="t" title="'+esc(i.name)+'">'+pic(i)+'</span>').join("")+'</div><div class="row w"><button class="btn small" data-gap="'+esc(g.id)+'" data-st="covered" type="button" title="A piece you own already does this job: close the gap">Yes, close it</button><button class="btn small" data-gap="'+esc(g.id)+'" data-st="open" data-clear="1" type="button" title="Keep the gap open and drop this suggestion">No, still need it</button></div></div>':"")+
       '<div class="row w">'+(st==="suggested"?'<button class="btn small" data-gap="'+esc(g.id)+'" data-st="open" type="button" title="Accept Claude&#39;s suggestion into your shopping gaps">Add to gaps</button><button class="btn small" data-gap="'+esc(g.id)+'" data-st="dropped" type="button" title="Throw this suggestion away">Dismiss</button>':st==="open"?(g.findReq?"":'<button class="btn small primary" data-gfind="'+gid+'" type="button" title="Ask Claude to search shops for 3-4 real pieces that fit this gap. They show up here with a photo, price and link; add the ones you like to your wishlist.">'+(opts.length?"Find more options":"Find options")+'</button>')+
         '<button class="btn small" data-gplan="'+gid+'" type="button" title="Claude works out which outfits from your closet this piece would complete">'+(pl.length?"Redo the plan":"Work out the plan")+'</button>'+
-        (rpl?'<button class="btn small" data-repl="'+esc(rpl.id)+'" data-repl-gap="'+gid+'" type="button" title="You already have a piece that can take its place: swap it into the outfits '+esc(idLabel(rpl))+' left and close this gap as bought">Use a piece I own…</button>':"")+
+        (rpl?'<button class="btn small" data-repl="'+esc(rpl.id)+'" data-repl-gap="'+gid+'" type="button" title="You already have a piece that can take its place: swap it into the outfits '+esc(rpl.name||"the old piece")+' left and close this gap as bought">Use a piece I own…</button>':"")+
         '<button class="btn small" data-gap="'+gid+'" data-st="bought" type="button" title="'+(cs.length?"Close the gap as bought. To log what you bought, open its wishlist item and press Bought it there instead.":"Close the gap as bought. Add the new piece to your closet separately.")+'">Bought it</button><button class="btn small" data-gap="'+gid+'" data-st="dropped" type="button" title="Close the gap without buying anything. Its wishlist items stay on the wishlist.">Not needed</button>':'<button class="btn small" data-gap="'+esc(g.id)+'" data-st="open" type="button" title="Put it back on the open list">Reopen</button>')+'</div></div>';
   };
   const liveG=list.filter(gapLive),closed=list.filter(g=>!gapLive(g));
@@ -3652,7 +3643,7 @@ function renderToday(){
     const box=(i,coat)=>'<button type="button"'+(coat?' class="coat"':"")+' data-item="'+esc(i.id)+'" title="'+esc((coat?"Outdoor: ":"")+(i.name||""))+'" aria-label="'+esc((coat?"Outdoor: ":"")+(i.name||"Piece"))+'">'+pic(i)+'</button>';
     return '<article class="look'+(two.length===1?" one":"")+'">'+
       '<button type="button" class="plate" data-outfit="'+esc(o.id)+'" aria-label="Open '+esc(o.name||"the outfit")+'">'+boardHtml(o)+'</button>'+
-      '<div class="cap"><span class="no caps s">'+look3(o)+'</span>'+
+      '<div class="cap">'+
         '<h2><button type="button" data-outfit="'+esc(o.id)+'">'+esc(o.name||"Outfit")+'</button></h2>'+
         '<div class="row"><button type="button" class="btn primary w" data-wear="'+esc(o.id)+'" title="Log a wear for today on the outfit, each of its pieces and its pinned coat">Wore it today</button>'+
           '<button type="button" class="btn" data-outfit="'+esc(o.id)+'" title="Open the outfit: images, review, coat, edit">Open look</button></div>'+
