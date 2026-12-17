@@ -688,7 +688,6 @@ table.kv td:first-child{color:var(--faint);width:45%;font:500 11px/1.6 var(--dis
 #closet-grid > .grid + .ghead{padding-top:36px}
 .ghead{display:flex;align-items:baseline;gap:12px;padding:0 0 12px}
 .card .meta > .t{display:flex;justify-content:flex-end;align-items:center;gap:8px}
-.num{font:400 11px/1 var(--display);letter-spacing:.12em;color:var(--faint);font-variant-numeric:lining-nums tabular-nums}
 .shop .card{padding-top:14px}
 #f-cat .chip .n{margin-left:6px;color:var(--faint);font-variant-numeric:lining-nums tabular-nums}
 /* ---------- Today: the strip in one row of seven; a single pick sits like a Lookbook row ---------- */
@@ -723,7 +722,7 @@ table.kv td:first-child{color:var(--faint);width:45%;font:500 11px/1.6 var(--dis
 /* THE PIECES: a numbered caption, each piece a picture, its name and brand, its number */
 .pcap{display:grid;gap:10px}
 .plist{list-style:none;margin:0;padding:0;border-top:1px solid var(--line);counter-reset:p}
-.plist li{counter-increment:p;display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.plist li{counter-increment:p;display:grid;grid-template-columns:20px minmax(0,1fr);gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
 .plist li::before{content:counter(p);font:400 11px/1 var(--display);color:var(--faint);font-variant-numeric:lining-nums}
 .plist li.coat::before{content:"+"}
 .plist button{all:unset;display:grid;grid-template-columns:56px minmax(0,1fr);gap:14px;align-items:center;cursor:pointer}
@@ -2453,7 +2452,7 @@ function openOutfit(id,navIds,selId,back){
     const set=()=>{if(!im.naturalWidth)return;const wide=im.naturalWidth>=im.naturalHeight;h.classList.toggle("wide",wide);h.classList.toggle("tall",!wide);};
     if(im.complete)set();else im.addEventListener("load",set,{once:true});};
   /* the pieces as a lookbook caption: number, picture, name, brand, catalogue number; the pinned coat last, marked + */
-  const pcapHtml=()=>{const c=pinnedCoat(cur()),row=(i,cls)=>'<li'+(cls?' class="'+cls+'"':"")+'><button type="button" data-item="'+esc(i.id)+'">'+pic(i)+'<span class="pt"><span class="pn">'+esc(i.name||"")+'</span><span class="tagline">'+esc(i.brand||(cls?"Outdoor":""))+'</span></span></button><span class="num">'+String(numOf(i)||"").padStart(3,"0")+'</span></li>';
+  const pcapHtml=()=>{const c=pinnedCoat(cur()),row=(i,cls)=>'<li'+(cls?' class="'+cls+'"':"")+'><button type="button" data-item="'+esc(i.id)+'">'+pic(i)+'<span class="pt"><span class="pn">'+esc(i.name||"")+'</span><span class="tagline">'+esc(i.brand||(cls?"Outdoor":""))+'</span></span></button></li>';
     return '<span class="tagline">The pieces</span><ol class="plist">'+pieces().map(i=>row(i)).join("")+(c?row(c,"coat"):"")+'</ol>';};
   const stats=()=>["Worn "+arr(o.wears).length+"×","last "+(lastWorn(o)||"never"),FORM[st.formality]||""].filter(Boolean).join(" · ");
   const sel=new Set(st.itemIds),hasPhoto=()=>st.images.some(x=>x.kind==="photo"),canMatch=!OFF&&S.sample&&S.canImg;
