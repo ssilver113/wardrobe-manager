@@ -142,11 +142,14 @@ textarea{min-height:90px;resize:vertical}
 /* season and occasion marks: drawn line icons beside the word (decided 2026-12-17). Types (and any emoji from config) stay words only */
 .ic:not(:has(svg)){display:none!important}
 .ic{display:inline-flex;align-items:center;flex:0 0 auto}
-.ic svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round}
-.chip .ic{margin-right:7px}
-.chip .ic svg{width:14px;height:14px;margin:-2px 0}
-.tagline .ic{margin-right:5px}
-.tagline .ic svg{width:13px;height:13px;vertical-align:-2px}
+.ic svg{display:block;width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round}
+/* a mark beside a capital word: centred on the capitals, not the line box (caps sit above its middle) */
+.chip:has(.ic svg),summary:has(.ic svg),.tg{display:inline-flex;align-items:center}
+.chip .ic,summary .ic{margin-right:7px}
+.chip .ic svg,summary .ic svg{width:14px;height:14px}
+.tg .ic{margin-right:5px}
+.tg .ic svg{width:13px;height:13px}
+.chip .ic,summary .ic,.tg .ic{position:relative;top:var(--cap-nudge,-.5px)}
 .menu:has(.ic svg) .ic:empty{display:inline-flex!important}
 .menu .ic{justify-content:center;color:var(--muted)}
 .chip{border:1px solid var(--line-2);background:none;border-radius:0;padding:6px 11px;font:500 11px/1.2 var(--display);letter-spacing:.15em;text-transform:uppercase;cursor:pointer;user-select:none;white-space:nowrap;color:var(--ink);transition:background-color .15s,color .15s,border-color .15s}
@@ -337,10 +340,10 @@ details.dd[open] > summary::after{transform:translateY(1px) rotate(-135deg)}
 .oview.book .ogrid .card .name{font:400 32px/1.1 var(--body);text-wrap:balance}
 /* the pieces as small boxes, pictures only (the name on hover); a tap opens the piece. The pinned coat last, marked + (decided 2026-12-17) */
 .oview.book .o-pieces{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
-.o-pieces > span{position:relative;width:70px;height:86px;padding:6px;display:grid;place-items:center;box-shadow:inset 0 0 0 1px var(--line);transition:box-shadow .2s}
+.o-pieces > span{position:relative;display:block;flex:0 0 auto;width:70px;height:86px;padding:6px;overflow:hidden;box-shadow:inset 0 0 0 1px var(--line);transition:box-shadow .2s}
 .o-pieces > span:hover{box-shadow:inset 0 0 0 1px var(--ink)}
-.o-pieces > span img,.o-pieces > span .swatch{width:100%;height:100%;object-fit:contain;mix-blend-mode:var(--blend)}
-.o-pieces > span .swatch{width:60%;height:auto}
+.o-pieces > span img{display:block;width:100%;height:100%;max-width:none;object-fit:contain;mix-blend-mode:var(--blend)}
+.o-pieces > span .swatch{display:block;width:60%;height:auto;margin:16px auto 0}
 .o-pieces > span.coat::after{content:"+";position:absolute;top:4px;right:6px;font:400 12px/1 var(--display);color:var(--faint)}
 .oview.book .idtag{display:none}
 .oview.book .corner{top:40px;right:auto;left:0}
@@ -389,16 +392,15 @@ details.dd[open] > summary::after{transform:translateY(1px) rotate(-135deg)}
 .day .wxl .now b,.day .wxl .now .caps{font-weight:500;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px}
 .day .wxl .now .caps{color:var(--ink)}
 #v-today{margin-top:-28px}
-/* up to five picks in one sideways row: two across on a wide screen with the third peeking in; drag, swipe or the arrows */
-.spread{display:grid;grid-auto-flow:column;grid-auto-columns:46%;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none;border-bottom:1px solid var(--line)}
+/* up to five picks in one sideways row: two across on a wide screen with the third peeking in; drag, swipe or the arrows.
+   No snapping (the user's choice 2026-12-17) and no hairlines between the looks */
+.spread{display:grid;grid-auto-flow:column;grid-auto-columns:46%;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;border-bottom:1px solid var(--line)}
 .spread::-webkit-scrollbar{display:none}
 .spread:not(:has(> .look:nth-child(3))){grid-auto-columns:50%}
-.spread > .look{scroll-snap-align:start}
 .spread:has(> .look.one){grid-auto-columns:100%}
 .spread > .look.one{grid-column:auto}
-.spread > .look + .look{border-left:1px solid var(--line)}
 @media (hover:hover) and (pointer:fine){.spread:has(> .look:nth-child(3)){cursor:grab}}
-.spread.drag{cursor:grabbing;scroll-snap-type:none;user-select:none}
+.spread.drag{cursor:grabbing;user-select:none}
 .spread.drag *{pointer-events:none}
 .spread img{-webkit-user-drag:none}
 .tnav{display:flex;align-items:center;justify-content:flex-end;gap:4px;padding:10px 0 0}
@@ -666,7 +668,7 @@ table.kv td:first-child{color:var(--faint);width:45%;font:500 11px/1.6 var(--dis
   .day .wxl b{font-size:17px}
   .spread,.spread:not(:has(> .look:nth-child(3))){grid-auto-columns:86%;margin:0 calc(-1*var(--pad))}
   .spread > .look{padding:16px 14px 22px var(--pad)}
-  .spread > .look:last-child:not(:first-child){padding-right:var(--pad);scroll-snap-align:end}
+  .spread > .look:last-child:not(:first-child){padding-right:var(--pad)}
   .spread:has(> .look.one){grid-auto-columns:100%}
   .tnav{display:none}
   .look .plate .board{height:36vh}
@@ -714,8 +716,7 @@ table.kv td:first-child{color:var(--faint);width:45%;font:500 11px/1.6 var(--dis
 /* ---------- Today: the strip in one row of seven; a single pick sits like a Lookbook row ---------- */
 .grid.ogrid.rest{grid-template-columns:repeat(7,minmax(0,1fr))}
 .grid.ogrid.rest .card{padding-top:14px}
-.grid.ogrid.rest .name{font-size:15px;line-height:1.25}
-.grid.ogrid.rest .meta > .t{align-items:baseline}
+.grid.ogrid.rest .card{padding-bottom:14px}
 @media (max-width:1200px){.grid.ogrid.rest{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}}
 .spread > .look.one{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:0 clamp(24px,4vw,64px);align-items:start}
 .spread > .look.one .cap{margin-top:28px}
@@ -2212,9 +2213,9 @@ function renderOutfits(){
 /* an outfit in a list: its plate, then the caption. The look number and the pieces only show in the Lookbook */
 const look3=o=>"Look "+String(numOf(o)).padStart(3,"0");
 function outfitCard(o,cur,compact){
-  if(compact)return '<button type="button" class="card" data-outfit="'+esc(o.id)+'">'+boardHtml(o)+'<div class="meta"><span class="t"><span class="name">'+esc(o.name||"Outfit")+'</span><span class="num">'+String(numOf(o)).padStart(3,"0")+'</span></span></div></button>';const st=otabOf(o),its=arr(o.itemIds).map(itemById).filter(Boolean).sort((a,b)=>(SLOT[a.category]??9)-(SLOT[b.category]??9)),c=pinnedCoat(o);
+  if(compact)return '<button type="button" class="card" data-outfit="'+esc(o.id)+'" title="'+esc(look3(o)+" · "+(o.name||"Outfit"))+'" aria-label="'+esc(o.name||"Outfit")+'">'+boardHtml(o)+'</button>';const st=otabOf(o),its=arr(o.itemIds).map(itemById).filter(Boolean).sort((a,b)=>(SLOT[a.category]??9)-(SLOT[b.category]??9)),c=pinnedCoat(o);
   return '<button type="button" class="card" data-outfit="'+esc(o.id)+'"'+(cur?' aria-current="true"':"")+'>'+corner(o,OBADGE[st])+idTag(o)+boardHtml(o)+
-    '<div class="meta"><span class="o-no">'+look3(o)+'</span><span class="name">'+esc(o.name||"Outfit")+'</span><span class="tagline">'+(arr(o.occasions).map(x=>ic(x)+esc(x)).join(" · ")||"no occasion")+'</span>'+
+    '<div class="meta"><span class="o-no">'+look3(o)+'</span><span class="name">'+esc(o.name||"Outfit")+'</span><span class="tagline">'+(arr(o.occasions).map(x=>'<span class="tg">'+ic(x)+esc(x)+'</span>').join(" · ")||"no occasion")+'</span>'+
     (Number(o.rating)>0?'<span class="count">'+stars(o.rating)+'</span>':"")+
     '<span class="o-pieces">'+its.map(i=>'<span data-item="'+esc(i.id)+'" title="'+esc(i.name||"")+'">'+pic(i)+'</span>').join("")+(c?'<span class="coat" data-item="'+esc(c.id)+'" title="Outdoor: '+esc(c.name||"")+'">'+pic(c)+'</span>':"")+'</span></div></button>';}
 /* ---------- Outfits Preview: the picked outfit large on a stage beside the list (phone: above a sideways strip).
@@ -3690,7 +3691,7 @@ function renderToday(){
     (rest.length?'<div class="rest-h"><span class="caps">Also right for '+sea+'</span><a class="caps s" href="#outfits">All outfits '+ARR_R+'</a></div><div class="grid ogrid rest">'+rest.map(o=>outfitCard(o,false,true)).join("")+'</div>':"");
 }
 /* the picks row: arrows page one look at a time, the count follows the scroll; on a desktop a mouse drags it sideways
-   (a drag never opens the look it started on). Touch and trackpads scroll it natively. */
+   (a drag never opens the look it started on) and stays where it is let go. Touch and trackpads scroll it natively. */
 function todayStep(){const sp=$("t-spread"),c=sp&&sp.firstElementChild;return c?c.getBoundingClientRect().width:0;}
 function todayPos(){const sp=$("t-spread"),p=$("t-pos");if(!sp||!p)return;const n=sp.children.length,w=todayStep()||1,
     k=Math.min(n-2,Math.max(0,Math.round(sp.scrollLeft/w)));p.textContent=(k+1)+"–"+(k+2)+" / "+n;
@@ -3704,8 +3705,6 @@ document.addEventListener("scroll",e=>{if(e.target&&e.target.id==="t-spread")tod
   document.addEventListener("pointermove",e=>{if(!d||e.pointerId!==d.id)return;const dx=e.clientX-d.x;
     if(!d.moved&&Math.abs(dx)<6)return;if(!d.moved){d.moved=true;d.sp.classList.add("drag");}d.sp.scrollLeft=d.left-dx;});
   const end=e=>{if(!d||e.pointerId!==d.id)return;const x=d;d=null;if(!x.moved)return;x.sp.classList.remove("drag");
-    const w=todayStep(),v=x.sp.scrollLeft,dir=Math.sign(x.left-v),k=Math.abs(x.left-v)>w*.15?(dir>0?Math.floor(v/w):Math.ceil(v/w)):Math.round(x.left/w);
-    x.sp.scrollTo({left:Math.max(0,k*w),behavior:"smooth"});
     /* swallow the click the release would send to the look under the pointer */
     const eat=c=>{c.preventDefault();c.stopImmediatePropagation();};addEventListener("click",eat,{capture:true,once:true});setTimeout(()=>removeEventListener("click",eat,true),0);};
   document.addEventListener("pointerup",end);document.addEventListener("pointercancel",end);
