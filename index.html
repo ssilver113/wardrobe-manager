@@ -677,8 +677,9 @@ table.kv td:first-child{color:var(--faint);width:45%;font:500 11px/1.6 var(--dis
   .spread:has(> .look.one) > .look{padding-inline:0}
   .tnav{display:none}
   .look .plate .board{height:46vh}
-  .idots i{width:15px;height:18px}
-  .idots i::before{width:7px;height:7px}
+  /* the phone keeps the small dots (5px, 5px apart; the user, 2026-12-17) */
+  .idots i{width:10px;height:14px}
+  .idots i::before{width:5px;height:5px}
   .cap{margin-top:12px;grid-template-columns:minmax(0,1fr);gap:4px}
   .cap h2{font-size:22px}
   .cap .row{flex-wrap:nowrap}
