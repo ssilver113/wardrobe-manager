@@ -468,6 +468,18 @@ table.kv td:first-child{color:var(--faint);width:45%;font:500 11px/1.6 var(--dis
 .gap.p1 .h b::before{background:var(--bad)}
 .gap.p2 .h b::before{background:var(--warn)}
 .gap.p3 .h b::before{background:var(--good)}
+/* Consider retiring (Shopping): rows like the gaps, the garment on the paper */
+.cr{display:grid;grid-template-columns:96px minmax(0,1fr);gap:22px;align-items:start;padding:18px 0;border-top:1px solid var(--line)}
+.cr:first-child{border-top:0;padding-top:4px}
+.cr .ph{width:96px;height:120px;padding:0;border:0;background:none;cursor:pointer;display:grid;place-items:center}
+.cr .ph:focus-visible{outline:1.5px solid var(--accent);outline-offset:2px}
+.cr .ph img{width:100%;height:100%;object-fit:contain;mix-blend-mode:var(--blend);transition:transform .35s var(--ease)}
+.cr .ph:hover img{transform:translateY(-3px)}
+.cr .body{display:grid;gap:6px;max-width:62ch;min-width:0}
+.cr .nm{font:400 22px/1.25 var(--body);color:var(--ink)}
+.cr .why{font:400 16.5px/1.5 var(--body);color:var(--muted);margin:0}
+.cr .row{gap:6px;margin-top:6px}
+@media (max-width:640px){.cr{grid-template-columns:72px minmax(0,1fr);gap:16px}.cr .ph{width:72px;height:90px}.cr .nm{font-size:19px}}
 .grid.cands{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));margin:10px 0 6px}
 .cands .card .name{font-size:15px}
 .c-meta{font-size:15.5px;color:var(--muted)}
@@ -710,6 +722,9 @@ table.kv td:first-child{color:var(--faint);width:45%;font:500 11px/1.6 var(--dis
 #closet-grid > .grid + .ghead{padding-top:36px}
 .ghead{display:flex;align-items:baseline;gap:12px;padding:0 0 12px}
 .card .meta > .t{display:flex;justify-content:flex-end;align-items:center;gap:8px}
+#closet-grid .card .meta{flex-direction:row;align-items:flex-start;justify-content:space-between;gap:10px}
+#closet-grid .card .meta .name{flex:1 1 auto;min-width:0}
+#closet-grid .card .meta > .t{order:2;flex:0 0 auto;padding-top:6px}
 .shop .card{padding-top:14px}
 #f-cat .chip .n{margin-left:6px;color:var(--faint);font-variant-numeric:lining-nums tabular-nums}
 /* ---------- Today: the strip in one row of seven; a single pick sits like a Lookbook row ---------- */
@@ -942,7 +957,7 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;background:var(--ink)
       <div class="panel">
         <h2>Consider retiring <span class="count" id="cr-count"></span></h2>
         <p class="muted small" style="margin:0 0 10px">Suggestions from <b>Re-analyze wardrobe</b>: nothing is retired until you choose.</p>
-        <div id="cr-list" style="display:grid;gap:8px"></div>
+        <div id="cr-list"></div>
         <p class="small muted" id="ra-summary" style="margin:8px 0 0"></p>
         <details style="margin-top:10px"><summary class="small">Retired items <span id="ret-count"></span></summary><div id="ret-list" class="mini" style="margin-top:8px"></div></details>
       </div>
@@ -3066,7 +3081,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-repl]");if
 function renderCleanup(){
   const sug=S.items.filter(i=>i.suggest&&i.suggest.type==="retire"&&(i.status||"active")!=="retired");
   $("cr-count").textContent=sug.length?"("+sug.length+")":"";
-  $("cr-list").innerHTML=sug.length?sug.map(i=>'<div class="gap p2"><div class="row" style="gap:10px;align-items:flex-start"><button type="button" class="t" data-item="'+esc(i.id)+'" style="flex:0 0 64px;width:64px">'+pic(i)+'</button><div style="display:grid;gap:4px;flex:1"><b>'+esc(i.name)+(i.num?' <span class="small muted">#'+esc(i.num)+'</span>':"")+'</b><span class="small">'+esc(i.suggest.why||"")+'</span><div class="row w"><button class="btn small" type="button" data-dec="retire" data-id="'+esc(i.id)+'" title="'+TIP.retire+'">Retire</button><button class="btn small" type="button" data-dec="keep" data-id="'+esc(i.id)+'" title="'+TIP.keep+'">Keep for now</button></div></div></div></div>').join(""):'<p class="small muted" style="margin:0">Nothing suggested right now.</p>';
+  $("cr-list").innerHTML=sug.length?sug.map(i=>'<div class="cr"><button type="button" class="ph" data-item="'+esc(i.id)+'" title="Open '+esc(i.name||"the item")+'">'+pic(i)+'</button><div class="body"><span class="nm">'+esc(i.name||"Untitled")+'</span><p class="why">'+esc(i.suggest.why||"")+'</p><div class="row w"><button class="btn small" type="button" data-dec="retire" data-id="'+esc(i.id)+'" title="'+TIP.retire+'">Retire</button><button class="btn small" type="button" data-dec="keep" data-id="'+esc(i.id)+'" title="'+TIP.keep+'">Keep for now</button></div></div></div>').join(""):'<p class="small muted" style="margin:0">Nothing suggested right now.</p>';
   const ret=S.items.filter(i=>i.status==="retired");
   $("ret-count").textContent="("+ret.length+")";
   $("ret-list").innerHTML=ret.length?ret.map(i=>'<button type="button" class="t" data-item="'+esc(i.id)+'" title="'+esc(i.name)+'">'+pic(i)+'</button>').join(""):'<span class="small muted">None.</span>';
