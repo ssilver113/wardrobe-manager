@@ -471,7 +471,7 @@ table.kv td:first-child{color:var(--faint);width:45%;font:500 11px/1.6 var(--dis
 /* Consider retiring (Shopping): rows like the gaps, the garment on the paper */
 .cr{display:grid;grid-template-columns:96px minmax(0,1fr);gap:22px;align-items:start;padding:18px 0;border-top:1px solid var(--line)}
 .cr:first-child{border-top:0;padding-top:4px}
-.cr .ph{width:96px;height:120px;padding:0;border:0;background:none;cursor:pointer;display:grid;place-items:center}
+.cr .ph{width:96px;height:120px;padding:0;border:0;background:none;cursor:pointer;display:grid;grid-template:100%/100%;place-items:center}
 .cr .ph:focus-visible{outline:1.5px solid var(--accent);outline-offset:2px}
 .cr .ph img{width:100%;height:100%;object-fit:contain;mix-blend-mode:var(--blend);transition:transform .35s var(--ease)}
 .cr .ph:hover img{transform:translateY(-3px)}
@@ -479,6 +479,8 @@ table.kv td:first-child{color:var(--faint);width:45%;font:500 11px/1.6 var(--dis
 .cr .nm{font:400 22px/1.25 var(--body);color:var(--ink)}
 .cr .why{font:400 16.5px/1.5 var(--body);color:var(--muted);margin:0}
 .cr .row{gap:6px;margin-top:6px}
+.cr .body > .tagline{margin-top:4px}
+.cr .outs{display:grid;gap:8px;margin-top:4px;min-width:0}
 @media (max-width:640px){.cr{grid-template-columns:72px minmax(0,1fr);gap:16px}.cr .ph{width:72px;height:90px}.cr .nm{font-size:19px}}
 .grid.cands{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));margin:10px 0 6px}
 .cands .card .name{font-size:15px}
@@ -3081,7 +3083,13 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-repl]");if
 function renderCleanup(){
   const sug=S.items.filter(i=>i.suggest&&i.suggest.type==="retire"&&(i.status||"active")!=="retired");
   $("cr-count").textContent=sug.length?"("+sug.length+")":"";
-  $("cr-list").innerHTML=sug.length?sug.map(i=>'<div class="cr"><button type="button" class="ph" data-item="'+esc(i.id)+'" title="Open '+esc(i.name||"the item")+'">'+pic(i)+'</button><div class="body"><span class="nm">'+esc(i.name||"Untitled")+'</span><p class="why">'+esc(i.suggest.why||"")+'</p><div class="row w"><button class="btn small" type="button" data-dec="retire" data-id="'+esc(i.id)+'" title="'+TIP.retire+'">Retire</button><button class="btn small" type="button" data-dec="keep" data-id="'+esc(i.id)+'" title="'+TIP.keep+'">Keep for now</button></div></div></div>').join(""):'<p class="small muted" style="margin:0">Nothing suggested right now.</p>';
+  /* the outfits that retire with it (in rotation first, then drafts); a coat never retires one */
+  const goes=i=>isOut(i)?[]:S.outfits.filter(o=>arr(o.itemIds).includes(i.id)&&["active","draft"].includes(otabOf(o))).sort((a,b)=>(ostOf(a)==="draft")-(ostOf(b)==="draft"));
+  const outsHtml=i=>{const os=goes(i),n=os.length,pin=isOut(i)?S.outfits.filter(o=>o.coatId===i.id&&ostOf(o)!=="retired").length:0;
+    if(isOut(i))return '<span class="tagline">'+(pin?"Pinned on "+pin+" outfit"+(pin>1?"s":"")+" · they stay":"A coat: no outfit retires with it")+'</span>';
+    if(!n)return '<span class="tagline">In no outfits</span>';
+    return '<div class="outs"><span class="tagline">Retires '+n+" outfit"+(n>1?"s":"")+' with it</span><div class="mini">'+os.map(o=>{const d=ostOf(o)==="draft";return '<button type="button" class="t" data-outfit="'+esc(o.id)+'" title="'+esc((o.name||"Outfit")+(d?" (needs review)":" (in rotation)"))+'">'+boardThumb(o)+'</button>';}).join("")+'</div></div>';};
+  $("cr-list").innerHTML=sug.length?sug.map(i=>'<div class="cr"><button type="button" class="ph" data-item="'+esc(i.id)+'" title="Open '+esc(i.name||"the item")+'">'+pic(i)+'</button><div class="body"><span class="nm">'+esc(i.name||"Untitled")+'</span><p class="why">'+esc(i.suggest.why||"")+'</p>'+outsHtml(i)+'<div class="row w"><button class="btn small" type="button" data-dec="retire" data-id="'+esc(i.id)+'" title="'+TIP.retire+'">Retire</button><button class="btn small" type="button" data-dec="keep" data-id="'+esc(i.id)+'" title="'+TIP.keep+'">Keep for now</button></div></div></div>').join(""):'<p class="small muted" style="margin:0">Nothing suggested right now.</p>';
   const ret=S.items.filter(i=>i.status==="retired");
   $("ret-count").textContent="("+ret.length+")";
   $("ret-list").innerHTML=ret.length?ret.map(i=>'<button type="button" class="t" data-item="'+esc(i.id)+'" title="'+esc(i.name)+'">'+pic(i)+'</button>').join(""):'<span class="small muted">None.</span>';
