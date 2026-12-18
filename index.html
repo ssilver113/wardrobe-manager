@@ -2903,8 +2903,10 @@ async function wxLoad(){
 /* the current part's temperature, for the stylist */
 function wxTempNow(d){const p=WX.parts&&WX.parts.find(x=>x.now);return p?p.t:d;}
 wxLoad();
-setInterval(()=>{if(WX.data)wxRender();wxLoad();},10*6e4);
-document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){if(WX.data)wxRender();wxLoad();}});
+/* with no weather, Today still re-ranks when the moment changes (todayOcc: 16:00, or a new day) */
+let wxOcc=null;const wxTick=()=>{const o=String(todayOcc());if(WX.data)wxRender();else if(wxOcc!=null&&o!==wxOcc)renderToday();wxOcc=o;wxLoad();};
+setInterval(wxTick,10*6e4);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")wxTick();});
 
 /* ---------- stylist ---------- */
 function openStylist(){
@@ -3708,9 +3710,14 @@ $("sync-off").addEventListener("click",async()=>{
 
 /* ---------- Today: the five best outfits in rotation for this season and the weather, in one sideways row ----------
    (two across on a wide screen, the third peeking in; one per screen on a phone). A simple local rule, no Claude call:
-   favourites and good reviews first, a warmth close to what the temperature asks for, nothing worn in the last week.
-   The rest that suit the season follow. Ask the stylist (Outfits) is there for a Claude opinion. */
+   favourites and good reviews first, a warmth close to what the temperature asks for, nothing worn in the last week,
+   and a lift for looks whose occasion fits the moment (todayOcc). The rest that suit the season follow.
+   Ask the stylist (Outfits) is there for a Claude opinion. */
 const TODAY_N=5;
+/* the moment, by the browser's clock: from 16:00 any day → evening out; before that Mon–Fri → work or everyday,
+   Sat–Sun → everyday. A look with one of those occasions gets TODAY_OCC (a bit less than a favourite): preferred, never required. */
+const TODAY_OCC=1.5,TODAY_EVE=16;
+function todayOcc(d=new Date()){return d.getHours()>=TODAY_EVE?["evening out"]:d.getDay()%6?["work","everyday"]:["everyday"];}
 const ARR_R='<svg class="arr" viewBox="0 0 16 10" aria-hidden="true"><path d="M1 5h13.5M10.5 1l4 4-4 4"/></svg>';
 const ARR_L='<svg class="arr" viewBox="0 0 16 10" aria-hidden="true"><path d="M15 5H1.5M5.5 1l-4 4 4 4"/></svg>';
 const SEASON_OF=["winter","winter","spring","spring","spring","summer","summer","summer","autumn","autumn","autumn","winter"];
@@ -3719,8 +3726,9 @@ function todayPicks(){
   const p=WX.parts,t=p?(p.find(x=>x.now)||p[0]).t:null,want=t==null?3.5:t<=0?4.6:t<=7?4:t<=13?3.3:t<=19?2.5:1.6;
   const sea=SEASON_OF[new Date().getMonth()];
   const pool=S.outfits.filter(o=>otabOf(o)==="active"&&(!arr(o.seasons).length||arr(o.seasons).includes(sea)));
-  const rv=o=>o.review&&Number(o.review.score)?(Number(o.review.score)-5)/4:0;
-  const score=o=>(isFav(o)?2:0)+(Number(o.rating)||0)/5+rv(o)-Math.abs(outfitWarmth(o)-want)*1.4-(arr(o.wears).some(d=>daysAgo(d)<7)?3:0);
+  const rv=o=>o.review&&Number(o.review.score)?(Number(o.review.score)-5)/4:0,occ=todayOcc();
+  const score=o=>(isFav(o)?2:0)+(Number(o.rating)||0)/5+rv(o)-Math.abs(outfitWarmth(o)-want)*1.4-(arr(o.wears).some(d=>daysAgo(d)<7)?3:0)+
+    (arr(o.occasions).some(x=>occ.includes(x))?TODAY_OCC:0);
   return {sea,t,list:pool.map(o=>[o,score(o)]).sort((a,b)=>b[1]-a[1]).map(x=>x[0])};
 }
 function renderToday(){
